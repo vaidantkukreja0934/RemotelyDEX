@@ -448,7 +448,18 @@ async def run_tests():
         replay_iv = struct.pack(">Q", 0) + os.urandom(4)
         replay_ct = AESGCM(c2h).encrypt(replay_iv, b'{"t":"ping"}', struct.pack(">Q", 0))
         await cli.send_json({"t": "e2ee_frame", "seq": 0, "iv": base64.b64encode(replay_iv).decode(), "ct": base64.b64encode(replay_ct).decode()})
-        kick = await cli.recv_json()
+        # Read until the transport-level relay_error kick; other platforms'
+        # native-RFB teardown can queue an extra frame ahead of it (the
+        # single-message drain after vnc_stop is not guaranteed to leave
+        # the stream perfectly aligned there). First read matches on Linux.
+        kick = {}
+        for _ in range(6):
+            try:
+                kick = await cli.recv_json(timeout=3)
+            except (asyncio.TimeoutError, EOFError):
+                break
+            if kick.get("t") == "relay_error":
+                break
         check("replayed E2EE frame triggers host kick", kick.get("t") == "relay_error")
         cli.close()
 

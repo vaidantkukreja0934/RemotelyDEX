@@ -137,8 +137,15 @@ async def run_tests():
     term = Term("t-xplat", "Shell", 80, 24, owner=1)
     await asyncio.sleep(0.2)
     term.write(b"echo rdx_xplat_term_ok\n")
-    await asyncio.sleep(0.35)
-    out = bytes(term.buf).decode("utf-8", errors="ignore")
+    # Poll briefly: a cold ConPTY/pwsh start on a Windows CI runner can
+    # take well over 0.35s to produce output. A dead spawn still fails
+    # (after the poll budget) with the buffer tail as diagnostics.
+    out = ""
+    for _ in range(80):
+        await asyncio.sleep(0.1)
+        out = bytes(term.buf).decode("utf-8", errors="ignore")
+        if "rdx_xplat_term_ok" in out:
+            break
     check("Terminal session executes command on host OS", "rdx_xplat_term_ok" in out, out[-120:])
     term.resize(100, 30)
     info = term.info()
