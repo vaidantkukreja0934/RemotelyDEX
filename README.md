@@ -225,7 +225,7 @@ When installation finishes:
 
 First finish the setup above on the computer itself. The default installation listens only on that computer for safety. To connect from a phone, tablet, or another computer, you must also set up access through your trusted home network or a private VPN such as Tailscale.
 
-Follow [How to connect from another device](docs/INSTALL.md#connect-from-another-device) before opening access beyond the computer itself. **Do not expose plain HTTP directly to the public internet.**
+Follow [How to connect from another device](docs/INSTALL.md#4-connect-from-your-phone-tablet-or-another-computer) before opening access beyond the computer itself. **Do not expose plain HTTP directly to the public internet.**
 
 Need help with updates, backups, or recovery? See the [complete installation guide](docs/INSTALL.md).
 
