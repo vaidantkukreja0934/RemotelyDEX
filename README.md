@@ -44,7 +44,7 @@ The project brings remote desktop, an interactive terminal, live system informat
 | **Access device** | The device you use to open and operate the RemotelyDEX interface. | Any phone, tablet, laptop, desktop, or other device with a compatible modern browser. |
 | **Remote host** | The computer where RemotelyDEX is installed and whose desktop and system you want to manage. | Linux, Windows, and macOS, with operating-system-specific capabilities and permissions. |
 
-The access device does **not** need to run Linux, Windows, or macOS. It only needs a compatible browser and network access to the host or relay. RemotelyDEX is browser-based, not an iPhone-only, iPad-only, or desktop-only application.
+The access device does **not** need to run Linux, Windows, or macOS. It only needs a compatible browser and network access to the host or relay. RemotelyDEX is browser-based and is not tied to a particular access-device category or operating system.
 
 ## Interactive preview
 
