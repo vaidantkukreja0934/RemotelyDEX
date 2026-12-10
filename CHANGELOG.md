@@ -2,7 +2,7 @@
 
 All notable changes to RemotelyDEX are documented in this file.
 
-## [1.0.2] - 2026-12-10 (Release Candidate)
+## [1.0.2] - 2026-12-10
 
 ### Added
 - **Cross-Platform OS Adapter Layer (`src/server/os_adapters/`)**: Shared core backend with dedicated native adapters for **Linux** (`linux.py`), **Windows** (`windows.py`), and **macOS** (`macos.py`).
@@ -12,7 +12,7 @@ All notable changes to RemotelyDEX are documented in this file.
   - `dist/install-remotelydex.ps1` & `dist/remotelydex-upgrade.ps1` (isolated venv, ACL hardening, Scheduled Task `RemotelyDEX`, transactional rollback).
   - `dist/install-remotelydex-macos.sh` & `dist/remotelydex-macos-upgrade.sh` (isolated venv, `com.remotelydex.server` LaunchAgent, transactional rollback).
   - Updated `install.sh` to auto-detect Linux vs. macOS (`Darwin`).
-- **Cross-Platform CI & Tests**: Added `.github/workflows/ci.yml` targeting `ubuntu-latest`, `windows-latest`, and `macos-latest`, plus `tests/test_cross_platform.py`.
+- **Cross-Platform CI & Tests**: Added `.github/workflows/ci.yml` targeting `ubuntu-latest`, `windows-latest`, and `macos-15`, plus `tests/test_cross_platform.py`.
 
 ### Changed
 - Bumped release version to `1.0.2` across server, relay, frontend About screen, preview, and installers.
