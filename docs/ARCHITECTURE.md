@@ -1,7 +1,7 @@
-# RemotelyDEX v1.0.1 — Architecture Report
+# RemotelyDEX v1.0.2 — Architecture Report
 
 ## 1. High-Level Architecture
-RemotelyDEX v1.0.1 is a modular, lightweight, browser-first remote computer access platform:
+RemotelyDEX v1.0.2 is a modular, lightweight, browser-first remote computer access platform:
 
 - **Backend (`src/server/`)**: Modular **FastAPI + Uvicorn (wsproto)** Python application (`config.py`, `db.py`, `security.py`, `webauthn.py`, `e2ee.py`, `monitor.py`, `desktop.py`, `terminal.py`, `public_access.py`, `relay_client.py`, `main.py`).
 - **Database**: Embedded **SQLite** in WAL mode (`remotelydex.db`, `0700` data dir) with additive schema migrations preserving v1 tables (`users`, `sess`, `events`).

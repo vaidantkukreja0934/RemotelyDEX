@@ -1,4 +1,4 @@
-# RemotelyDEX v1.0.1 — Performance Report
+# RemotelyDEX v1.0.0 — Performance Report
 
 > Note: The benchmarks below are the historical baseline measured on v2.0.1/v2.0.2 in the isolated VM sandbox (not re-measured on v2.0.3).
 

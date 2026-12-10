@@ -1,4 +1,4 @@
-# RemotelyDEX v1.0.1 — Installation, Upgrade, Rollback & Recovery
+# RemotelyDEX v1.0.2 — Installation, Upgrade, Rollback & Recovery
 
 ## Requirements
 - Linux host (Ubuntu / Linux Mint / Debian) with Python 3.10+
@@ -67,3 +67,29 @@ rm -rf ~/.local/share/remotelydex/app
 # Optional (deletes all user accounts, settings, and keys):
 # rm -rf ~/.local/share/remotelydex/data
 ```
+
+
+## Windows Installation (v1.0.2)
+1. Ensure **Python 3.10+** is installed (`winget install Python.Python.3.12`).
+2. Run in PowerShell:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\dist\install-remotelydex.ps1
+   ```
+3. Data is stored in `%LOCALAPPDATA%\RemotelyDEX\data` and the server runs via the `RemotelyDEX` logon Scheduled Task.
+4. To upgrade safely:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\dist\remotelydex-upgrade.ps1
+   ```
+
+## macOS Installation (v1.0.2)
+1. Ensure **Python 3.10+** is installed (`brew install python@3.12`).
+2. Run:
+   ```bash
+   bash dist/install-remotelydex-macos.sh
+   ```
+3. Data is stored in `~/Library/Application Support/RemotelyDEX/data` and the server runs via LaunchAgent `~/Library/LaunchAgents/com.remotelydex.server.plist`.
+4. Grant **Screen Recording** and **Accessibility** permissions in *System Settings -> Privacy & Security* for remote desktop capture and input.
+5. To upgrade safely:
+   ```bash
+   bash dist/remotelydex-macos-upgrade.sh
+   ```

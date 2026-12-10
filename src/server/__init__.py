@@ -1,1 +1,1 @@
-"""RemotelyDEX v1.0.1 server package."""
+"""RemotelyDEX v1.0.2 server package."""

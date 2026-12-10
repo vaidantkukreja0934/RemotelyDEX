@@ -5,6 +5,7 @@ import hmac
 import json
 import mimetypes
 import os
+import platform as py_platform
 import re
 import secrets
 import shutil
@@ -45,6 +46,7 @@ from .db import event, get_db, log_login, now, q
 from .desktop import CURSOR_MODES, DESK, QUALITY_PROFILES, RfbClientFilter, list_monitors, webrtc_available, x_available
 from .e2ee import host_ecdsa_fingerprint, host_fingerprint
 from .relay_client import RELAY_TUNNEL
+from .os_adapters import IS_LINUX, PLATFORM_NAME, get_adapter
 from .monitor import SAMP, audio_state, cpu_model, disks, local_ip, meminfo, osrel, run_quiet, sampler_task, service_visibility, temp, vpn_status
 from .public_access import diagnose_network, get_public_access_state, update_ddns_record, update_public_access_config
 from .security import (
@@ -84,12 +86,9 @@ _startup_checks = {"ok": True, "warnings": []}
 
 def _run_startup_self_test() -> dict:
     warnings = []
-    if not shutil.which("x11vnc"):
-        warnings.append("x11vnc is not installed — remote desktop streaming unavailable")
-    if not x_available():
-        warnings.append(f"No X11 display found on {MAIN_DISPLAY}")
-    if os.environ.get("XDG_SESSION_TYPE", "").lower() == "wayland":
-        warnings.append(_desktop_session_info()["guidance"])
+    ds = get_adapter().desktop_session_info()
+    if not ds.get("capture_supported"):
+        warnings.append(ds.get("guidance") or "Desktop capture unavailable")
     try:
         du = shutil.disk_usage(DATA_DIR)
         if du.free < 200 * 1024 * 1024:
@@ -286,8 +285,9 @@ async def h_health():
     return js({
         "ok": True,
         "version": VERSION,
+        "platform": PLATFORM_NAME,
         "x11_found": x_available(),
-        "x11vnc_found": bool(shutil.which("x11vnc")),
+        "x11vnc_found": bool(shutil.which("x11vnc")) if IS_LINUX else x_available(),
         "disk_free_gb": disk_free_gb,
         "relay_connected": RELAY_TUNNEL.status().get("connected", False),
         "self_test": _startup_checks,
@@ -1079,19 +1079,20 @@ async def h_system(req: Request):
     s, e = require_auth(req)
     if e:
         return e
+    ad = get_adapter()
     o = osrel()
-    with open("/proc/uptime") as f:
-        up = float(f.read().split()[0])
+    up = ad.uptime()
     m = meminfo()
     return js({
         "hostname": socket.gethostname(),
-        "os": o.get("PRETTY_NAME", "Linux").strip('"'),
-        "kernel": os.uname().release,
-        "arch": os.uname().machine,
+        "platform": PLATFORM_NAME,
+        "os": o.get("PRETTY_NAME", PLATFORM_NAME.capitalize()).strip('"'),
+        "kernel": py_platform.release(),
+        "arch": py_platform.machine(),
         "uptime": up,
         "cpu_model": cpu_model(),
-        "cores": os.cpu_count(),
-        "load": os.getloadavg(),
+        "cores": os.cpu_count() or 1,
+        "load": ad.load_avg(),
         "temp": temp(),
         "mem": m,
         "cpu": list(SAMP.cpu),
@@ -1122,29 +1123,8 @@ async def h_services(req: Request):
 
 
 def _desktop_session_info() -> dict:
-    """Structured desktop-session/capture status for diagnostics.
-
-    Remote desktop capture uses x11vnc, which can only capture an X11
-    session. On Wayland without an X11 bridge capture is impossible from
-    user space, so say so plainly (and point at the X11 session) instead
-    of failing mysteriously; terminal/monitoring are unaffected.
-    """
-    x11 = x_available()
-    stype = os.environ.get("XDG_SESSION_TYPE", "").strip().lower()
-    if not stype:
-        stype = "wayland" if os.environ.get("WAYLAND_DISPLAY") else ("x11" if x11 else "unknown")
-    capture = bool(x11 and shutil.which("x11vnc"))
-    if stype == "wayland" and not x11:
-        guidance = ("Wayland session without an X11 bridge: remote desktop capture needs an X11 "
-                    "session - log out and choose the X11 session at login. Terminal, monitoring "
-                    "and power controls still work over Wayland.")
-    elif capture:
-        guidance = "X11 remote desktop capture is available."
-    elif not shutil.which("x11vnc"):
-        guidance = "x11vnc is not installed (sudo apt install x11vnc) - remote desktop streaming is unavailable until then."
-    else:
-        guidance = f"No X11 display reachable on {MAIN_DISPLAY} - log in to the desktop first, or check RDX_DISPLAY."
-    return {"type": stype, "x11_available": x11, "capture_supported": capture, "guidance": guidance}
+    """Structured desktop-session/capture status for diagnostics."""
+    return get_adapter().desktop_session_info()
 
 
 @app.get("/api/diagnostics")
@@ -1158,7 +1138,8 @@ async def h_diagnostics(req: Request):
         "python": sys.version.split()[0],
         "host_fingerprint": host_fingerprint(),
         "x11_available": x_available(),
-        "x11vnc_installed": bool(shutil.which("x11vnc")),
+        "platform": PLATFORM_NAME,
+        "x11vnc_installed": bool(shutil.which("x11vnc")) if IS_LINUX else x_available(),
         "desktop_session": _desktop_session_info(),
         "webrtc_available": webrtc_available(),
         "vpn": vpn_status(),
@@ -1188,7 +1169,8 @@ async def h_shortcuts_list(req: Request):
     if e:
         return e
     rows = q("SELECT id, name, cmd, icon FROM app_shortcuts WHERE uid=? ORDER BY created ASC", s["uid"]).fetchall()
-    return js({"shortcuts": [dict(r) for r in rows], "suggestions": [{"cmd": k, "name": v} for k, v in SAFE_SHORTCUT_BINS.items() if shutil.which(k)]})
+    sugg = get_adapter().shortcut_suggestions()
+    return js({"shortcuts": [dict(r) for r in rows], "suggestions": [{"cmd": k, "name": v} for k, v in sugg.items() if get_adapter().shortcut_exists(k)]})
 
 
 @app.post("/api/shortcuts")
@@ -1225,12 +1207,10 @@ async def h_shortcuts_launch(req: Request, sid: str):
         return err("Shortcut not found", 404)
     if DRY_POWER:
         return js({"ok": True, "dry": True, "cmd": row["cmd"]})
-    if not shutil.which(row["cmd"]):
-        return err(f"Executable '{row['cmd']}' not found on host", 404)
-    if not x_available():
-        return err("No active desktop X11 session found", 409)
-    env = dict(os.environ, DISPLAY=MAIN_DISPLAY, XAUTHORITY=XAUTH)
-    await asyncio.create_subprocess_exec(row["cmd"], env=env, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL, start_new_session=True)
+    ok_launch, msg_launch = await get_adapter().launch_shortcut(row["cmd"])
+    if not ok_launch:
+        code_launch = 409 if "session" in msg_launch.lower() else 404
+        return err(msg_launch, code_launch)
     event("action", f"Launched {row['name']}")
     return js({"ok": True})
 
@@ -1574,16 +1554,16 @@ async def h_action(req: Request, a: str):
     if DRY_POWER:
         return js({"ok": True, "dry": True})
     if a == "lock":
-        for c in lock_cmds():
-            if shutil.which(c[0]) and (await run_quiet(*c, env=env))[0] == 0:
-                event("action", "Screen locked")
-                return js({"ok": True})
-        return err("Could not lock the screen", 500)
+        ok_act, msg_act = await get_adapter().lock_screen()
+        if ok_act:
+            event("action", "Screen locked")
+            return js({"ok": True})
+        return err(msg_act or "Could not lock the screen", 500)
     if a == "mute":
-        for c in (["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"], ["amixer", "-q", "set", "Master", "toggle"]):
-            if shutil.which(c[0]) and (await run_quiet(*c, env=env))[0] == 0:
-                return js({"ok": True})
-        return err("No audio control found", 500)
+        ok_act, msg_act = await get_adapter().toggle_mute()
+        if ok_act:
+            return js({"ok": True})
+        return err(msg_act or "No audio control found", 500)
     return err("Unknown action", 404)
 
 
@@ -1623,14 +1603,13 @@ async def h_power(req: Request, a: str):
         record_fail(rk)
         return err("Confirmation expired or invalid. Try again.", 403)
     clear_rate_keys(rk)
-    cmd = {"restart": "reboot", "shutdown": "poweroff", "sleep": "suspend"}[a]
     event("power", a.capitalize() + " requested")
 
     async def go():
         await asyncio.sleep(1.2)
         if DRY_POWER:
             return
-        code, out = await run_quiet("sudo", "-n", "/usr/bin/systemctl", cmd, timeout=15)
+        code, out = await get_adapter().power_action(a)
         if code != 0:
             print("power failed:", out, file=sys.stderr)
 
@@ -1666,8 +1645,9 @@ async def h_security_checkup(req: Request):
         warnings.append("Public Access is enabled without TOTP MFA.")
     if pub_on and not rp_configured:
         warnings.append("RDX_RP_ID and RDX_RP_ORIGIN are not explicitly set for WebAuthn behind a reverse proxy.")
-    if not shutil.which("x11vnc") or not x_available():
-        warnings.append("x11vnc or X11 display is unavailable on this host.")
+    ds = get_adapter().desktop_session_info()
+    if not ds.get("capture_supported"):
+        warnings.append(ds.get("guidance") or "Desktop capture is unavailable on this host.")
 
     items = [
         {"id": "https", "label": "Encrypted HTTPS transport", "ok": https_on,
@@ -1883,6 +1863,7 @@ async def h_perf_test(req: Request):
         "memory_total_mb": round(m["total"] / (1024 * 1024), 1),
         "x11_available": x_available(),
         "x11vnc_installed": bool(shutil.which("x11vnc")),
+        "desktop_session": _desktop_session_info(),
         "desktop_running": DESK.running(),
         "active_profile": DESK.profile,
         "profiles": QUALITY_PROFILES,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build self-extracting transactional fresh installer for RemotelyDEX v1.0.1."""
+"""Build self-extracting transactional fresh installer for RemotelyDEX v1.0.2."""
 import base64
 import hashlib
 import pathlib
@@ -21,7 +21,7 @@ archive_hash = hashlib.sha256(payload).hexdigest()
 b64 = base64.b64encode(payload).decode()
 
 preamble = f'''#!/usr/bin/env bash
-# RemotelyDEX v1.0.1 — Transactional Fresh Installer & Service Setup
+# RemotelyDEX v1.0.2 — Transactional Fresh Installer & Service Setup
 # Preserves existing data/accounts/database if present. Rolls back on failure.
 # Env overrides:
 #   RDX_APP         (default ~/.local/share/remotelydex/app)
@@ -44,8 +44,7 @@ die() {{ echo "FAILED: $*" >&2; exit 1; }}
 command -v python3 >/dev/null 2>&1 || die "python3 is required"
 
 # Preflight BEFORE creating or modifying any installation directory:
-# pinned dependencies (FastAPI) require Python >= 3.10.
-PY_VER="$(python3 -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])' 2>/dev/null || echo unknown)"
+PY_VER="$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || echo unknown)"
 python3 -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" || die "Python 3.10 or newer is required (found $PY_VER). RemotelyDEX's pinned dependencies (e.g. FastAPI) need Python >= 3.10. Install a newer Python (e.g. sudo apt install python3.10 python3.10-venv, or your distro equivalent) and re-run. Nothing was installed."
 if [ "${{RDX_NO_VENV:-0}}" != "1" ] && [ "${{RDX_OFFLINE_TEST:-0}}" != "1" ]; then
     python3 -m venv --help >/dev/null 2>&1 || die "python3-venv is required but unavailable for Python $PY_VER (try: sudo apt install python3-venv). Nothing was installed."

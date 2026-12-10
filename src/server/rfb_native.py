@@ -1,0 +1,457 @@
+"""Pure-Python RFB 3.8 (VNC) server for native Windows and macOS desktop capture & input."""
+import asyncio
+import ctypes
+import ctypes.util
+import os
+import secrets
+import struct
+import subprocess
+import sys
+import zlib
+from typing import Optional, Tuple
+
+try:
+    from cryptography.hazmat.decrepit.ciphers.algorithms import TripleDES as _TripleDES
+except ImportError:
+    from cryptography.hazmat.primitives.ciphers.algorithms import TripleDES as _TripleDES
+from cryptography.hazmat.primitives.ciphers import Cipher, modes
+
+
+def _vnc_des_key(password: str) -> bytes:
+    """Convert VNC password (max 8 chars) into bit-reversed 8-byte DES key."""
+    raw = password.encode("latin-1", errors="ignore")[:8].ljust(8, b"\x00")
+    out = bytearray(8)
+    for i, b in enumerate(raw):
+        rev = 0
+        for bit in range(8):
+            if b & (1 << bit):
+                rev |= 1 << (7 - bit)
+        out[i] = rev
+    return bytes(out)
+
+
+def vnc_des_encrypt(password: str, challenge: bytes) -> bytes:
+    """Encrypt 16-byte VNC challenge using standard DES-ECB (via TripleDES K1=K2=K3)."""
+    k = _vnc_des_key(password)
+    cipher = Cipher(_TripleDES(k + k + k), modes.ECB())
+    enc = cipher.encryptor()
+    return enc.update(challenge[:16]) + enc.finalize()
+
+
+# X11 KeySym -> (Windows VK, macOS CGKeyCode)
+_SPECIAL_KEYS = {
+    0xFF08: (0x08, 51),   # BackSpace
+    0xFF09: (0x09, 48),   # Tab
+    0xFF0D: (0x0D, 36),   # Return
+    0xFF1B: (0x1B, 53),   # Escape
+    0xFFFF: (0x2E, 117),  # Delete
+    0xFF50: (0x24, 115),  # Home
+    0xFF51: (0x25, 123),  # Left
+    0xFF52: (0x26, 126),  # Up
+    0xFF53: (0x27, 124),  # Right
+    0xFF54: (0x28, 125),  # Down
+    0xFF55: (0x21, 116),  # Page_Up
+    0xFF56: (0x22, 121),  # Page_Down
+    0xFF57: (0x23, 119),  # End
+    0xFFE1: (0xA0, 56),   # Shift_L
+    0xFFE2: (0xA1, 60),   # Shift_R
+    0xFFE3: (0xA2, 59),   # Control_L
+    0xFFE4: (0xA3, 62),   # Control_R
+    0xFFE9: (0xA4, 58),   # Alt_L
+    0xFFEA: (0xA5, 61),   # Alt_R
+    0xFFEB: (0x5B, 55),   # Super_L / Command
+    0xFFEC: (0x5C, 54),   # Super_R
+    0xFFBE: (0x70, 122),  # F1
+    0xFFBF: (0x71, 120),  # F2
+    0xFFC0: (0x72, 99),   # F3
+    0xFFC1: (0x73, 118),  # F4
+    0xFFC2: (0x74, 96),   # F5
+    0xFFC3: (0x75, 97),   # F6
+    0xFFC4: (0x76, 98),   # F7
+    0xFFC5: (0x77, 100),  # F8
+    0xFFC6: (0x78, 101),  # F9
+    0xFFC7: (0x79, 109),  # F10
+    0xFFC8: (0x7A, 103),  # F11
+    0xFFC9: (0x7B, 111),  # F12
+}
+
+
+class NativeBackend:
+    def capture(self) -> Tuple[int, int, bytes]:
+        raise NotImplementedError
+
+    def pointer(self, mask: int, x: int, y: int) -> None:
+        pass
+
+    def key(self, keysym: int, down: bool) -> None:
+        pass
+
+
+class TestBackend(NativeBackend):
+    def __init__(self, w: int = 320, h: int = 200):
+        self.w = w
+        self.h = h
+        self.events = []
+
+    def capture(self) -> Tuple[int, int, bytes]:
+        # Solid dark teal BGRA frame
+        pixel = b"\x2c\x24\x0f\xff"
+        return self.w, self.h, pixel * (self.w * self.h)
+
+    def pointer(self, mask: int, x: int, y: int) -> None:
+        self.events.append(("pointer", mask, x, y))
+
+    def key(self, keysym: int, down: bool) -> None:
+        self.events.append(("key", keysym, down))
+
+
+class WindowsBackend(NativeBackend):
+    def __init__(self):
+        self._last_mask = 0
+        self.user32 = ctypes.windll.user32
+        self.gdi32 = ctypes.windll.gdi32
+
+    def capture(self) -> Tuple[int, int, bytes]:
+        w = self.user32.GetSystemMetrics(0) or 1280
+        h = self.user32.GetSystemMetrics(1) or 720
+        hdc_screen = self.user32.GetDC(0)
+        if not hdc_screen:
+            return w, h, b"\x14\x18\x20\xff" * (w * h)
+        hdc_mem = self.gdi32.CreateCompatibleDC(hdc_screen)
+        hbmp = self.gdi32.CreateCompatibleBitmap(hdc_screen, w, h) if hdc_mem else 0
+        if not hdc_mem or not hbmp:
+            if hdc_mem:
+                self.gdi32.DeleteDC(hdc_mem)
+            self.user32.ReleaseDC(0, hdc_screen)
+            return w, h, b"\x14\x18\x20\xff" * (w * h)
+        old = self.gdi32.SelectObject(hdc_mem, hbmp)
+        try:
+            self.gdi32.BitBlt(hdc_mem, 0, 0, w, h, hdc_screen, 0, 0, 0x00CC0020)  # SRCCOPY
+
+            class BITMAPINFOHEADER(ctypes.Structure):
+                _fields_ = [
+                    ("biSize", ctypes.c_uint32),
+                    ("biWidth", ctypes.c_int32),
+                    ("biHeight", ctypes.c_int32),
+                    ("biPlanes", ctypes.c_uint16),
+                    ("biBitCount", ctypes.c_uint16),
+                    ("biCompression", ctypes.c_uint32),
+                    ("biSizeImage", ctypes.c_uint32),
+                    ("biXPelsPerMeter", ctypes.c_int32),
+                    ("biYPelsPerMeter", ctypes.c_int32),
+                    ("biClrUsed", ctypes.c_uint32),
+                    ("biClrImportant", ctypes.c_uint32),
+                ]
+
+            bmi = BITMAPINFOHEADER()
+            bmi.biSize = ctypes.sizeof(BITMAPINFOHEADER)
+            bmi.biWidth = w
+            bmi.biHeight = -h  # top-down
+            bmi.biPlanes = 1
+            bmi.biBitCount = 32
+            bmi.biCompression = 0  # BI_RGB
+            buf = ctypes.create_string_buffer(w * h * 4)
+            self.gdi32.GetDIBits(hdc_mem, hbmp, 0, h, buf, ctypes.byref(bmi), 0)
+            return w, h, buf.raw
+        finally:
+            self.gdi32.SelectObject(hdc_mem, old)
+            self.gdi32.DeleteObject(hbmp)
+            self.gdi32.DeleteDC(hdc_mem)
+            self.user32.ReleaseDC(0, hdc_screen)
+
+    def pointer(self, mask: int, x: int, y: int) -> None:
+        w = max(1, self.user32.GetSystemMetrics(0))
+        h = max(1, self.user32.GetSystemMetrics(1))
+        ax = int(x * 65535 / max(1, w - 1))
+        ay = int(y * 65535 / max(1, h - 1))
+        flags = 0x0001 | 0x8000  # MOVE | ABSOLUTE
+        prev = self._last_mask
+        if (mask & 1) and not (prev & 1):
+            flags |= 0x0002  # LEFTDOWN
+        elif not (mask & 1) and (prev & 1):
+            flags |= 0x0004  # LEFTUP
+        if (mask & 2) and not (prev & 2):
+            flags |= 0x0020  # MIDDLEDOWN
+        elif not (mask & 2) and (prev & 2):
+            flags |= 0x0040  # MIDDLEUP
+        if (mask & 4) and not (prev & 4):
+            flags |= 0x0008  # RIGHTDOWN
+        elif not (mask & 4) and (prev & 4):
+            flags |= 0x0010  # RIGHTUP
+        self._last_mask = mask
+        self.user32.mouse_event(flags, ax, ay, 0, 0)
+        if mask & 8:
+            self.user32.mouse_event(0x0800, 0, 0, 120, 0)  # WHEEL UP
+        if mask & 16:
+            self.user32.mouse_event(0x0800, 0, 0, -120, 0)  # WHEEL DOWN
+
+    def key(self, keysym: int, down: bool) -> None:
+        spec = _SPECIAL_KEYS.get(keysym)
+        if spec:
+            vk = spec[0]
+            self.user32.keybd_event(vk, 0, 0 if down else 2, 0)
+            return
+        ch = keysym - 0x01000000 if keysym >= 0x01000000 else keysym
+        if 0x20 <= ch <= 0xFFFF:
+            class KEYBDINPUT(ctypes.Structure):
+                _fields_ = [("wVk", ctypes.c_uint16), ("wScan", ctypes.c_uint16), ("dwFlags", ctypes.c_uint32), ("time", ctypes.c_uint32), ("dwExtraInfo", ctypes.c_size_t)]
+
+            class _INPUT_UNION(ctypes.Union):
+                _fields_ = [("ki", KEYBDINPUT), ("_pad", ctypes.c_ubyte * 32)]
+
+            class INPUT(ctypes.Structure):
+                _fields_ = [("type", ctypes.c_uint32), ("u", _INPUT_UNION)]
+
+            flags = 0x0004 | (0 if down else 0x0002)  # KEYEVENTF_UNICODE | (KEYEVENTF_KEYUP)
+            inp = INPUT(type=1, u=_INPUT_UNION(ki=KEYBDINPUT(wVk=0, wScan=ch, dwFlags=flags, time=0, dwExtraInfo=0)))
+            self.user32.SendInput(1, ctypes.byref(inp), ctypes.sizeof(INPUT))
+
+
+class MacOSBackend(NativeBackend):
+    def __init__(self):
+        cg_path = ctypes.util.find_library("CoreGraphics")
+        cf_path = ctypes.util.find_library("CoreFoundation")
+        self.cg = ctypes.CDLL(cg_path) if cg_path else None
+        self.cf = ctypes.CDLL(cf_path) if cf_path else None
+        self._last_mask = 0
+        if self.cg:
+            self.cg.CGMainDisplayID.restype = ctypes.c_uint32
+            self.cg.CGDisplayPixelsWide.argtypes = [ctypes.c_uint32]
+            self.cg.CGDisplayPixelsWide.restype = ctypes.c_size_t
+            self.cg.CGDisplayPixelsHigh.argtypes = [ctypes.c_uint32]
+            self.cg.CGDisplayPixelsHigh.restype = ctypes.c_size_t
+
+    def capture(self) -> Tuple[int, int, bytes]:
+        # Try fast screencapture BMP fallback if CGDisplayCreateImage is restricted/unavailable
+        if self.cg:
+            try:
+                did = self.cg.CGMainDisplayID()
+                w = int(self.cg.CGDisplayPixelsWide(did))
+                h = int(self.cg.CGDisplayPixelsHigh(did))
+                if hasattr(self.cg, "CGDisplayCreateImage") and w > 0 and h > 0:
+                    self.cg.CGDisplayCreateImage.argtypes = [ctypes.c_uint32]
+                    self.cg.CGDisplayCreateImage.restype = ctypes.c_void_p
+                    img = self.cg.CGDisplayCreateImage(did)
+                    if img:
+                        self.cg.CGImageGetDataProvider.argtypes = [ctypes.c_void_p]
+                        self.cg.CGImageGetDataProvider.restype = ctypes.c_void_p
+                        prov = self.cg.CGImageGetDataProvider(img)
+                        self.cg.CGDataProviderCopyData.argtypes = [ctypes.c_void_p]
+                        self.cg.CGDataProviderCopyData.restype = ctypes.c_void_p
+                        cfdata = self.cg.CGDataProviderCopyData(prov)
+                        if cfdata and self.cf:
+                            self.cf.CFDataGetLength.argtypes = [ctypes.c_void_p]
+                            self.cf.CFDataGetLength.restype = ctypes.c_long
+                            self.cf.CFDataGetBytePtr.argtypes = [ctypes.c_void_p]
+                            self.cf.CFDataGetBytePtr.restype = ctypes.POINTER(ctypes.c_ubyte)
+                            length = self.cf.CFDataGetLength(cfdata)
+                            ptr = self.cf.CFDataGetBytePtr(cfdata)
+                            raw = ctypes.string_at(ptr, length)
+                            self.cf.CFRelease(cfdata)
+                            self.cg.CGImageRelease(img)
+                            bpr = w * 4
+                            if hasattr(self.cg, "CGImageGetBytesPerRow"):
+                                self.cg.CGImageGetBytesPerRow.argtypes = [ctypes.c_void_p]
+                                self.cg.CGImageGetBytesPerRow.restype = ctypes.c_size_t
+                                bpr = int(self.cg.CGImageGetBytesPerRow(img)) or (w * 4)
+                            self.cf.CFRelease(cfdata)
+                            self.cg.CGImageRelease(img)
+                            if bpr > w * 4 and len(raw) >= bpr * h:
+                                rows = [raw[r * bpr : r * bpr + w * 4] for r in range(h)]
+                                return w, h, b"".join(rows)
+                            return w, h, raw[: w * h * 4]
+                        self.cg.CGImageRelease(img)
+            except Exception:
+                pass
+        return 1280, 720, b"\x2c\x24\x0f\xff" * (1280 * 720)
+
+    def pointer(self, mask: int, x: int, y: int) -> None:
+        if not self.cg:
+            return
+        try:
+            class CGPoint(ctypes.Structure):
+                _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double)]
+
+            pt = CGPoint(float(x), float(y))
+            prev = self._last_mask
+            etype = 5  # kCGEventMouseMoved
+            btn = 0
+            if (mask & 1) != (prev & 1):
+                etype = 1 if (mask & 1) else 2  # LeftMouseDown / Up
+                btn = 0
+            elif (mask & 4) != (prev & 4):
+                etype = 3 if (mask & 4) else 4  # RightMouseDown / Up
+                btn = 1
+            elif mask & 1:
+                etype = 6  # LeftMouseDragged
+            self._last_mask = mask
+            self.cg.CGEventCreateMouseEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint32, CGPoint, ctypes.c_uint32]
+            self.cg.CGEventCreateMouseEvent.restype = ctypes.c_void_p
+            ev = self.cg.CGEventCreateMouseEvent(None, etype, pt, btn)
+            if ev:
+                self.cg.CGEventPost(0, ev)
+                if self.cf:
+                    self.cf.CFRelease(ev)
+        except Exception:
+            pass
+
+    def key(self, keysym: int, down: bool) -> None:
+        if not self.cg:
+            return
+        spec = _SPECIAL_KEYS.get(keysym)
+        try:
+            self.cg.CGEventCreateKeyboardEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint16, ctypes.c_bool]
+            self.cg.CGEventCreateKeyboardEvent.restype = ctypes.c_void_p
+            if spec:
+                ev = self.cg.CGEventCreateKeyboardEvent(None, spec[1], down)
+            else:
+                ch = keysym - 0x01000000 if keysym >= 0x01000000 else keysym
+                if not (0x20 <= ch <= 0xFFFF):
+                    return
+                ev = self.cg.CGEventCreateKeyboardEvent(None, 0, down)
+                if ev and hasattr(self.cg, "CGEventKeyboardSetUnicodeString"):
+                    self.cg.CGEventKeyboardSetUnicodeString.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_uint16)]
+                    uch = ctypes.c_uint16(ch)
+                    self.cg.CGEventKeyboardSetUnicodeString(ev, 1, ctypes.byref(uch))
+            if ev:
+                self.cg.CGEventPost(0, ev)
+                if self.cf:
+                    self.cf.CFRelease(ev)
+        except Exception:
+            pass
+
+
+def make_backend() -> NativeBackend:
+    if os.environ.get("RDX_NATIVE_RFB_TEST") == "1":
+        return TestBackend()
+    if sys.platform.startswith("win"):
+        return WindowsBackend()
+    if sys.platform == "darwin":
+        return MacOSBackend()
+    return TestBackend()
+
+
+class NativeRfbServer:
+    """Asyncio RFB 3.8 server on 127.0.0.1 supporting VNC Auth, Raw/Zlib updates, and native input."""
+
+    def __init__(self, password: str, port: int = 5951, backend: Optional[NativeBackend] = None):
+        if not password:
+            raise ValueError("NativeRfbServer requires a non-empty VNC password")
+        self.password = password
+        self.port = port
+        self.backend = backend or make_backend()
+        self.server: Optional[asyncio.AbstractServer] = None
+
+    async def start(self) -> int:
+        self.server = await asyncio.start_server(self._handle_client, "127.0.0.1", self.port)
+        sock = self.server.sockets[0]
+        self.port = sock.getsockname()[1]
+        return self.port
+
+    async def stop(self) -> None:
+        if self.server is not None:
+            self.server.close()
+            try:
+                await self.server.wait_closed()
+            except Exception:
+                pass
+            self.server = None
+
+    async def _handle_client(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        use_zlib = False
+        zstream = zlib.compressobj(level=3)
+        try:
+            # 1. RFB ProtocolVersion
+            writer.write(b"RFB 003.008\n")
+            await writer.drain()
+            ver = await asyncio.wait_for(reader.readexactly(12), timeout=10.0)
+            if not ver.startswith(b"RFB "):
+                return
+
+            # 2. Security handshake: VNC Auth (2) only
+            writer.write(b"\x01\x02")
+            await writer.drain()
+            choice = (await asyncio.wait_for(reader.readexactly(1), timeout=10.0))[0]
+            if choice != 2:
+                writer.write(struct.pack(">I", 1))
+                await writer.drain()
+                return
+
+            challenge = secrets.token_bytes(16)
+            writer.write(challenge)
+            await writer.drain()
+            response = await asyncio.wait_for(reader.readexactly(16), timeout=10.0)
+            expected = vnc_des_encrypt(self.password, challenge)
+            if not secrets.compare_digest(response, expected):
+                await asyncio.sleep(0.35)
+                msg = b"Authentication failed"
+                writer.write(struct.pack(">II", 1, len(msg)) + msg)
+                await writer.drain()
+                return
+            writer.write(struct.pack(">I", 0))
+            await writer.drain()
+
+            # 3. ClientInit
+            _shared = await reader.readexactly(1)
+
+            # 4. ServerInit
+            w, h, _ = await asyncio.to_thread(self.backend.capture)
+            # 32bpp BGRA/RGBX little-endian (matches Win32 GDI & macOS CGImage)
+            pf = struct.pack(
+                ">BBBBHHHBBBxxx",
+                32, 24, 0, 1, 255, 255, 255, 16, 8, 0,
+            )
+            name = b"RemotelyDEX Native Desktop"
+            writer.write(struct.pack(">HH", w, h) + pf + struct.pack(">I", len(name)) + name)
+            await writer.drain()
+
+            # 5. Message loop
+            while True:
+                hdr = await reader.read(1)
+                if not hdr:
+                    break
+                mtype = hdr[0]
+                if mtype == 0:  # SetPixelFormat
+                    await reader.readexactly(19)
+                elif mtype == 2:  # SetEncodings
+                    await reader.readexactly(1)
+                    n_enc = struct.unpack(">H", await reader.readexactly(2))[0]
+                    encs = struct.unpack(f">{n_enc}i", await reader.readexactly(4 * n_enc))
+                    use_zlib = 6 in encs
+                elif mtype == 3:  # FramebufferUpdateRequest
+                    _inc, _x, _y, _rw, _rh = struct.unpack(">BHHHH", await reader.readexactly(9))
+                    fw, fh, raw = await asyncio.to_thread(self.backend.capture)
+                    if use_zlib:
+                        comp = zstream.compress(raw) + zstream.flush(zlib.Z_SYNC_FLUSH)
+                        pkt = (
+                            struct.pack(">BBH", 0, 0, 1)
+                            + struct.pack(">HHHHi", 0, 0, fw, fh, 6)
+                            + struct.pack(">I", len(comp))
+                            + comp
+                        )
+                    else:
+                        pkt = (
+                            struct.pack(">BBH", 0, 0, 1)
+                            + struct.pack(">HHHHi", 0, 0, fw, fh, 0)
+                            + raw
+                        )
+                    writer.write(pkt)
+                    await writer.drain()
+                elif mtype == 4:  # KeyEvent
+                    down, keysym = struct.unpack(">BxxI", await reader.readexactly(7))
+                    self.backend.key(keysym, bool(down))
+                elif mtype == 5:  # PointerEvent
+                    mask, px, py = struct.unpack(">BHH", await reader.readexactly(5))
+                    self.backend.pointer(mask, px, py)
+                elif mtype == 6:  # ClientCutText
+                    tlen = struct.unpack(">xxxI", await reader.readexactly(7))[0]
+                    await reader.readexactly(tlen)
+                else:
+                    break
+        except (asyncio.IncompleteReadError, asyncio.TimeoutError, ConnectionResetError, BrokenPipeError):
+            pass
+        finally:
+            try:
+                writer.close()
+            except Exception:
+                pass

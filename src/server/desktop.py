@@ -12,11 +12,12 @@ from typing import Dict, Optional
 from .config import DATA_DIR, DESK_PORT, DESKTOP_IDLE, MAIN_DISPLAY, VNC_SHARED, XAUTH
 from .db import now, q
 from .monitor import run_quiet
+from .os_adapters import IS_LINUX, get_adapter
+from .rfb_native import NativeRfbServer
 
 
 def x_available() -> bool:
-    n = MAIN_DISPLAY.lstrip(":").split(".")[0]
-    return Path(f"/tmp/.X11-unix/X{n}").exists() if n.isdigit() else True
+    return get_adapter().desktop_available()
 
 
 async def wait_port(port: int, proc, timeout: float = 12.0) -> bool:
@@ -41,26 +42,8 @@ def tail(path: Path, n: int = 6) -> str:
 
 
 async def list_monitors() -> list:
-    """Query connected X11 monitors via xrandr for multi-monitor viewport selection."""
-    if not shutil.which("xrandr") or not x_available():
-        return []
-    env = dict(os.environ, DISPLAY=MAIN_DISPLAY, XAUTHORITY=XAUTH)
-    rc, out = await run_quiet("xrandr", "--query", env=env, timeout=3)
-    if rc != 0:
-        return []
-    mons = []
-    for ln in out.splitlines():
-        m = re.match(r"^(\S+)\s+connected\s+(primary\s+)?(\d+)x(\d+)\+(\d+)\+(\d+)", ln)
-        if m:
-            mons.append({
-                "name": m.group(1),
-                "primary": bool(m.group(2)),
-                "width": int(m.group(3)),
-                "height": int(m.group(4)),
-                "x": int(m.group(5)),
-                "y": int(m.group(6)),
-            })
-    return mons
+    """Query connected monitors via the native platform adapter."""
+    return await get_adapter().list_monitors()
 
 
 def webrtc_available() -> bool:
@@ -188,6 +171,7 @@ class VncSession:
 
     def __init__(self):
         self.proc = None
+        self._native_rfb = None
         self.pw = None
         self.refs = 0
         self.stop_h = None
@@ -334,6 +318,8 @@ class VncSession:
         self.approved_sessions.clear()
 
     def running(self) -> bool:
+        if self._native_rfb is not None and self._native_rfb.server is not None:
+            return True
         return self.proc is not None and self.proc.returncode is None
 
     async def connect(self):
@@ -407,6 +393,21 @@ class Desktop(VncSession):
         async with self.lock:
             if self.running():
                 return None
+            if not IS_LINUX:
+                info = get_adapter().desktop_session_info()
+                if not info.get("capture_supported"):
+                    return info.get("guidance") or "Desktop session unavailable."
+                self.pw = secrets.token_urlsafe(8)[:8]
+                try:
+                    srv = NativeRfbServer(self.pw, port=self.port)
+                    await srv.start()
+                    self._native_rfb = srv
+                    self.crashed = False
+                    self.locked = False
+                    self.last_activity = time.time()
+                    return None
+                except OSError as e:
+                    return f"Could not start native desktop RFB bridge: {e}"
             if not shutil.which("x11vnc"):
                 return "x11vnc is not installed. Install it on the host (e.g. sudo apt install x11vnc)."
             if os.environ.get("XDG_SESSION_TYPE", "").lower() == "wayland" and not x_available():
@@ -463,6 +464,12 @@ class Desktop(VncSession):
     async def stop(self):
         self.stopping = True
         try:
+            if self._native_rfb is not None:
+                try:
+                    await self._native_rfb.stop()
+                except Exception:
+                    pass
+                self._native_rfb = None
             if self.proc and self.proc.returncode is None:
                 self.proc.terminate()
                 try:
