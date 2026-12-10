@@ -120,54 +120,114 @@ Explore the screens and try the interface in your browser.
 
 **A quick note:** this is a demonstration of the design and interactions. It is not connected to a real computer, so it won't sign you into a host, show a live desktop, or run real commands.
 
-## 🚀 Getting started
+## 🚀 Install RemotelyDEX — step by step
 
-You only install RemotelyDEX on the computer you want to manage.
+**Good news:** you only install RemotelyDEX on the computer you want to control. The phone, tablet, or other computer you connect from only needs a web browser.
+
+### Before you start
+
+- Choose the computer that will stay on and that you want to access.
+- You need an internet connection while installing.
+- RemotelyDEX needs **Python 3.10 or newer** on that computer. The steps below show how to get it if you don't have it.
+- Downloading and installing RemotelyDEX does not require you to create an account first.
 
 <details open>
-<summary><strong>🐧 Linux</strong></summary>
+<summary><strong>🐧 Linux (Linux Mint, Ubuntu and similar)</strong></summary>
 
-Open a terminal on the computer you want to access and run:
+**1. Open Terminal** on the computer you want to access.
+
+**2. Make sure Python and the installer tools are ready.** On Linux Mint or Ubuntu, copy and paste:
+
+```bash
+sudo apt update
+sudo apt install -y python3 python3-venv python3-pip curl
+```
+
+**3. Install RemotelyDEX.** Copy and paste this:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/main/install.sh | bash
 ```
 
+Wait for the installer to finish. It will tell you if anything is missing and, on a first installation, show a one-time setup code.
+
 </details>
 
 <details>
-<summary><strong>🪟 Windows</strong></summary>
+<summary><strong>🪟 Windows 10 / 11</strong></summary>
 
-Open PowerShell in the extracted RemotelyDEX release folder and run:
+**1. Install Python (if you don't already have Python 3.10 or newer).**
+
+Open PowerShell and run:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\dist\install-remotelydex.ps1
+winget install Python.Python.3.12
 ```
+
+When it finishes, close PowerShell and open it again.
+
+**2. Download and install RemotelyDEX.**
+
+Copy this entire block into PowerShell and press Enter. It downloads the official release, unpacks it into your Downloads folder, and starts the installer:
+
+```powershell
+$zip = Join-Path $env:TEMP "RemotelyDEX-v1.0.2.zip"
+$folder = Join-Path $env:USERPROFILE "Downloads\RemotelyDEX"
+Invoke-WebRequest "https://github.com/vaidantkukreja0934/RemotelyDEX/releases/download/v1.0.2/RemotelyDEX-v1.0.2.zip" -OutFile $zip
+Expand-Archive -LiteralPath $zip -DestinationPath $folder -Force
+$installer = Get-ChildItem -Path $folder -Filter "install-remotelydex.ps1" -Recurse | Select-Object -First 1
+if (-not $installer) { throw "Installer not found. Please re-download the release ZIP." }
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer.FullName
+```
+
+Keep the PowerShell window open until the installer says it has finished.
 
 </details>
 
 <details>
 <summary><strong>🍎 macOS</strong></summary>
 
-Open Terminal in the extracted RemotelyDEX release folder and run:
+**1. Make sure Python 3.10 or newer is installed.**
+
+If you use Homebrew, open Terminal and run:
 
 ```bash
-bash dist/install-remotelydex-macos.sh
+brew install python@3.12
 ```
+
+If you don't use Homebrew, install Python 3.10 or newer from [python.org](https://www.python.org/downloads/macos/).
+
+**2. Install RemotelyDEX.**
+
+Open Terminal and copy and paste:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/main/install.sh | bash
+```
+
+The quick installer detects macOS and selects the macOS installer automatically.
 
 </details>
 
-### 🔑 First-time setup
+### 🔑 Finish setting up your account
 
-1. Let the installer finish. It will show a one-time setup code.
-2. Open the address of your RemotelyDEX computer in a browser.
-3. Enter the setup code.
-4. Create your owner account and sign in.
-5. Add extra sign-in protection and review your access settings.
+When installation finishes:
 
-That's your control centre ready. 🎉
+1. On the computer where you installed RemotelyDEX, open a browser.
+2. Go to **http://127.0.0.1:8770**.
+3. Enter the one-time setup code shown by the installer.
+4. Create your username and password.
+5. Sign in. You're ready! 🎉
 
-Need the detailed steps? See the [installation and upgrade guide](docs/INSTALL.md).
+**Keep your setup code private.** It is only for creating the first owner account. Don't post it or send it to anyone.
+
+### 📱 Want to connect from another device?
+
+First finish the setup above on the computer itself. The default installation listens only on that computer for safety. To connect from a phone, tablet, or another computer, you must also set up access through your trusted home network or a private VPN such as Tailscale.
+
+Follow [How to connect from another device](docs/INSTALL.md#connect-from-another-device) before opening access beyond the computer itself. **Do not expose plain HTTP directly to the public internet.**
+
+Need help with updates, backups, or recovery? See the [complete installation guide](docs/INSTALL.md).
 
 ## 🧭 How do I connect?
 
