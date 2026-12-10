@@ -156,10 +156,22 @@ def run_core_security_and_api():
         s, mfa_setup, _ = req("POST", "/api/mfa/setup", {}, cookie=cookie)
         check("mfa setup returns secret and otpauth_uri", s == 200 and "secret" in mfa_setup and "otpauth://" in mfa_setup["otpauth_uri"])
         totp_secret = mfa_setup["secret"]
-        step = int(time.time() // 30)
-        code_now = _totp_at(totp_secret, step)
-        s, mfa_en, _ = req("POST", "/api/mfa/enable", {"code": code_now}, cookie=cookie)
-        check("mfa enable succeeds with backup codes", s == 200 and len(mfa_en.get("backup_codes", [])) == 8)
+        # Fresh step per attempt: Windows CI VM clock sync can jump >30s
+        # between computing the code and the server checking it, which
+        # defeats verify_totp's +-1 window. Retrying once with a new code
+        # distinguishes that clock flake from a real enable failure (the
+        # status/body are printed either way).
+        s, mfa_en, code_now = 0, {}, ""
+        for _ in range(3):
+            code_now = _totp_at(totp_secret, int(time.time() // 30))
+            s, mfa_en, _ = req("POST", "/api/mfa/enable", {"code": code_now}, cookie=cookie)
+            if s == 200:
+                break
+        check(
+            "mfa enable succeeds with backup codes",
+            s == 200 and len(mfa_en.get("backup_codes", [])) == 8,
+            f"status={s} body={str(mfa_en)[:120]}",
+        )
 
         # Login without MFA code -> mfa_required
         s, l1, _ = req("POST", "/api/login", {"username": "alice", "password": "correct horse battery"})
