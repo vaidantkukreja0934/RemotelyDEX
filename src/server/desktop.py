@@ -410,7 +410,7 @@ class Desktop(VncSession):
             if not shutil.which("x11vnc"):
                 return "x11vnc is not installed. Install it on the host (e.g. sudo apt install x11vnc)."
             if os.environ.get("XDG_SESSION_TYPE", "").lower() == "wayland" and not x_available():
-                return "Wayland desktop session detected without X11 bridge. Log out and choose an X11 session."
+                return "Wayland session detected: x11vnc capture needs an X11 session. Log out and select the X11 session at login (Terminal/Monitoring still work meanwhile)."
             if not x_available():
                 return f"No desktop session found on {MAIN_DISPLAY}. Log in to the computer's desktop first."
             f = await self.make_pw()

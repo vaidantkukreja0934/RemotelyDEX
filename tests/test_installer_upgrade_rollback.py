@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Test fresh installer, in-place upgrade, idempotency, DB preservation, and rollback."""
+import hashlib
 import os
 import pathlib
 import shutil
@@ -41,6 +42,19 @@ def run_installer_upgrade_rollback_checks():
     )
 
     try:
+        print("== 0. Python >=3.10 preflight (no partial install) ==")
+        shim_dir = sandbox / "oldpython-bin"
+        shim_dir.mkdir()
+        real_py = shutil.which("python3") or "/usr/bin/python3"
+        shim = shim_dir / "python3"
+        shim.write_text("#!/bin/sh\ncase \"$*\" in *version_info*) exit 1;; esac\nexec \"%s\" \"$@\"\n" % real_py)
+        shim.chmod(0o755)
+        env_old = dict(env, PATH=str(shim_dir) + os.pathsep + env.get("PATH", ""))
+        r0 = subprocess.run(["bash", str(INSTALLER)], env=env_old, capture_output=True, text=True, timeout=20)
+        check("installer rejects Python <3.10", r0.returncode != 0, r0.stderr)
+        check("preflight error names Python 3.10", "3.10" in (r0.stdout + r0.stderr), r0.stdout + r0.stderr)
+        check("no partial install after preflight failure", not app_dir.exists() and not data_dir.exists())
+
         print("== 1. Fresh install ==")
         r = subprocess.run(["bash", str(INSTALLER)], env=env, capture_output=True, text=True, timeout=20)
         check("fresh installer exits 0", r.returncode == 0, r.stderr)
@@ -54,6 +68,12 @@ def run_installer_upgrade_rollback_checks():
         db.execute("INSERT INTO users(username, display, pw, created) VALUES('alice', 'Alice', 's2$dummy', 12345)")
         db.commit()
         db.close()
+
+        print("== 1b. Upgrader Python preflight leaves app untouched ==")
+        main_before = hashlib.sha256((app_dir / "server" / "main.py").read_bytes()).hexdigest()
+        r0u = subprocess.run(["bash", str(UPGRADER)], env=env_old, capture_output=True, text=True, timeout=20)
+        check("upgrader rejects Python <3.10", r0u.returncode != 0 and "3.10" in (r0u.stdout + r0u.stderr), r0u.stdout + r0u.stderr)
+        check("app untouched after upgrader preflight failure", hashlib.sha256((app_dir / "server" / "main.py").read_bytes()).hexdigest() == main_before)
 
         print("== 2. In-place upgrade (idempotent & DB-preserving) ==")
         r2 = subprocess.run(["bash", str(UPGRADER)], env=env, capture_output=True, text=True, timeout=20)

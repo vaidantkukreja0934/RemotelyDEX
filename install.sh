@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# RemotelyDEX v1.0.0 — One-Line Quick Installer & Upgrader
+# RemotelyDEX v1.0.1 — One-Line Quick Installer & Upgrader
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/main/install.sh | bash
 #   curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/main/install.sh | bash -s -- --upgrade
@@ -20,12 +20,17 @@ for arg in "$@"; do
   case "$arg" in
     --upgrade|-u) MODE="upgrade" ;;
     --help|-h)
-      echo "RemotelyDEX v1.0.0 Quick Installer"
+      echo "RemotelyDEX v1.0.1 Quick Installer"
       echo "Usage: bash install.sh [--upgrade]"
       exit 0
       ;;
   esac
 done
+
+# Fail fast (before downloading or touching anything) on unsupported Python.
+command -v python3 >/dev/null 2>&1 || { echo "ERROR: python3 is required (Python 3.10 or newer)." >&2; exit 1; }
+PY_VER="$(python3 -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])' 2>/dev/null || echo unknown)"
+python3 -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" || { echo "ERROR: Python 3.10 or newer is required (found $PY_VER). Install a newer Python (e.g. sudo apt install python3.10 python3.10-venv) and re-run; nothing was installed." >&2; exit 1; }
 
 SCRIPT_NAME="install-remotelydex.sh"
 if [ "$MODE" = "upgrade" ]; then

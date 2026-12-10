@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""RemotelyDEX Zero-Trust Authenticated Relay Server (v1.0.0).
+"""RemotelyDEX Zero-Trust Authenticated Relay Server (v1.0.1).
 
 Security model:
   1. Hosts authenticate via Ed25519 challenge-response over /relay/host/{host_id}.
@@ -213,7 +213,7 @@ async def health():
     return JSONResponse({
         "ok": True,
         "service": "remotelydex-relay",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "connected_hosts": len(HOSTS),
         "pinned_hosts": len(PINNED_KEYS),
         "frames_relayed": STATS["frames_relayed"],

@@ -501,7 +501,7 @@ function pfC(c) {
     <div style="display:flex;gap:6px;flex-wrap:wrap">${S.shortcutSuggestions.map(sg => `<span class="gp bt" style="height:28px;font-size:11.5px" ${A('addsc', sg.cmd, sg.name)}>+ ${esc(sg.name)}</span>`).join('')}</div>
     <div class="row2"><input class="inp" id="sc-name" placeholder="Label (e.g. Nemo)"><input class="inp" id="sc-cmd" placeholder="Command (e.g. nemo)"><button class="btn" ${A('createsc')}>Add</button></div>
     ${S.shortcuts.map(x => `<div class="sess">${ico('cmd')}<div><b>${esc(x.name)}</b><em>${esc(x.cmd)}</em></div><span class="gp bt" ${A('delsc', x.id)}>Remove</span></div>`).join('')}</div>`;
-  return `<div class="dl"><div><span>Version</span><b>1.0.0</b></div><div><span>License</span><b>MIT · open source</b></div><div><span>Computer</span><b>${esc(S.sys?.hostname || '—')}</b></div></div><div style="display:flex;gap:8px;margin-top:8px"><span class="gp bt" ${A('resetp')}>${ico('rst')}Reset appearance</span></div>`;
+  return `<div class="dl"><div><span>Version</span><b>1.0.1</b></div><div><span>License</span><b>MIT · open source</b></div><div><span>Computer</span><b>${esc(S.sys?.hostname || '—')}</b></div></div><div style="display:flex;gap:8px;margin-top:8px"><span class="gp bt" ${A('resetp')}>${ico('rst')}Reset appearance</span></div>`;
 }
 function pfD() {
   const t = PC.find(x => x[0] === S.pfc) || PC[0];

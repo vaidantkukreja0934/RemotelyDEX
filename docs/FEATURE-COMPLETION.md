@@ -1,4 +1,4 @@
-# RemotelyDEX v1.0.0 — Feature Completion & Verification Matrix
+# RemotelyDEX v1.0.1 — Feature Completion & Verification Matrix
 
 | Feature | Status | Verification Tier | Notes |
 |---|---|---|---|

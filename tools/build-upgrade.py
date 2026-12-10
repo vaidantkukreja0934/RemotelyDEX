@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build fail-closed, SHA-256 verified transactional upgrade package for RemotelyDEX v2."""
+"""Build fail-closed, SHA-256 verified transactional upgrade package for RemotelyDEX v1.0.1."""
 import base64
 import hashlib
 import pathlib
@@ -37,7 +37,7 @@ file_list = " ".join(q(f) for f in FILES)
 hash_list = " ".join(q(h) for h in hashes)
 
 script = f'''#!/usr/bin/env bash
-# RemotelyDEX v1.0.0 — Transactional In-Place Upgrade (fail-closed + rollback)
+# RemotelyDEX v1.0.1 — Transactional In-Place Upgrade (fail-closed + rollback)
 # Preserves database, accounts, passwords, settings, and setup secrets.
 # Env overrides:
 #   RDX_APP        (default ~/.local/share/remotelydex/app)
@@ -59,6 +59,13 @@ die() {{ echo "FAILED: $*" >&2; exit 1; }}
 
 [ -d "$APP/server" ] && [ -d "$APP/web" ] || die "application directory not found at $APP"
 command -v python3 >/dev/null 2>&1 || die "python3 is required"
+
+# Preflight BEFORE modifying anything: this release needs Python >= 3.10.
+PY_VER="$(python3 -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])' 2>/dev/null || echo unknown)"
+python3 -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" || die "Python 3.10 or newer is required (found $PY_VER). Upgrade aborted before modifying anything."
+if [ -x "$APP/venv/bin/python3" ]; then
+    "$APP/venv/bin/python3" -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" || die "the existing virtualenv at $APP/venv uses Python < 3.10, which cannot run this release's pinned dependencies - reinstall fresh (your data in ~/.local/share/remotelydex/data is preserved by the installer). Upgrade aborted; nothing was changed."
+fi
 
 STAGE="$(mktemp -d "${{TMPDIR:-/tmp}}/rdx-upgrade-XXXXXX")" || die "cannot create staging dir"
 trap 'rm -rf "$STAGE"' EXIT

@@ -1,4 +1,4 @@
-"""Host-side Zero-Trust E2EE Relay Tunnel Manager (v1.0.0).
+"""Host-side Zero-Trust E2EE Relay Tunnel Manager (v1.0.1).
 
 Connects outbound from the RemotelyDEX host to the configured relay server
 when Public Access is enabled in relay/auto mode, authenticates the host via

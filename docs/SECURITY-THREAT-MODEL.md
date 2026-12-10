@@ -1,4 +1,4 @@
-# RemotelyDEX v1.0.0 — Security Threat Model
+# RemotelyDEX v1.0.1 — Security Threat Model
 
 ## 1. Security Posture & Honest Boundaries
 RemotelyDEX does not claim "perfect security" or "zero vulnerabilities", and uses only established cryptographic primitives (`cryptography`, WebCrypto `crypto.subtle`, `hashlib.scrypt`, `hmac`, `secrets`).

@@ -1,4 +1,4 @@
-# RemotelyDEX v1.0.0 — Installation, Upgrade, Rollback & Recovery
+# RemotelyDEX v1.0.1 — Installation, Upgrade, Rollback & Recovery
 
 ## Requirements
 - Linux host (Ubuntu / Linux Mint / Debian) with Python 3.10+

@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.1 — RemotelyDEX v1.0.1 (installer preflight & diagnostics fix)
+
+- **Installer preflight fixed:** both `install-remotelydex.sh` and `remotelydex-upgrade.sh` now verify Python >= 3.10 (fresh installs also verify `python3-venv`/ensurepip) *before* creating or modifying any installation directory, with a clear error and distro install hint — a failed preflight leaves nothing partially installed. The upgrader also checks an existing venv's Python before changing files. (v1.0.0's installer checked >= 3.9 too late, after copying files, and then failed inside pip; 3.9 is not supported because pinned FastAPI requires >= 3.10.)
+- **Desktop-session diagnostics:** `/api/diagnostics` now reports structured `desktop_session` info (session type, X11 availability, capture support, plain-English guidance), and Wayland desktop-start failures explain the X11-session fix instead of failing silently.
+- **One-line installer fixed end-to-end:** the v1.0.1 release also ships `install-remotelydex.sh` / `remotelydex-upgrade.sh` as release assets, so `install.sh`'s remote-download path works (v1.0.0's release lacked them).
+- Version metadata bumped to 1.0.1 across server, relay, web UI, installers, docs and preview. The v1.0.0 release and its assets are unchanged.
+
 ## v1.0.0 — RemotelyDEX v1.0.0 (initial stable release)
 
 First stable public release.

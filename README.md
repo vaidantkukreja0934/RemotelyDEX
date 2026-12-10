@@ -2,7 +2,7 @@
   <img src="src/web/assets/brand/brand-dark.svg" width="84" height="84" alt="RemotelyDEX Logo" />
 </p>
 
-<h1 align="center">RemotelyDEX v1.0.0 🚀</h1>
+<h1 align="center">RemotelyDEX v1.0.1 🚀</h1>
 
 <p align="center">
   <strong>Fast, self-hosted, zero-trust remote desktop, terminal &amp; system control centre for Linux — built for desktop, iPad, and mobile PWAs.</strong>
@@ -25,7 +25,7 @@
 
 - **Live Preview:** https://vaidantkukreja0934.github.io/RemotelyDEX/
 - **Latest Release:** https://github.com/vaidantkukreja0934/RemotelyDEX/releases/latest
-- **Download v1.0.0 ZIP:** https://github.com/vaidantkukreja0934/RemotelyDEX/releases/download/v1.0.0/RemotelyDEX-v1.0.0-final.zip
+- **Download v1.0.1 ZIP:** https://github.com/vaidantkukreja0934/RemotelyDEX/releases/download/v1.0.1/RemotelyDEX-v1.0.1-final.zip
 - **Installation Guide:** [docs/INSTALL.md](docs/INSTALL.md)
 - **Source Code:** https://github.com/vaidantkukreja0934/RemotelyDEX
 - **Issues & Bug Reports:** https://github.com/vaidantkukreja0934/RemotelyDEX/issues
@@ -33,10 +33,10 @@
 ### Verify your download (SHA-256)
 
 ```text
-e6ef400c7681a5e44d2a041349f84512d2a9ebaf8711c11eb157c81da212b562  RemotelyDEX-v1.0.0-final.zip
+fdeeb605254e008ad2054784fdfb0468354294b85a962d4b6c7f62e4109f5b38  RemotelyDEX-v1.0.1-final.zip
 ```
 
-Run `sha256sum RemotelyDEX-v1.0.0-final.zip` and compare — the same checksum is published with the release in `SHA256SUMS`.
+Run `sha256sum RemotelyDEX-v1.0.1-final.zip` and compare — the same checksum is published with the release in `SHA256SUMS`.
 
 ---
 

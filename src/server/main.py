@@ -89,7 +89,7 @@ def _run_startup_self_test() -> dict:
     if not x_available():
         warnings.append(f"No X11 display found on {MAIN_DISPLAY}")
     if os.environ.get("XDG_SESSION_TYPE", "").lower() == "wayland":
-        warnings.append("Wayland session detected — switch to X11 for x11vnc support")
+        warnings.append(_desktop_session_info()["guidance"])
     try:
         du = shutil.disk_usage(DATA_DIR)
         if du.free < 200 * 1024 * 1024:
@@ -1121,6 +1121,32 @@ async def h_services(req: Request):
     return js({"services": await service_visibility()})
 
 
+def _desktop_session_info() -> dict:
+    """Structured desktop-session/capture status for diagnostics.
+
+    Remote desktop capture uses x11vnc, which can only capture an X11
+    session. On Wayland without an X11 bridge capture is impossible from
+    user space, so say so plainly (and point at the X11 session) instead
+    of failing mysteriously; terminal/monitoring are unaffected.
+    """
+    x11 = x_available()
+    stype = os.environ.get("XDG_SESSION_TYPE", "").strip().lower()
+    if not stype:
+        stype = "wayland" if os.environ.get("WAYLAND_DISPLAY") else ("x11" if x11 else "unknown")
+    capture = bool(x11 and shutil.which("x11vnc"))
+    if stype == "wayland" and not x11:
+        guidance = ("Wayland session without an X11 bridge: remote desktop capture needs an X11 "
+                    "session - log out and choose the X11 session at login. Terminal, monitoring "
+                    "and power controls still work over Wayland.")
+    elif capture:
+        guidance = "X11 remote desktop capture is available."
+    elif not shutil.which("x11vnc"):
+        guidance = "x11vnc is not installed (sudo apt install x11vnc) - remote desktop streaming is unavailable until then."
+    else:
+        guidance = f"No X11 display reachable on {MAIN_DISPLAY} - log in to the desktop first, or check RDX_DISPLAY."
+    return {"type": stype, "x11_available": x11, "capture_supported": capture, "guidance": guidance}
+
+
 @app.get("/api/diagnostics")
 async def h_diagnostics(req: Request):
     s, e = require_auth(req)
@@ -1133,6 +1159,7 @@ async def h_diagnostics(req: Request):
         "host_fingerprint": host_fingerprint(),
         "x11_available": x_available(),
         "x11vnc_installed": bool(shutil.which("x11vnc")),
+        "desktop_session": _desktop_session_info(),
         "webrtc_available": webrtc_available(),
         "vpn": vpn_status(),
         "public_access": get_public_access_state(),
