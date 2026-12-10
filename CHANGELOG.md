@@ -1,22 +1,32 @@
 # Changelog
 
-## v1.0.1 — RemotelyDEX v1.0.1 (installer preflight & diagnostics fix)
+All notable changes to RemotelyDEX are documented in this file.
 
-- **Installer preflight fixed:** both `install-remotelydex.sh` and `remotelydex-upgrade.sh` now verify Python >= 3.10 (fresh installs also verify `python3-venv`/ensurepip) *before* creating or modifying any installation directory, with a clear error and distro install hint — a failed preflight leaves nothing partially installed. The upgrader also checks an existing venv's Python before changing files. (v1.0.0's installer checked >= 3.9 too late, after copying files, and then failed inside pip; 3.9 is not supported because pinned FastAPI requires >= 3.10.)
-- **Desktop-session diagnostics:** `/api/diagnostics` now reports structured `desktop_session` info (session type, X11 availability, capture support, plain-English guidance), and Wayland desktop-start failures explain the X11-session fix instead of failing silently.
-- **One-line installer fixed end-to-end:** the v1.0.1 release also ships `install-remotelydex.sh` / `remotelydex-upgrade.sh` as release assets, so `install.sh`'s remote-download path works (v1.0.0's release lacked them).
-- Version metadata bumped to 1.0.1 across server, relay, web UI, installers, docs and preview. The v1.0.0 release and its assets are unchanged.
+## [1.0.2] - 2026-12-10 (Release Candidate)
 
-## v1.0.0 — RemotelyDEX v1.0.0 (initial stable release)
+### Added
+- **Cross-Platform OS Adapter Layer (`src/server/os_adapters/`)**: Shared core backend with dedicated native adapters for **Linux** (`linux.py`), **Windows** (`windows.py`), and **macOS** (`macos.py`).
+- **Native Windows & macOS Remote Desktop Bridge (`src/server/rfb_native.py`)**: Pure-Python RFB 3.8 server with DES VNC authentication, Raw/Zlib encoding, and native screen capture/input (Win32 GDI + `mouse_event`/`keybd_event` on Windows; CoreGraphics `CGDisplayCreateImage` + `CGEventPost` on macOS), preserving the existing noVNC, `RfbClientFilter` view-only/idle-lock, approval, and E2EE relay pipeline.
+- **Native Cross-Platform Terminal (`src/server/terminal.py`)**: Preserves POSIX PTY on Linux (`/bin/bash`) and macOS (`/bin/zsh` + `lsof` cwd), and adds Windows ConPTY (`pywinpty`) with PowerShell/cmd pipe fallback.
+- **Windows & macOS Installers & Upgraders**:
+  - `dist/install-remotelydex.ps1` & `dist/remotelydex-upgrade.ps1` (isolated venv, ACL hardening, Scheduled Task `RemotelyDEX`, transactional rollback).
+  - `dist/install-remotelydex-macos.sh` & `dist/remotelydex-macos-upgrade.sh` (isolated venv, `com.remotelydex.server` LaunchAgent, transactional rollback).
+  - Updated `install.sh` to auto-detect Linux vs. macOS (`Darwin`).
+- **Cross-Platform CI & Tests**: Added `.github/workflows/ci.yml` targeting `ubuntu-latest`, `windows-latest`, and `macos-latest`, plus `tests/test_cross_platform.py`.
 
-First stable public release.
+### Changed
+- Bumped release version to `1.0.2` across server, relay, frontend About screen, preview, and installers.
+- Preserved all v1.0.1 Linux functionality, Nemo-style desktop experience, authentication, MFA/Passkeys, E2EE relay, and database/account compatibility.
 
-- Self-hosted remote desktop (`x11vnc` + noVNC) with host-enforced view-only/lock controls and optional connection approval.
-- Real PTY web terminal (`xterm.js`) over authenticated WebSockets.
-- Optional zero-trust end-to-end encrypted relay (Ed25519/ECDSA host identity, ECDH P-256, HKDF-SHA256, AES-256-GCM); disabled by default — Tailscale/private LAN access works independently.
-- Authentication with scrypt password hashing, TOTP MFA, recovery codes, and WebAuthn passkeys; one-time first-run setup code.
-- Live system monitoring, diagnostics, security checkup, emergency lockdown, and power controls.
-- Transactional installer and fail-closed in-place upgrader with backup and automatic rollback.
-- Interactive static UI preview (`preview/index.html`, also published via GitHub Pages) and sample screenshots in `docs/screenshots/`.
+## [1.0.1] - 2026-12-10
 
-See [README.md](README.md) and [docs/INSTALL.md](docs/INSTALL.md) for installation and first-time setup.
+### Added
+- Python >= 3.10 preflight checks (`venv`, `ensurepip`) in `install-remotelydex.sh`, `remotelydex-upgrade.sh`, and `install.sh` before creating or modifying installation directories.
+- Structured `desktop_session` diagnostics (`/api/diagnostics`) with clear X11/Wayland guidance.
+- GitHub Pages preview workflow (`.github/workflows/pages.yml`).
+
+## [1.0.0] - 2026-12-10
+
+### Added
+- Initial public open-source release under the MIT License.
+- Self-hosted browser-accessible Linux remote desktop (`x11vnc` + `noVNC`), web terminal (`xterm.js`), system monitoring, MFA/Passkeys, and optional zero-trust E2EE relay.

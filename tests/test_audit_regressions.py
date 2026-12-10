@@ -541,10 +541,10 @@ print("TOTP_ISO_OK")
         relay_src = (ROOT / "src" / "relay" / "relay_server.py").read_text()
         appjs_src = (ROOT / "src" / "web" / "assets" / "app.js").read_text()
         check(
-            "version consistency across server, relay, and frontend About (1.0.1)",
-            SRV_VER == "1.0.1"
-            and '"version": "1.0.1"' in relay_src
-            and "<span>Version</span><b>1.0.1</b>" in appjs_src,
+            "version consistency across server, relay, and frontend About (1.0.2)",
+            SRV_VER == "1.0.2"
+            and '"version": "1.0.2"' in relay_src
+            and "<span>Version</span><b>1.0.2</b>" in appjs_src,
         )
 
         # H4: Active Terminal WebSocket closes when session is revoked!
