@@ -360,7 +360,11 @@ async def run_tests():
         c2h = HKDF(algorithm=hashes.SHA256(), length=32, salt=salt, info=b"rdx-e2ee-c2h-v1").derive(shared)
         tx_seq[0] = 0
 
-        code_relay = _totp_at(totp_sec, step_now + 1)
+        # MFA enable consumed step_now (verify_totp replay prevention), so
+        # the relay login needs the next step -- unless slow CI crossed a
+        # boundary meanwhile, in which case the current step is the safe
+        # choice (verify_totp accepts +-1 window either way).
+        code_relay = _totp_at(totp_sec, max(int(time.time() // 30), step_now + 1))
         await send_enc({"t": "auth_login", "username": "alice", "password": "correct horse battery", "totp_code": code_relay})
         ok_auth = await recv_enc()
         check("valid MFA login succeeds inside E2EE tunnel", ok_auth.get("t") == "auth_result" and ok_auth.get("ok") is True)
