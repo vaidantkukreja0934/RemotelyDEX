@@ -1,22 +1,22 @@
 # RemotelyDEX v1.0.2 — Feature Completion & Verification Matrix
 
-| Feature | Status | Verification Tier | Notes |
+This matrix describes implemented feature areas and the level of automated verification recorded for v1.0.2. Passing automated checks does not imply physical-device certification; see [TESTING-AND-VALIDATION.md](TESTING-AND-VALIDATION.md).
+
+| Feature | Implementation status | Verification | Notes |
 |---|---|---|---|
-| First-run `setup-secret` gating & lockout | Implemented | Integration-tested (`test_core_security_and_api.py`) | Atomic `0600` secret deleted after admin creation |
-| Password auth (`scrypt` v2 + v1 compat), persistent rate limit, headers, CSRF | Implemented | Integration-tested (`test_core_security_and_api.py`, `test_audit_regressions.py`) | Constant-time `DUMMY_PW`, SQLite-persisted `rate_limits`, per-IP & per-user backoff |
-| MFA (RFC 6238 TOTP, encrypted at rest, replay protection, 8 backup codes) | Implemented | Integration-tested (`test_core_security_and_api.py`, `test_audit_regressions.py`) | Encrypted via `totp_master.key` (fail-closed on corruption); setup replacement & disable mandate current TOTP/backup code |
-| Passkeys / WebAuthn (ECDSA P-256 / Ed25519 / RS256) | Implemented | Unit + API-tested (`test_core_security_and_api.py`, `test_audit_regressions.py`) | Untrusted `Host` rejected; full browser ceremony requires HTTPS + hardware/OS authenticator |
-| Sessions, Trusted Devices, Login History & New-Device Alerts | Implemented | Integration-tested (`test_core_security_and_api.py`, `test_audit_regressions.py`) | SHA-256 token storage, `session_epoch` rotation, optional ntfy/webhook notifications |
-| Authenticated E2EE (Ed25519 + ECDH P-256 + HKDF + AES-256-GCM) | Implemented | Unit + Integration-tested (`test_e2ee_and_relay.py`, `test_audit_regressions.py`, `test_relay_integration.py` (29/29 pass, incl. full relay approval & RFB 003.008)) | Strict `#fp=` / `#ecfp=` pinning, unpinned first-time pairing rejected, Ed25519-signed `ecdsa_bind_sig`, local browser SAS |
-| Authenticated Zero-Trust Relay (`src/relay/relay_server.py`) | Implemented | Integration-tested (`test_audit_regressions.py`, `test_relay_integration.py` (29/29 pass, incl. full relay approval & RFB 003.008)) | Ed25519 host auth, durable atomic pinned keys (fail-closed on corrupt storage), single-use tickets |
-| Public Relay URL & Portal (`GET /r/{host_id}`, `POST /r/{host_id}/ticket`) | Implemented | Integration-tested (`test_relay_integration.py` (29/29 pass, incl. full relay approval & RFB 003.008)) | `public_url_pinned` includes `#fp=<ed25519>&ecfp=<ecdsa>` |
-| Host Relay Client -> Local VNC Bridge (`src/server/relay_client.py`) | Implemented | Integration-tested (`test_relay_integration.py` (29/29 pass, incl. full relay approval & RFB 003.008)) | Real RFB `003.008` VNC handshake over AES-256-GCM relay; `session_epoch` & idle/12h checks |
-| Host-Enforced Desktop Authorization (`RfbClientFilter`, Approval Gate, Idle Lock) | Implemented | Unit + API-tested (`test_audit_regressions.py`) | Stateful RFB parser drops input when `view_only` or `locked`; server-side connection approvals; configurable cursor |
-| Optional Public Access (OFF by default, CGNAT, Direct/Relay) | Implemented | Integration-tested with simulated probes (`test_core_security_and_api.py`) | Live public IP/router port forwarding depends on host ISP/network |
-| Private VPN (Tailscale) non-interference | Implemented | Read-only detection verified | Never modifies VPN configuration |
-| Terminal (PTY + xterm.js + WebSocket) | Implemented | API + WS-revocation tested (`test_core_security_and_api.py`, `test_audit_regressions.py`) | Active WS closes (`4401`) on lockdown/session revocation; interactive UX untested in headless VM |
-| Remote Desktop UI (noVNC, reconnect backoff, keyboard-bar toggle, touch, clipboard) | Implemented | Static JS syntax + API tested | Live X11 capture (`x11vnc`) & physical iOS/iPadOS touch gestures require owner-side hardware testing |
-| Monitoring, Security Checkup (7 checks), Performance Benchmark & SQLite Backup | Implemented | Integration-tested (`test_core_security_and_api.py`, `test_audit_regressions.py`) | Live `/api/health`, `/api/security/checkup`, `/api/performance/test`, WAL-safe `/api/backup/database` |
-| Power Controls & App Shortcuts | Implemented | Integration-tested in `RDX_DRY_POWER=1` mode | Real `systemctl poweroff/reboot` & `sudoers-power.example` require target host |
-| Official 64x64 SVG Logo, Dark/Light Variants & 16 PWA Icons | Implemented | Automated (`test_brand.py`, 46/46 pass) | Exact SVG geometry & no CSS filter recolouring |
-| Fresh Installer (venv + deps), Fail-Closed Upgrade (WAL backup) & Rollback | Implemented | Integration-tested (`test_installer_upgrade_rollback.py`, 11/11 pass) | Offline sandbox uses `RDX_NO_VENV=1`; live pip venv install requires internet on target host |
+| First-run owner setup and setup-secret gating | Implemented | API/integration tests | One-time secret is removed after owner creation. |
+| Password authentication and rate limiting | Implemented | API/security and regression tests | scrypt password hashing, persistent rate limiting, CSRF and origin protections. |
+| TOTP MFA and recovery codes | Implemented | API/security tests | TOTP secrets encrypted at rest; replay protection and recovery-code checks. |
+| Passkeys / WebAuthn | Implemented | Unit/API tests | Full browser ceremony requires HTTPS or localhost and correct relying-party configuration. |
+| Sessions and trusted devices | Implemented | API/security and regression tests | Session rotation/revocation and active WebSocket closure are covered by tests. |
+| Authenticated E2EE | Implemented | Unit/integration tests | Ed25519 host identity, ECDH P-256, HKDF-SHA256, AES-256-GCM, key pinning and browser-side SAS. |
+| Authenticated relay | Implemented | Relay integration tests | Host authentication, scoped single-use tickets, encrypted session transport, and relay isolation. |
+| Host-enforced desktop authorization | Implemented | API/regression tests | View-only, desktop lock, and optional owner approval are enforced by the host. |
+| Linux desktop viewer | Implemented | API/integration checks | x11vnc + noVNC/RFB; requires an active X11 session. |
+| Windows/macOS native desktop paths | Implemented | Cross-platform CI checks | Physical-device capture/input validation remains outstanding. |
+| Browser terminal | Implemented | API/WebSocket and cross-platform tests | POSIX PTY on Linux/macOS; supported ConPTY/PowerShell path on Windows. |
+| Monitoring and diagnostics | Implemented | API/integration tests | CPU, memory, network, disk, service information, health, diagnostics, and performance endpoint. |
+| Power controls and app shortcuts | Implemented | Dry-run/integration tests | Real host power actions require appropriate host-side permission configuration. |
+| Integrated desktop file browsing | Part of desktop workspace | UI/product behavior | File browsing belongs inside the desktop experience; it is not a separate standalone Files service. |
+| Fresh installers and in-place upgraders | Implemented | Platform CI validation | Platform-specific installers; upgrade backup and rollback paths are tested. |
+| Branding and PWA assets | Implemented | Automated asset tests | SVG/PNG assets and browser-installable app metadata. |
