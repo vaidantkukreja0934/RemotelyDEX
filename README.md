@@ -141,7 +141,7 @@ curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/main
 Open PowerShell in the extracted RemotelyDEX release folder and run:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\\dist\\install-remotelydex.ps1
+powershell -ExecutionPolicy Bypass -File .\dist\install-remotelydex.ps1
 ```
 
 </details>
@@ -211,7 +211,7 @@ See the [testing report](docs/TESTING-AND-VALIDATION.md) for what was tested and
 Already installed it? Use the upgrade script for your computer's operating system. The upgrade process is designed to keep your existing account and settings.
 
 - Linux: `bash dist/remotelydex-upgrade.sh`
-- Windows: `powershell -ExecutionPolicy Bypass -File .\\dist\\remotelydex-upgrade.ps1`
+- Windows: `powershell -ExecutionPolicy Bypass -File .\dist\remotelydex-upgrade.ps1`
 - macOS: `bash dist/remotelydex-macos-upgrade.sh`
 
 **Important:** don't delete the RemotelyDEX data folder when updating. It contains your account and application information. Make a backup before an upgrade. Full instructions are in the [upgrade guide](docs/INSTALL.md).
