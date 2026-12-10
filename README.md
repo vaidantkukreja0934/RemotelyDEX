@@ -26,9 +26,9 @@
 
 | Platform | Support Status | Automated Tests / CI Status | Physical Hardware Testing |
 |---|---|---|---|
-| **Linux** | Existing supported platform (`x11vnc` + PTY + `systemd`) | 7 automated test suites (**210/210** checks passed on Linux); GitHub Actions Linux job pending push/run | Verified in prior v1.0.x Linux releases; v1.0.2 Linux host testing pending |
-| **Windows** | Native host implementation included (GDI capture, `SendInput` input, Native RFB 3.8, ConPTY/PowerShell, `.ps1` installer/upgrader) | Cross-platform & Windows CI workflow included (`.github/workflows/ci.yml`); GitHub Actions Windows job pending push/run | **Not yet completed** |
-| **macOS** | Native host implementation included (CoreGraphics capture, `CGEvent` input, Native RFB 3.8, PTY terminal, macOS `.sh` installer/upgrader) | Cross-platform & macOS CI workflow included (`.github/workflows/ci.yml`); GitHub Actions macOS job pending push/run | **Not yet completed** |
+| **Linux** | Existing supported platform (`x11vnc` + PTY + `systemd`) | 7 automated test suites (**215/215 checks passed**, incl. installer/upgrade/rollback 16/16); [GitHub Actions](https://github.com/vaidantkukreja0934/RemotelyDEX/actions/workflows/ci.yml) Linux job passed | Passed on Linux CI and in local Linux Mint test runs for v1.0.2; broader physical-device matrix still pending |
+| **Windows** | Native host implementation included (GDI capture, `SendInput` input, Native RFB 3.8, ConPTY/PowerShell, `.ps1` installer/upgrader) | [GitHub Actions](https://github.com/vaidantkukreja0934/RemotelyDEX/actions/workflows/ci.yml) Windows job passed (**191 checks passed**; 3 mock-x11vnc relay checks SKIPped on the native RFB backend, setup-secret 0600 mode check SKIPped as non-POSIX) | **Not yet completed** |
+| **macOS** | Native host implementation included (CoreGraphics capture, `CGEvent` input, Native RFB 3.8, PTY terminal, macOS `.sh` installer/upgrader) | [GitHub Actions](https://github.com/vaidantkukreja0934/RemotelyDEX/actions/workflows/ci.yml) macOS job passed (**191 checks passed**; 3 mock-x11vnc relay checks SKIPped on the native RFB backend) | **Not yet completed** |
 
 > **Important Disclosure:**
 > Windows and macOS native support is included, but physical-device testing on Windows and macOS hardware has not yet been completed. Automated CI testing is not a substitute for testing on real devices. Compatibility, desktop capture, input handling, permissions and platform-specific behavior should be considered pending physical validation.
