@@ -336,8 +336,16 @@ async def run_tests():
         # Enable TOTP MFA on host (which revokes active relay clients), then reconnect & login with password + TOTP
         _, mfa_s, _ = http_req(APP_HTTP, "POST", "/api/mfa/setup", {}, cookie=cookie)
         totp_sec = mfa_s["secret"]
-        step_now = int(time.time() // 30)
-        _, _, ck_mfa = http_req(APP_HTTP, "POST", "/api/mfa/enable", {"code": _totp_at(totp_sec, step_now)}, cookie=cookie)
+        # Fresh step per attempt: a CI VM clock correction >30s between
+        # computing the code and the server checking it defeats the +-1
+        # window (seen intermittently on Windows runners).
+        ck_mfa = None
+        for _ in range(3):
+            step_now = int(time.time() // 30)
+            s_mfa, _, ck_mfa = http_req(APP_HTTP, "POST", "/api/mfa/enable", {"code": _totp_at(totp_sec, step_now)}, cookie=cookie)
+            if s_mfa == 200:
+                break
+        assert s_mfa == 200, f"MFA enable failed: status={s_mfa}"
         cookie = ck_mfa or cookie
         cli.close()
 
