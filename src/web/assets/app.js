@@ -1,0 +1,1646 @@
+import RFB from '../vendor/novnc/core/rfb.js';
+import { Terminal } from '../vendor/xterm/xterm.mjs';
+import { FitAddon } from '../vendor/xterm/addon-fit.mjs';
+import { gen } from './wall.js';
+import { E2EEClient, E2EERelayTransport } from './e2ee.js';
+
+const RELAY_HOST = document.querySelector('meta[name="rdx-relay-host"]')?.content || '';
+let RELAY_TX = null;
+let RELAY_SAS = '';
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const FA = ['mon', 'term', 'user', 'shield', 'dash', 'home', 'srv', 'cpu', 'mem'];
+const ico = (n, x = '') => `<svg class="i${FA.includes(n) ? ' fa' : ''}"${x ? ` style="${x}"` : ''}><use href="#${n}"/></svg>`;
+const wsurl = p => { const u = new URL(p, location.href); u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:'; return u.href; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fb = (b, d = 1) => { if (!b && b !== 0) return '—'; if (b >= 1e12) return (b / 1e12).toFixed(d) + ' TB'; if (b >= 1e9) return (b / 1e9).toFixed(b >= 1e10 ? 0 : d) + ' GB'; if (b >= 1e6) return (b / 1e6).toFixed(0) + ' MB'; return Math.round(b / 1e3) + ' KB'; };
+const rate = b => b >= 1e6 ? [(b / 1e6).toFixed(1), 'MB/s'] : [Math.round(b / 1e3), 'KB/s'];
+const fup = s => { s = Math.floor(s || 0); const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return d ? `${d}d ${h}h ${m}m` : h ? `${h}h ${m}m` : `${m}m`; };
+const ago = ts => { const s = Math.max(0, Date.now() / 1000 - ts); if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago'; if (s < 86400) return Math.floor(s / 3600) + ' h ago'; return Math.floor(s / 86400) + ' d ago'; };
+const greet = () => { const h = new Date().getHours(); return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
+
+/* PWA safe-area flags */
+const isStandalone = navigator.standalone || window.matchMedia?.('(display-mode: standalone)')?.matches;
+if (isStandalone) document.documentElement.dataset.pwa = 'standalone';
+if (navigator.standalone) document.documentElement.dataset.iosPwa = '1';
+
+/* E2EE WebSocket adapter for noVNC */
+const NativeWS = window.WebSocket;
+window.WebSocket = function(url, protocols) {
+  if (typeof url === 'string' && url.startsWith('rdx-e2ee://') && RELAY_TX) {
+    return RELAY_TX.createVncSocket();
+  }
+  return protocols !== undefined ? new NativeWS(url, protocols) : new NativeWS(url);
+};
+window.WebSocket.prototype = NativeWS.prototype;
+window.WebSocket.CONNECTING = 0; window.WebSocket.OPEN = 1; window.WebSocket.CLOSING = 2; window.WebSocket.CLOSED = 3;
+
+/* Base64url helpers for WebAuthn */
+const b64uToBuf = s => {
+  const pad = '='.repeat((4 - (s.length % 4)) % 4);
+  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/') + pad);
+  return Uint8Array.from(bin, c => c.charCodeAt(0)).buffer;
+};
+const bufToB64u = buf => {
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+
+/* ---------------- Preferences ---------------- */
+const D = {
+  t: 'au', ac: '#4d8dff', atint: 's', sat: 1.6, wp: 0, wpv: 0, dim: 18, bl: 16, gs: 'r', r: 1, den: 1,
+  fs: 13, cur: 'b', sw: 1.7, sb: 'l', ifont: 'g', mot: true, tbg: 'g',
+  rec: true, clip: true, qual: 'balanced', pad: 'direct', dtbPos: 'top', idleMin: 0, rmot: false, hc: false, kbarOpen: false, cursorMode: 'most',
+};
+let P = { ...D };
+try { P = { ...D, ...JSON.parse(localStorage.getItem('rdx.prefs') || '{}') }; } catch {}
+let saveT;
+function savePrefs() {
+  try { localStorage.setItem('rdx.prefs', JSON.stringify(P)); } catch {}
+  clearTimeout(saveT);
+  saveT = setTimeout(() => { if (S.auth === 'app') api('prefs', { method: 'PUT', body: P }).catch(() => {}); }, 600);
+}
+
+const AC = [
+  ['Cobalt', '#4d8dff'], ['Indigo', '#6e6aff'], ['Emerald', '#30d158'], ['Teal', '#2ec4b6'],
+  ['Rose', '#ff4d6d'], ['Amber', '#ff9f0a'], ['Violet', '#a855f7'], ['Slate', '#64748b'],
+];
+const WPK = [['Peaks', 'p'], ['Dunes', 'd'], ['Coast', 'c'], ['City', 'y'], ['Forest', 'f']];
+const SOL = 5, UPI = 6;
+const FN = {
+  g: "'Geist','Inter',-apple-system,'Segoe UI',sans-serif",
+  i: "'Inter',-apple-system,'Segoe UI',sans-serif",
+  s: "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,sans-serif",
+};
+const GA = { c: 0.14, r: 0.42, f: 0.68 };
+const eff = () => P.t === 'au' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'lt' : 'dk') : P.t;
+const onc = h => { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 165 ? '#10141c' : '#ffffff'; };
+
+/* ---------------- Device / Layout ---------------- */
+let DV = 'dt';
+const coarse = () => matchMedia('(pointer:coarse)').matches;
+function calcDV() {
+  const fr = $('#app');
+  const w = (fr && fr.clientWidth) ? fr.clientWidth : innerWidth;
+  const h = (fr && fr.clientHeight) ? fr.clientHeight : innerHeight;
+  if (w > h && w < 940 && h <= 540) return 'pl';
+  if (w < 700) return 'pp';
+  if (h > w && w < 1050) return 'tp';
+  if (w < 900) return 'tl';
+  return (coarse() && w < 1100) ? 'tl' : 'dt';
+}
+const mob = () => DV === 'pp' || DV === 'tp';
+const touch = () => coarse() || DV !== 'dt';
+const WS = ['rd', 'tm'];
+
+/* ---------------- State ---------------- */
+const S = {
+  auth: 'boot', user: null, view: 'ov', hs: 'o', pfc: 'ap', pfp: '',
+  sys: null, rtt: [], events: [], terms: [], tab: null,
+  sessions: [], trusted: [], history: [], services: [], diag: null, pa: null,
+  mfa: { enabled: false, backup_codes_remaining: 0, setup: null, backupCodes: null },
+  checkup: null, viewOnly: false, monitors: [], activeMon: localStorage.getItem('rdx.mon') || '',
+  passkeys: [], shortcuts: [], shortcutSuggestions: [], monitors: [],
+  dlg: null, off: false, mfaTicket: '', mods: { ctrl: 0, alt: 0, shift: 0, sup: 0 },
+  msg: '', sc: false, sbOpen: false, tbExp: false,
+};
+
+const NAV_GROUPS = [
+  ['WORKSPACE', [['ov', 'dash', 'Overview'], ['rd', 'mon', 'Remote desktop'], ['tm', 'term', 'Terminal']]],
+  ['SYSTEM', [['mo', 'act', 'Monitoring'], ['pa', 'globe', 'Public access']]],
+  ['ACCOUNT', [['sd', 'devices', 'Sessions & devices'], ['se', 'shield', 'Security'], ['pf', 'set', 'Preferences']]],
+];
+const VIEWS = {
+  ov: 'Overview', rd: 'Remote desktop', tm: 'Terminal', mo: 'Monitoring',
+  pa: 'Public access', sd: 'Sessions & devices', se: 'Security', pf: 'Preferences', pr: 'Profile',
+};
+
+async function api(path, { method = 'GET', body, raw } = {}) {
+  const h = { 'X-RDX': '1' };
+  if (body !== undefined && !raw) h['Content-Type'] = 'application/json';
+  const r = await fetch('api/' + path, {
+    method, credentials: 'same-origin', headers: h,
+    body: raw ? raw : body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const ct = r.headers.get('content-type') || '';
+  const j = ct.includes('json') ? await r.json().catch(() => null) : null;
+  if (!r.ok) {
+    if (r.status === 401 && S.auth === 'app') { S.auth = 'login'; S.user = null; render(); }
+    throw Object.assign(new Error(j?.error || r.statusText || 'Request failed'), { status: r.status, data: j });
+  }
+  return j;
+}
+
+/* ---------------- Toast & Modals ---------------- */
+let toastT;
+function toast(msg, bad = false) {
+  let t = $('.toast');
+  if (!t) { t = document.createElement('div'); $('.fr')?.appendChild(t); }
+  t.className = 'gp toast' + (bad ? ' bad' : '');
+  t.textContent = msg;
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t?.remove(), 3200);
+}
+
+function openDlg(d) { S.dlg = d; renderModal(); }
+function closeDlg() { S.dlg = null; $('#rdx-mod')?.remove(); }
+
+/* ---------------- Wallpaper & Theme ---------------- */
+const WC = {}, WPP = {};
+const wk = i => i + (eff() === 'dk' ? 'd' : 'l');
+function needWp(i, cb) {
+  const k = wk(i);
+  if (WC[k]) { cb && cb(); return; }
+  if (WPP[k]) return;
+  WPP[k] = 1;
+  gen(WPK[i][1], eff() === 'dk', u => {
+    WC[k] = u;
+    $$(`[data-wk="${k}"]`).forEach(e => e.style.setProperty('--c', `url(${u})`));
+    cb && cb();
+  });
+}
+
+const brandSrc = () => `assets/brand/brand-${eff() === 'lt' ? 'light' : 'dark'}.svg`;
+const brandImg = (cls = 'brand') => `<img class="${cls}" src="${brandSrc()}" alt="RemotelyDEX" width="64" height="64" decoding="async">`;
+
+function applyTheme() {
+  const light = eff() === 'lt';
+  const fr = $('#app');
+  document.body.classList.toggle('lt', light);
+  document.body.classList.toggle('dk', !light);
+  if (fr) {
+    fr.classList.toggle('lt', light);
+    fr.classList.toggle('dk', !light);
+    const isMob = mob();
+    const isNarrow = !isMob && DV !== 'pl' && fr.clientWidth > 0 && fr.clientWidth <= 899;
+    const isRail = !isMob && (DV === 'pl' ? true : (isNarrow ? !S.tbExp : P.sb === 'i'));
+    fr.classList.toggle('rail', isRail);
+    fr.classList.toggle('sb-open', isMob && !!S.sbOpen);
+    const appEl = $('.app', fr);
+    if (appEl) appEl.classList.toggle('sb-exp', isNarrow && !!S.tbExp);
+    const tog = $('.sb-tog', fr);
+    if (tog) {
+      tog.setAttribute('aria-expanded', String(isMob ? !!S.sbOpen : !isRail));
+      tog.setAttribute('aria-label', isMob ? 'Close navigation menu' : (isRail ? 'Expand sidebar' : 'Collapse sidebar'));
+      tog.setAttribute('title', isMob ? 'Close menu' : (isRail ? 'Expand sidebar' : 'Collapse sidebar'));
+    }
+    $$('.mob-nav-btn', fr).forEach(b => b.setAttribute('aria-expanded', String(!!S.sbOpen)));
+    fr.classList.toggle('nm', !P.mot);
+    const s = fr.style;
+    s.setProperty('--ac', P.ac);
+    s.setProperty('--on', onc(P.ac));
+    s.setProperty('--bl', P.bl + 'px');
+    s.setProperty('--r', P.r);
+    s.setProperty('--pd', P.den);
+    s.setProperty('--sw', P.sw);
+    s.setProperty('--fs', P.fs + 'px');
+    s.setProperty('--ga', GA[P.gs] ?? 0.42);
+    s.setProperty('--satf', P.sat ?? 1.6);
+    fr.classList.toggle('tint-s', P.atint === 's');
+    fr.classList.toggle('tint-v', P.atint === 'v');
+    if (RD_INST) RD_INST.syncPos();
+    s.setProperty('--ui', FN[P.ifont] || FN.g);
+    s.setProperty('--dim', (P.dim || 0) / 100);
+    if (P.wp === SOL) {
+      s.setProperty('--wp', 'none');
+      s.setProperty('--dim', '1');
+    } else if (P.wp === UPI && P.wpv) {
+      s.setProperty('--wp', `url(api/wallpaper?v=${P.wpv})`);
+    } else {
+      const idx = clamp(P.wp, 0, WPK.length - 1);
+      const k = wk(idx);
+      if (WC[k]) s.setProperty('--wp', `url(${WC[k]})`);
+      else needWp(idx, () => { const f = $('#app'); if (f && WC[k]) f.style.setProperty('--wp', `url(${WC[k]})`); });
+    }
+  }
+  const bsrc = brandSrc();
+  $$('img.brand').forEach(img => {
+    if (img.getAttribute('src') !== bsrc) img.setAttribute('src', bsrc);
+  });
+  const meta = $('meta[name="theme-color"]');
+  if (meta) meta.content = light ? '#dfe5ef' : '#07090e';
+}
+
+/* ---------------- Shared Builders ---------------- */
+let cid = 0;
+function area(a, h = 56, o = {}) {
+  a = a && a.length > 1 ? a : [0, 0];
+  const id = 'ga' + (cid++), n = a.length;
+  const p = a.map((v, i) => (i * 300 / (n - 1)).toFixed(1) + ',' + (h - clamp(v, 0, 100) * h / 100).toFixed(1)).join(' ');
+  return `<svg class="chart${o.fx ? ' fx' : ''}"${o.fx ? '' : ` style="height:${h}px"`} viewBox="0 0 300 ${h}" preserveAspectRatio="none">
+    <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--ac);stop-opacity:${o.op || .34}"/><stop offset="1" style="stop-color:var(--ac);stop-opacity:0"/></linearGradient></defs>
+    <g stroke="var(--sep)" vector-effect="non-scaling-stroke"><path d="M0 ${h * .25}H300M0 ${h * .5}H300M0 ${h * .75}H300"/></g>
+    <polygon points="0,${h} ${p} 300,${h}" fill="url(#${id})"/>
+    <polyline points="${p}" fill="none" stroke="var(--ac)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+  </svg>`;
+}
+const norm = a => { const m = Math.max(1, ...a) * 1.25; return a.map(v => v * 100 / m); };
+const donut = pct => `<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="var(--fill)" stroke-width="4.5"/><circle cx="18" cy="18" r="14" fill="none" stroke="var(--ac)" stroke-width="4.5" stroke-linecap="round" pathLength="100" stroke-dasharray="${pct} 100"/></svg>`;
+const cores = a => `<div class="cores">${(a && a.length ? a : [0, 0, 0, 0]).map(h => `<i style="--h:${clamp(h, 2, 100)}%"></i>`).join('')}</div>`;
+const card = (t, ic, meta, body, cls = '') => `<div class="gc cd ${cls}"><div class="ch">${ico(ic)}<b>${t}</b><em>${meta || ''}</em></div>${body}</div>`;
+const A = (a, v = '', k = '') => `data-a="${a}"${v !== '' ? ` data-v="${esc(v)}"` : ''}${k ? ` data-k="${k}"` : ''}`;
+const hdr = (t, sub, r = '') => `<div class="hd"><div><h2>${t}</h2>${sub ? `<p>${sub}</p>` : ''}</div><div class="hd-act">${r}</div></div>`;
+const seg = (k, o) => `<div class="sg">${o.map(([v, l]) => `<button class="${P[k] == v ? 'on' : ''}" ${A('pref', v, k)}>${l}</button>`).join('')}</div>`;
+const tgl = k => `<div class="s2${P[k] ? ' on' : ''}" ${A('tog', '', k)}><i></i></div>`;
+const prow = (t, d, c, h) => `<div class="pr${h ? ' h' : ''}"><div><b>${t}</b>${d ? `<em>${d}</em>` : ''}</div>${h ? `<div>${c}</div>` : c}</div>`;
+const rng = (k, mx) => `<input type="range" min="0" max="${mx}" value="${P[k]}" data-i="rng" data-k="${k}">`;
+const kc = a => `<span class="kc">${a.map(k => `<i>${k}</i>`).join('')}</span>`;
+const sws = () => `<div class="sw">${AC.map(([n, c]) => `<i class="${P.ac === c ? 'on' : ''}" style="--c:${c}" title="${n}" ${A('pref', c, 'ac')}>${P.ac === c ? ico('chk', 'color:' + onc(c)) : ''}</i>`).join('')}</div><div class="cust"><input type="color" value="${P.ac}" data-i="acc"><span>Custom color</span><code>${P.ac.toUpperCase()}</code></div>`;
+const wps = () => {
+  WPK.forEach((_, i) => needWp(i));
+  return `<div class="wp">${WPK.map((w, i) => {
+    const k = wk(i);
+    return `<div class="${P.wp === i ? 'on' : ''}" data-wk="${k}" style="--c:${WC[k] ? `url(${WC[k]})` : '#3a3f4a'}" ${A('pref', i, 'wp')}><small>${w[0]}</small></div>`;
+  }).join('')}<div class="sol${P.wp === SOL ? ' on' : ''}" ${A('pref', SOL, 'wp')}><small>Solid</small></div>${P.wpv ? `<div class="${P.wp === UPI ? 'on' : ''}" style="--c:url(api/wallpaper?v=${P.wpv})" ${A('pref', UPI, 'wp')}><small>Yours</small></div>` : ''}<div class="up" title="Upload wallpaper" ${A('wpup')}>${ico('up')}</div></div>${P.wpv ? `<span class="rm" ${A('wprm')}>Remove uploaded wallpaper</span>` : ''}`;
+};
+const avatarImg = u => u && u.avatar ? `<img src="api/profile/avatar?v=${u.avatar}" alt="">` : esc((u?.display || '?').trim().charAt(0).toUpperCase());
+const rtt = () => { const a = S.rtt.slice(-5).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : 0; };
+const statusPill = () => `<span class="gp st">${ico('wifi')}${S.off ? 'Offline' : 'Connected'} <em>${S.off ? '' : rtt() + ' ms'}</em></span>`;
+const AUD = () => S.sys?.audio || { available: false, muted: null };
+const mutLbl = () => AUD().available && AUD().muted ? 'Unmute' : 'Mute';
+const qa = () => `<div class="qg">${[['lock', 'Lock', 'lock'], ['vol', mutLbl(), 'mute'], ['moon', 'Sleep', 'sleep'], ['rst', 'Restart', 'restart'], ['pow', 'Shut down', 'shutdown'], ['log', 'Sign out', 'logout']].map(([i, l, a]) => `<div class="qb${a === 'mute' && !AUD().available ? ' na' : ''}" ${A('qa', a)}>${ico(i)}${l}</div>`).join('')}</div>`;
+const EVI = { login: 'log', terminal: 'term', power: 'pow', security: 'shield', action: 'lock', account: 'user', desktop: 'mon' };
+const evList = (n = 4) => S.events.length ? `<div class="tl2">${S.events.slice(0, n).map(e => `<div class="ar">${ico(EVI[e.kind] || 'clk')}<div><b>${esc(e.msg)}</b><em>${ago(e.ts)}</em></div></div>`).join('')}</div>` : `<div class="empty">No activity yet</div>`;
+const procs = n => {
+  const p = (S.sys?.procs || []).slice(0, n);
+  return `<div class="pt"><div class="th"><span>Process</span><span>CPU</span><span>Memory</span><span>PID</span></div>${p.map(x => `<div class="tr"><b>${esc(x.name)}</b><span style="display:flex;gap:9px;align-items:center"><u style="text-decoration:none;width:38px;color:var(--tx)">${x.cpu}%</u><div class="pb" style="flex:1"><i style="--w:${clamp(x.cpu * 3, 1, 100)}%"></i></div></span><span>${fb(x.mem)}</span><span>${x.pid}</span></div>`).join('') || '<div class="empty">Collecting data…</div>'}</div>`;
+};
+const sessRows = () => {
+  const s = S.sys, d = s?.desktop;
+  const dlab = d?.running ? `Active${d.clients ? ' · ' + d.clients + ' viewing' : ''}` : (d?.crashed ? 'Ended unexpectedly' : 'Not running');
+  return [['mon', 'Remote desktop', dlab, 'rd'], ['term', 'Terminals', `${s?.terminals || 0} running`, 'tm']];
+};
+const loader = `<div class="empty"><div class="spin" style="border-color:var(--sep);border-top-color:var(--tx)"></div>Loading…</div>`;
+const meter = pw => {
+  let s = 0;
+  if (pw.length >= 8) s++;
+  if (pw.length >= 12) s++;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) s++;
+  if (/\d/.test(pw) && /[^A-Za-z0-9]/.test(pw)) s++;
+  const c = ['#ff5a52', '#ff9f43', '#f2b740', '#34d27b'][Math.max(0, s - 1)];
+  return `<div class="meter">${[1, 2, 3, 4].map(i => `<i class="${i <= s && pw ? 'on' : ''}" style="--c:${c}"></i>`).join('')}</div>`;
+};
+const pwInp = (id, ph = '', ac = 'current-password', extra = '') =>
+  `<div class="pw-wrap"><input class="inp" id="${id}" type="password" placeholder="${esc(ph)}" autocomplete="${ac}" ${extra}><button type="button" class="pw-eye" tabindex="-1" title="Show or hide password" ${A('pwvis', id)}>${ico('eye')}</button></div>`;
+
+/* ---------------- Auth & Setup Views ---------------- */
+function authView(isSetup) {
+  return `<div class="auth"><div class="gl acard">
+    <div class="lgo">${brandImg()}</div>
+    <div><h2>${isSetup ? 'Set up RemotelyDEX' : (RELAY_HOST ? 'Connect via E2EE Relay' : 'Sign in to RemotelyDEX')}</h2>
+    <p>${isSetup ? 'Enter the one-time setup code shown by the installer (or run <code>--show-setup-secret</code> on the host).' : (RELAY_HOST ? `Authenticate to establish an end-to-end encrypted session with host <code>${esc(RELAY_HOST)}</code>.` : 'Access your computer’s desktop, terminal, and controls.')}</p></div>
+    <form class="form" id="au-form" action="#" method="post">
+      ${isSetup ? `<label class="fld2"><span>One-time setup code</span><input class="inp" id="au-sec" autocomplete="off" placeholder="Paste setup code"></label>` : ''}
+      ${isSetup ? `<label class="fld2"><span>Display name</span><input class="inp" id="au-dn" name="name" maxlength="40" placeholder="Your name"></label>` : ''}
+      <label class="fld2"><span>Username</span><input class="inp" id="au-un" name="username" maxlength="32" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="username"></label>
+      <label class="fld2"><span>Password</span>${pwInp('au-pw', '', isSetup ? 'new-password' : 'current-password')}</label>
+      ${!isSetup && S.mfaTicket ? `<label class="fld2"><span>Authenticator or backup code</span><input class="inp" id="au-totp" name="totp" inputmode="numeric" maxlength="14" placeholder="6-digit or recovery code" autocomplete="one-time-code"></label>` : ''}
+      <div class="er" id="au-er"></div>
+      <button type="submit" class="btn big" ${A(isSetup ? 'dosetup' : 'dologin')}>${isSetup ? 'Create account & sign in' : (S.mfaTicket ? 'Verify & sign in' : 'Sign in')}</button>
+      ${!isSetup && !RELAY_HOST && window.PublicKeyCredential ? `<button type="button" class="btn big sec" ${A('walogin')}>${ico('key')}Sign in with Passkey</button>` : ''}
+    </form>
+    ${!isSetup ? `<div class="nt">${RELAY_HOST ? 'Protected by Ed25519 host identity verification + AES-256-GCM end-to-end encryption.' : 'Your session uses HttpOnly SameSite cookies and origin validation.'}</div>` : ''}
+  </div></div>`;
+}
+
+/* ---------------- Desktop / Tablet Pages ---------------- */
+function ovD() {
+  const s = S.sys;
+  if (!s) return hdr('Overview', 'Connecting to host…', '') + loader;
+  const m = s.mem, usedP = Math.round(100 * m.used / Math.max(1, m.total)), d0 = s.disks[0];
+  const [rx, rxu] = rate(s.rx_now), [tx, txu] = rate(s.tx_now);
+  const dpct = d0 ? Math.round(100 * d0.used / d0.total) : 0;
+  const connBadge = RELAY_TX
+    ? `<span class="badge-ver" title="Ed25519 Host Key Verified: ${esc(RELAY_TX.e2ee?.hostFingerprint || '')}"><i></i>Host verified · SAS ${esc(RELAY_SAS)}</span>`
+    : (s.vpn?.vpn_detected ? `<span class="tag ok">Private VPN (${esc(s.vpn.interfaces.join(', ') || 'Tailscale')})</span>` : `<span class="tag ac">Local / Direct</span>`);
+  const paBadge = S.pa?.enabled ? `<span class="tag warn" ${A('go', 'pa')} style="cursor:pointer">Public ON</span>` : `<span class="tag" ${A('go', 'pa')} style="cursor:pointer">Public OFF</span>`;
+
+  return hdr('Overview', `${esc(s.hostname)} · ${esc(s.os)}`, `<div class="gp srch" ${A('cp')}>${ico('srch')}<span>Search or jump to…</span><kbd>⌘K</kbd></div>${connBadge}${paBadge}${statusPill()}<span class="btn" ${A('go', 'rd')}>${ico('mon')}Open desktop</span><div class="gp ib" title="Power options" ${A('power', 'shutdown')}>${ico('pow')}</div>`) +
+    `<div class="gd">` +
+    card('Computer', 'srv', s.x_ok ? 'X11 Ready' : 'Headless', `<div class="host">${esc(s.hostname)}</div><div class="dl"><div><span>Distribution</span><b>${esc(s.os)}</b></div><div><span>Kernel</span><b>${esc(s.kernel)}</b></div><div><span>Uptime</span><b>${fup(s.uptime)}</b></div><div><span>Address</span><b>${esc(s.ip || '—')}</b></div></div>`, 'g-cp') +
+    card('CPU', 'cpu', `${s.cores} core${s.cores === 1 ? '' : 's'}${s.temp ? ' · ' + s.temp + '°C' : ''}`, `<div style="display:flex;align-items:flex-end;justify-content:space-between"><div class="bn">${Math.round(s.cpu_now)}<i>%</i></div><small>Load ${s.load.map(x => x.toFixed(2)).join(' ')}</small></div>${area(s.cpu, 56, { fx: 1 })}${cores(s.per_core)}`, 'g-cu') +
+    card('Memory', 'mem', fb(m.total), `<div class="mm"><div class="dn1">${donut(usedP)}<b>${usedP}<i>%</i></b></div><div class="mt2"><div class="bn" style="font-size:25px">${(m.used / 1e9).toFixed(1)}<i>GB</i></div><small>used of ${fb(m.total)}</small></div></div><div class="lgd1"><div><i style="--c:var(--ac)"></i>Used<b>${fb(m.used)}</b></div><div><i style="--c:var(--t3)"></i>Cached<b>${fb(m.cached)}</b></div><div><i style="--c:var(--fill)"></i>Swap<b>${m.swap_total ? fb(m.swap_used) : '—'}</b></div></div>`, 'g-mm') +
+    card('Network', 'wifi', esc(s.ip || ''), `<div class="nr">${ico('adn')}<div class="nm2"><small>Download</small><b>${rx}<i>${rxu}</i></b></div>${area(norm(s.rx), 30, { op: .25 })}</div><div class="nr">${ico('aup')}<div class="nm2"><small>Upload</small><b>${tx}<i>${txu}</i></b></div>${area(norm(s.tx), 30, { op: .25 })}</div><div class="nr">${ico('act')}<div class="nm2"><small>Latency</small><b>${rtt()}<i>ms</i></b></div>${area(norm(S.rtt), 30, { op: .25 })}</div>`, 'g-nw') +
+    card('Storage', 'hdd', d0 ? `${esc(d0.mount)} · ${esc(d0.fs)}` : '', d0 ? `<div class="bn">${fb(d0.used, 0).replace(' ', '')}<i>of ${fb(d0.total, 0)}</i></div><div class="seg3"><i style="--c:var(--ac);width:${dpct}%"></i><i style="--c:var(--fill);flex:1"></i></div><div class="lgd1">${s.disks.map(x => `<div><i style="--c:var(--t3)"></i>${esc(x.mount)}<b>${Math.round(100 * x.used / x.total)}% · ${fb(x.total - x.used, 0)} free</b></div>`).join('')}</div>` : '<div class="empty">No disks found</div>', 'g-so') +
+    card('Quick actions', 'cmd', 'Host controls', `${qa()}`, 'g-qa') +
+    card('Sessions & Shortcuts', 'mon', `${sessRows().filter(r => !/Not running|^0 /.test(r[2])).length} running`, `<div class="rows">${sessRows().map(([i, t, st, g]) => `<div class="sr">${ico(i)}<div><b>${t}</b><em>${st}</em></div><span class="gp bt" ${A('go', g)}>Open</span></div>`).join('')}</div>${S.shortcuts.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:6px;border-top:1px solid var(--sep)">${S.shortcuts.map(x => `<span class="gp bt" style="height:28px;font-size:11.5px" ${A('launchsc', x.id)}>${ico('cmd')}${esc(x.name)}</span>`).join('')}</div>` : ''}`, 'g-se') +
+    card('Recent activity', 'clk', '', evList(4), 'g-ac') +
+    card('Top processes', 'act', 'Sorted by CPU', procs(6), 'g-pr') + `</div>`;
+}
+
+function moView() {
+  const s = S.sys;
+  if (!s) return hdr('Monitoring', 'Loading…') + loader;
+  const [rx, rxu] = rate(s.rx_now), [tx, txu] = rate(s.tx_now);
+  return hdr('Monitoring', 'Live host metrics, processes, services & diagnostics', `<span class="gp bt" ${A('perftest')}>${ico('act')}Run performance test</span><span class="gp bt" ${A('rundiag')}>${ico('info')}Run diagnostics</span>`) +
+    `<div class="gd">` +
+    card('Network Activity', 'wifi', esc(s.ip || ''), `<div class="dl"><div><span>Download</span><b>${rx} ${rxu}</b></div><div><span>Upload</span><b>${tx} ${txu}</b></div><div><span>Latency</span><b>${rtt()} ms</b></div></div>${area(norm(s.rx), 48)}`, 'col-6') +
+    card('Storage Volumes', 'hdd', `${s.disks.length} mounted`, s.disks.map(d => {
+      const p = Math.round(100 * d.used / Math.max(1, d.total));
+      return `<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:12px"><b>${esc(d.mount)} (${esc(d.fs)})</b><span>${p}% · ${fb(d.total - d.used, 0)} free</span></div><div class="pb" style="margin-top:4px"><i style="--w:${p}%"></i></div></div>`;
+    }).join(''), 'col-6') +
+    card('Top Processes', 'act', 'Sorted by CPU', procs(8), 'col-6') +
+    card('System Services', 'srv', 'Read-only status', (S.services || []).map(sv => `<div class="sess">${ico('srv')}<div><b>${esc(sv.name)}</b><em>${esc(sv.description)}</em></div><span class="tag ${sv.state === 'active' ? 'ok' : ''}">${esc(sv.state)}</span></div>`).join('') || loader, 'col-6') +
+    card('System & Network Diagnostics', 'info', S.diag ? 'Updated' : 'Click Run diagnostics', S.diag
+      ? `<div class="dl">
+          <div><span>X11 Display</span><b>${S.diag.x11_available ? 'Available' : 'Not detected'}</b></div>
+          <div><span>x11vnc Binary</span><b>${S.diag.x11vnc_installed ? 'Installed' : 'Missing'}</b></div>
+          <div><span>Python / FastAPI</span><b>${esc(S.diag.python_version || '—')}</b></div>
+          <div><span>VPN Interfaces</span><b>${esc((S.diag.vpn?.interfaces || []).join(', ') || 'None')}</b></div>
+          <div><span>Public Access</span><b>${S.diag.public_access_enabled ? 'Enabled' : 'Disabled (Default)'}</b></div>
+        </div>`
+      : `<div class="empty">${ico('info')}<span>Run diagnostics to inspect X11, x11vnc, VPN interfaces, and host readiness.</span></div>`, 'col-12') +
+    card('Performance Benchmark', 'act', S.perf ? `Measured · ${S.perf.rtt_avg_ms} ms avg` : 'Click Run performance test', S.perf
+      ? `<div class="dl">
+          <div><span>RTT Latency (Measured)</span><b>${S.perf.rtt_min_ms}–${S.perf.rtt_max_ms} ms (avg ${S.perf.rtt_avg_ms} ms · jitter ${S.perf.jitter_ms} ms)</b></div>
+          <div><span>CPU / Memory (Measured)</span><b>${S.perf.cpu_percent !== null ? S.perf.cpu_percent + '%' : 'Sampling'} · ${S.perf.memory_used_mb} / ${S.perf.memory_total_mb} MB</b></div>
+          <div><span>Desktop Profile</span><b>${esc(S.perf.active_profile)} (${S.perf.desktop_running ? 'Streaming' : 'Idle — FPS unavailable until connected'})</b></div>
+          <div><span>X11 / x11vnc</span><b>${S.perf.x11_available && S.perf.x11vnc_installed ? 'Ready' : 'Unavailable'}</b></div>
+        </div><div class="row2" style="margin-top:8px"><span class="gp bt" ${A('perfdl')}>${ico('clip')}Download Report</span></div>`
+      : `<div class="empty">${ico('act')}<span>Measure live RTT latency, jitter, host CPU/RAM, and desktop readiness.</span></div>`, 'col-12') +
+    `</div>`;
+}
+
+function paView() {
+  const pa = S.pa || { enabled: false, mode: 'auto', ddns_providers: [], honest_notes: [] };
+  const diag = pa.diagnostics || {};
+  return hdr('Public access', 'Optional browser access without VPN (OFF by default)', `<span class="gp bt" ${A('padiag')}>${ico('wifi')}Run network check</span>`) +
+    `<div class="gd">` +
+    card('Status & Public URL', 'globe', pa.enabled ? 'Enabled' : 'Disabled (Default)', `
+      <div class="row2 sp">
+        <div><b style="font-size:13.5px">Public Access is ${pa.enabled ? 'ON' : 'OFF'}</b><small>Private VPN (Tailscale) remains completely independent.</small></div>
+        <span class="tag ${pa.enabled ? 'warn' : 'ok'}">${pa.enabled ? esc(pa.active_method) : 'Private Only'}</span>
+      </div>
+      ${pa.public_url ? `<div class="dl"><div><span>Public URL (pinned)</span><b><code>${esc(pa.public_url_pinned || pa.public_url)}</code></b></div><div><span>Host E2EE Fingerprint</span><b><code>${esc(pa.host_fingerprint || '—')}</code></b></div></div>
+      <div class="row2"><span class="gp bt" ${A('copyurl', pa.public_url_pinned || pa.public_url)}>${ico('clip')}Copy Pinned URL</span><a class="gp bt" href="${esc(pa.public_url_pinned || pa.public_url)}" target="_blank" rel="noopener" style="text-decoration:none">${ico('globe')}Open portal</a></div>` : ''}
+      <small>URL alone never grants access — full login + MFA/Passkey is always required.</small>`, 'col-6') +
+    card('Network & CGNAT Diagnostics', 'act', diag.recommended_strategy || 'Not checked', `
+      ${diag.summary ? `<p style="margin:0;font-size:12.5px;line-height:1.5">${esc(diag.summary)}</p>` : '<div class="empty"><span>Click "Run network check" to inspect IPv4/IPv6, CGNAT, and Direct vs. Relay suitability.</span></div>'}
+      ${diag.local_ipv4 !== undefined ? `<div class="dl"><div><span>Local IPv4</span><b>${esc(diag.local_ipv4 || '—')}</b></div><div><span>Public IPv4</span><b>${esc(diag.public_ipv4 || 'Not detected')}</b></div><div><span>CGNAT Detected</span><b>${diag.cgnat_likely ? 'Yes (Relay recommended)' : 'No'}</b></div></div>` : ''}`, 'col-6') +
+    card('Guided Configuration', 'set', 'Requires password to save', `<div class="form">
+      <div class="pr h"><div><b>Enable Public Access</b><em>Off by default; turn on only if needed</em></div><div class="s2${pa.enabled ? ' on' : ''}" id="pa-en" ${A('patog')}><i></i></div></div>
+      <label class="fld2"><span>Connection strategy</span><select class="inp" id="pa-mode">
+        <option value="auto"${pa.mode === 'auto' ? ' selected' : ''}>Auto (Direct HTTPS first, E2EE Relay fallback)</option>
+        <option value="direct"${pa.mode === 'direct' ? ' selected' : ''}>Direct HTTPS (Reverse proxy + DDNS/Domain)</option>
+        <option value="relay"${pa.mode === 'relay' ? ' selected' : ''}>E2EE Relay (No router port forwarding needed)</option>
+      </select></label>
+      <label class="fld2"><span>Custom Domain or Dynamic DNS Hostname</span><input class="inp" id="pa-dom" value="${esc(pa.custom_domain || pa.ddns_domain || '')}" placeholder="myhost.duckdns.org"></label>
+      <label class="fld2"><span>Free Dynamic DNS Provider</span><select class="inp" id="pa-ddns">
+        ${(pa.ddns_providers || []).map(p => `<option value="${esc(p.id)}"${pa.ddns_provider === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}
+      </select></label>
+      <label class="fld2"><span>DDNS Update Token (optional)</span>${pwInp('pa-tok', pa.ddns_has_token ? 'Saved (leave blank to keep)' : 'Provider token', 'off')}</label>
+      <label class="fld2"><span>E2EE Relay Server URL</span><input class="inp" id="pa-rel" value="${esc(pa.relay_url || '')}" placeholder="https://relay.example.com"></label>
+      <label class="fld2"><span>Confirm your password to apply</span>${pwInp('pa-pw', '', 'current-password')}</label>
+      <div class="er" id="pa-er"></div>
+      <div class="row2"><button class="btn big" style="flex:1" ${A('pasave')}>Save Public Access</button>${pa.ddns_provider && pa.ddns_provider !== 'none' ? `<span class="gp bt" style="height:44px" ${A('paddns')}>Update DDNS</span>` : ''}</div>
+    </div>`, 'col-6') +
+    card('Infrastructure & Security Notes', 'info', 'Honest limitations', `
+      <ul style="margin:0;padding-left:18px;font-size:12.5px;color:var(--t2);display:flex;flex-direction:column;gap:8px;line-height:1.5">
+        ${(pa.honest_notes || []).map(n => `<li>${esc(n)}</li>`).join('')}
+      </ul>`, 'col-6') +
+    `</div>`;
+}
+
+function sdView() {
+  const dev = l => /iPhone|Android|iPad/.test(l) ? 'phone' : 'laptop';
+  return hdr('Sessions & devices', 'Active connections, trusted devices & login history', `<a class="gp bt" href="/api/audit/export" download="remotelydex-audit.csv" style="text-decoration:none">${ico('clip')}Export CSV</a><span class="gp bt" ${A('trustthis')}>${ico('shield')}Trust this browser</span>${S.sessions.length > 1 ? `<button class="btn r" ${A('revokeall')}>Sign out other devices</button>` : ''}`) +
+    `<div class="gd">` +
+    card('Active Login Sessions', 'laptop', `${S.sessions.length} active`, S.sessions.map(x => `<div class="sess">${ico(dev(x.label))}<div><b>${esc(x.label)}${x.current ? ' <span class="tag ac">This device</span>' : ''}</b><em>${esc(x.ip)} · active ${ago(x.seen)}</em></div>${x.current ? '' : `<span class="gp bt" ${A('revokesess', x.id)}>Sign out</span>`}</div>`).join('') || loader, 'col-6') +
+    card('Trusted Devices', 'shield', `${S.trusted.length} trusted`, S.trusted.length ? S.trusted.map(t => `<div class="sess">${ico('devices')}<div><b>${esc(t.name)}</b><em>${esc(t.ip)} · added ${ago(t.created)}</em></div><span class="gp bt" ${A('revoketrust', t.id)}>Revoke</span></div>`).join('') : '<div class="empty"><span>No trusted devices saved yet.</span></div>', 'col-6') +
+    card('Login History', 'clk', 'Recent attempts', S.history.length ? S.history.slice(0, 12).map(h => `<div class="sess">${ico('log')}<div><b>${esc(h.username)} · ${esc(h.label)} (${esc(h.method)})</b><em>${esc(h.ip)} · ${esc(h.conn_type)} · ${ago(h.ts)}</em></div><span class="tag ${h.outcome === 'success' ? 'ok' : 'bad'}">${esc(h.outcome)}</span></div>`).join('') : '<div class="empty"><span>No login records yet.</span></div>', 'col-12') +
+    `</div>`;
+}
+
+function seView() {
+  return hdr('Security', 'Password, Two-Factor Authentication (TOTP) & Passkeys') +
+    `<div class="gd">` +
+    card('Password', 'key', 'scrypt N=32768', `<div class="form">
+      <label class="fld2"><span>Current password</span>${pwInp('se-cur', '', 'current-password')}</label>
+      <label class="fld2"><span>New password</span>${pwInp('se-new', 'Minimum 8 characters', 'new-password', 'data-i="meter"')}</label>
+      <div id="se-meter">${meter('')}</div>
+      <label class="fld2"><span>Confirm new password</span>${pwInp('se-cf', '', 'new-password')}</label>
+      <div class="er" id="se-er"></div>
+      <button class="btn big" ${A('savepw')}>Update password</button>
+      <small>Changing your password signs out every other device.</small>
+    </div>`, 'col-4') +
+    card('Two-Factor Authentication', 'shield', S.mfa.enabled ? 'Enabled' : 'Disabled', `
+      ${S.mfa.enabled
+        ? `<p style="margin:0;font-size:12.5px">Authenticator app protection is active. Backup codes remaining: <b>${S.mfa.backup_codes_remaining}</b>.</p>
+           ${S.mfa.backupCodes ? `<div class="gc" style="padding:10px;font-family:var(--mono);font-size:12px">Save these one-time recovery codes:<br>${S.mfa.backupCodes.join('  ')}</div>` : ''}
+           <label class="fld2"><span>Password to disable MFA</span>${pwInp('mfa-dpw', '', 'current-password')}</label>
+           <label class="fld2"><span>6-digit 2FA or recovery code</span><input class="inp" id="mfa-dtotp" inputmode="numeric" maxlength="16" placeholder="000000" autocomplete="one-time-code"></label>
+           <button class="btn r" ${A('mfadisable')}>Disable MFA</button>`
+        : (S.mfa.setup?.secret
+            ? `<p style="margin:0;font-size:12.5px;color:var(--t2)">Add this secret to your authenticator app:</p>
+               <code style="display:block;font-size:12.5px;letter-spacing:.04em;word-break:break-all;background:var(--fill);padding:10px 12px;border-radius:10px;user-select:all">${esc(S.mfa.setup.secret)}</code>
+               <label class="fld2"><span>Enter 6-digit code to verify</span><input class="inp" id="mfa-code" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code"></label>
+               <div class="row2"><button class="btn" style="flex:1" ${A('mfaenable')}>Verify & Enable MFA</button><span class="gp bt" ${A('mfacancel')}>Cancel</span></div>`
+            : `<p style="margin:0;font-size:12.5px;color:var(--t2)">Protect your account with an authenticator app (RFC 6238 TOTP) and one-time recovery codes.</p>
+               <button class="btn" ${A('mfasetup')}>Set up Authenticator App</button>`)}`, 'col-4') +
+    card('Passkeys (WebAuthn)', 'key', `${S.passkeys.length} registered`, `
+      <p style="margin:0;font-size:12.5px;color:var(--t2)">Use Touch ID, Face ID, Windows Hello, or a hardware security key over HTTPS or localhost.</p>
+      ${S.passkeys.map(k => `<div class="sess">${ico('key')}<div><b>${esc(k.name)}</b><em>Added ${ago(k.created)}</em></div><span class="gp bt" ${A('delpk', k.id)}>Remove</span></div>`).join('')}
+      ${window.PublicKeyCredential ? `<button class="btn sec" ${A('addpk')}>${ico('plus')}Register new Passkey</button>` : '<small>WebAuthn requires HTTPS or localhost.</small>'}`, 'col-4') +
+    card('Security Checkup', 'shield', S.checkup ? `${S.checkup.score}/${S.checkup.total} passed` : 'Checking…',
+      S.checkup ? `<div class="chk-list">${S.checkup.items.map(it => `<div class="chk-item"><div><b>${esc(it.label)}</b><em>${esc(it.detail)}</em></div><span class="tag ${it.ok ? 'ok' : 'bad'}">${it.ok ? 'Pass' : 'Action needed'}</span></div>`).join('')}</div>${(S.checkup.warnings || []).length ? `<div class="er" style="margin-top:8px">${S.checkup.warnings.map(w => esc(w)).join('<br>')}</div>` : ''}` : loader, 'col-6') +
+    card('Desktop Approvals & Lock', 'mon', S.sys?.desktop?.locked ? 'Locked' : (S.approvals.length ? `${S.approvals.length} pending` : 'Active'), `
+      ${S.approvals.length ? S.approvals.map(r => `<div class="sess">${ico('devices')}<div><b>${esc(r.device_label)}</b><em>${esc(r.ip)} · ${esc(r.conn_type)} · expires ${r.expires_in}s</em></div><div class="row2"><span class="btn" style="height:30px;padding:0 10px" ${A('app_ok', r.id)}>Approve</span><span class="gp bt" style="height:30px;padding:0 10px" ${A('app_no', r.id)}>Reject</span></div></div>`).join('') : '<p style="margin:0;font-size:12.5px;color:var(--t2)">No pending desktop connection approvals.</p>'}
+      <div class="row2" style="margin-top:8px"><span class="gp bt" ${A('desklock')}>${ico('lock')}Lock Remote Desktop</span></div>`, 'col-6') +
+    card('Security Notifications', 'wifi', S.notif?.ntfy_url || S.notif?.alert_webhook ? 'Configured' : 'Optional', `<div class="form">
+      <div class="pr h"><div><b>Alert on new device login</b><em>Log and send notification on unseen IP/browser</em></div><div class="s2${(S.notif?.notify_new_device ?? true) ? ' on' : ''}" id="nf-new" ${A('nf_tog', 'new')}><i></i></div></div>
+      <div class="pr h"><div><b>Alert on failed login</b><em>Notify on wrong password or MFA attempts</em></div><div class="s2${(S.notif?.notify_failed_login ?? true) ? ' on' : ''}" id="nf-fail" ${A('nf_tog', 'fail')}><i></i></div></div>
+      <label class="fld2"><span>ntfy Topic URL</span><input class="inp" id="nf-ntfy" value="${esc(S.notif?.ntfy_url || '')}" placeholder="https://ntfy.sh/my-remotelydex-alerts"></label>
+      <label class="fld2"><span>Alert Webhook URL</span><input class="inp" id="nf-hook" value="${esc(S.notif?.alert_webhook || '')}" placeholder="https://hooks.example.com/..."></label>
+      <button class="btn" ${A('notifsave')}>Save Notification Settings</button>
+    </div>`, 'col-6') +
+    card('Emergency Lockdown', 'lock', 'Instant containment', `
+      <p style="margin:0;font-size:12.5px;color:var(--t2)">Immediately sign out every active session, disconnect all relay clients, stop remote desktop, and disable Public Access.</p>
+      <label class="fld2"><span>Confirm password</span>${pwInp('lk-pw', '', 'current-password')}</label>
+      ${S.mfa.enabled ? `<label class="fld2"><span>6-digit 2FA code</span><input class="inp" id="lk-totp" inputmode="numeric" maxlength="6" placeholder="000000"></label>` : ''}
+      <div class="er" id="lk-er"></div>
+      <button class="btn r" ${A('lockdown')}>Activate Emergency Lockdown</button>`, 'col-6') +
+    `</div>`;
+}
+
+function prView() {
+  const u = S.user;
+  return hdr('Profile', 'Your name, photo and username') +
+    `<div style="max-width:560px"><div class="gc cd"><div class="ch">${ico('user')}<b>Profile</b></div>
+      <div class="row2" style="gap:18px">
+        <div class="avb" ${A('avatar')}>${avatarImg(u)}<div class="ed">Change photo</div></div>
+        <div><div class="host">${esc(u.display)}</div><small style="margin-top:3px">@${esc(u.username)}</small>${u.avatar ? `<span class="rm" style="display:inline-block;margin-top:8px" ${A('avrm')}>Remove photo</span>` : ''}</div>
+      </div>
+      <div class="form">
+        <label class="fld2"><span>Display name</span><input class="inp" id="pf-dn" maxlength="40" value="${esc(u.display)}" autocomplete="off"></label>
+        <label class="fld2"><span>Username</span><input class="inp" id="pf-un" maxlength="32" value="${esc(u.username)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" data-i="un"></label>
+        <label class="fld2" id="pf-pwr" style="display:none"><span>Current password (needed to change username)</span>${pwInp('pf-pw', '', 'current-password')}</label>
+        <div class="er" id="pf-er"></div>
+        <button class="btn big" ${A('saveprof')}>Save changes</button>
+      </div>
+    </div></div>`;
+}
+
+const PC = [
+  ['ap', 'img', 'Appearance'], ['ui', 'set', 'Interface'], ['rm', 'mon', 'Remote'],
+  ['tm', 'term', 'Terminal'], ['sc', 'kbd', 'Shortcuts'], ['ab', 'info', 'About'],
+];
+function pfC(c) {
+  const T = [['dk', 'Dark'], ['lt', 'Light'], ['au', 'Auto']];
+  if (c === 'ap') return prow('Theme', 'Dark, light, or follow the system', seg('t', T)) + prow('Accent color', 'Used for selection and primary actions', sws()) + prow('Glass tint', 'Subtle accent wash across glass surfaces', seg('atint', [['n', 'None'], ['s', 'Subtle'], ['v', 'Vivid']])) + prow('Wallpaper', 'Pick a scene, solid surface, or upload a photo', wps()) + prow('Wallpaper dim', '', rng('dim', 70));
+  if (c === 'ui') return prow('Glass', 'Clear shows more of the wallpaper', seg('gs', [['c', 'Clear'], ['r', 'Regular'], ['f', 'Frosted']])) + prow('Blur', '', rng('bl', 44)) + prow('Vibrancy', 'Color saturation behind frosted glass', seg('sat', [[1.2, 'Natural'], [1.6, 'Rich'], [2.1, 'Vivid']])) + prow('Corners', '', seg('r', [[.5, 'Sharp'], [1, 'Soft'], [1.3, 'Round']])) + prow('Density', '', seg('den', [[.85, 'Compact'], [1, 'Comfy']])) + prow('Icon weight', '', seg('sw', [[1.4, 'Light'], [1.7, 'Regular'], [2.1, 'Bold']])) + prow('Interface font', '', seg('ifont', [['g', 'Geist'], ['i', 'Inter'], ['s', 'System']])) + prow('Animations', 'Subtle, short transitions', tgl('mot'), 1);
+  if (c === 'rm') return prow('Quality', 'Lower is faster on slow connections', seg('qual', [['low', 'Low Bandwidth'], ['balanced', 'Balanced'], ['high', 'High Quality']])) + prow('Touch control', 'How a touchscreen moves the mouse', seg('pad', [['direct', 'Direct touch'], ['pad', 'Touchpad']])) + prow('Toolbar dock', 'Edge where the floating desktop toolbar sits', seg('dtbPos', [['top', 'Top'], ['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right']])) + prow('Auto-reconnect', 'Retry when the connection drops', tgl('rec'), 1) + prow('Sync clipboard', 'Copy from the computer to this device', tgl('clip'), 1) + prow('Idle auto sign-out', 'Minutes before locking inactive session (0 = off)', seg('idleMin', [[0, 'Off'], [15, '15m'], [30, '30m'], [60, '60m']])) + prow('Reduce motion', 'Disable glass & panel animations', tgl('rmot'), 1) + prow('High contrast', 'Increase border and label contrast', tgl('hc'), 1) + prow('Cursor rendering', 'Prevent double cursors in touchpad or direct mode', seg('cursorMode', [['most', 'Host'], ['arrow', 'Arrow'], ['none', 'Hidden']]))
+    + `<div class="pr"><div><b>Host desktop protection</b><em>Enforced server-side for direct & relay connections</em></div><div class="row2" style="flex-wrap:wrap;gap:6px"><span class="gp bt" ${A('deskset', 'view_only')}>View-only: ${S.sys?.desktop?.view_only ? 'ON' : 'OFF'}</span><span class="gp bt" ${A('deskset', 'require_approval')}>Ask before connect: ${S.sys?.desktop?.require_approval ? 'ON' : 'OFF'}</span><span class="gp bt" ${A('deskset', 'idle_lock')}>Idle lock: ${(S.sys?.desktop?.idle_lock_min ?? 15)}m</span></div></div>`
+    + `<div class="pr"><div><b>Settings & database backup</b><em>Export preferences JSON or full SQLite database</em></div><div class="row2" style="flex-wrap:wrap"><span class="gp bt" ${A('bkexport')}>Export JSON</span><span class="gp bt" ${A('bkimport')}>Restore JSON</span><a class="gp bt" href="/api/backup/database" download="remotelydex-backup.db" style="text-decoration:none">Download DB</a></div></div>`;
+  if (c === 'tm') return prow('Font size', '', seg('fs', [[11.5, 'Small'], [13, 'Medium'], [15, 'Large']])) + prow('Cursor', '', seg('cur', [['b', 'Block'], ['l', 'Bar']])) + prow('Background', '', seg('tbg', [['g', 'Glass'], ['s', 'Solid']]));
+  if (c === 'sc') return [['Command palette', ['⌘', 'K']], ['New terminal', ['Alt', 'T']], ['Close terminal', ['Alt', 'W']], ['Fullscreen', ['F11']]].map(x => prow(x[0], '', kc(x[1]), 1)).join('') +
+    `<div class="pr"><div><b>App Launch Shortcuts</b><em>Quick-launch apps on host desktop</em></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${S.shortcutSuggestions.map(sg => `<span class="gp bt" style="height:28px;font-size:11.5px" ${A('addsc', sg.cmd, sg.name)}>+ ${esc(sg.name)}</span>`).join('')}</div>
+    <div class="row2"><input class="inp" id="sc-name" placeholder="Label (e.g. Nemo)"><input class="inp" id="sc-cmd" placeholder="Command (e.g. nemo)"><button class="btn" ${A('createsc')}>Add</button></div>
+    ${S.shortcuts.map(x => `<div class="sess">${ico('cmd')}<div><b>${esc(x.name)}</b><em>${esc(x.cmd)}</em></div><span class="gp bt" ${A('delsc', x.id)}>Remove</span></div>`).join('')}</div>`;
+  return `<div class="dl"><div><span>Version</span><b>1.0.0</b></div><div><span>License</span><b>MIT · open source</b></div><div><span>Computer</span><b>${esc(S.sys?.hostname || '—')}</b></div></div><div style="display:flex;gap:8px;margin-top:8px"><span class="gp bt" ${A('resetp')}>${ico('rst')}Reset appearance</span></div>`;
+}
+function pfD() {
+  const t = PC.find(x => x[0] === S.pfc) || PC[0];
+  return hdr('Preferences', 'Changes apply instantly and sync to your account', `<span class="gp bt" ${A('resetp')}>${ico('rst')}Reset</span>`) +
+    `<div class="pgl"><div class="gc cats">${PC.map(x => `<div class="${x[0] === S.pfc ? 'on' : ''}" ${A('pfc', x[0])}>${ico(x[1])}${x[2]}</div>`).join('')}</div><div class="gc cd"><div class="ch"><b style="font-size:14px">${t[2]}</b></div><div>${pfC(S.pfc)}</div></div></div>`;
+}
+
+/* ---------------- Mobile Portrait Pages ---------------- */
+const lr = (ic, t, s, a, v = '', d = 0) => `<div class="lr${d ? ' d' : ''}" ${A(a, v)}>${ico(ic)}<div><b>${t}</b><em>${s}</em></div>${ico('chev')}</div>`;
+const mobNavBtn = () => `<button type="button" class="gp ib mob-nav-btn" ${A('mob-sb')} aria-label="Open navigation menu" aria-expanded="${!!S.sbOpen}" title="Navigation menu">${ico('sbar')}</button>`;
+const mtop = () => `<div class="mtop">${mobNavBtn()}<span class="lgo">${brandImg()}</span><div class="mtt"><b>${esc(S.sys?.hostname || 'RemotelyDEX')}</b><small>${S.off ? 'Offline' : 'Connected · ' + rtt() + ' ms'}</small></div><div class="gp ib" ${A('cp')}>${ico('srch')}</div><div class="gp ib" ${A('power', 'shutdown')}>${ico('pow')}</div></div>`;
+const ms = (ic, l, v, u, w) => `<div class="gc ms"><div class="ch">${ico(ic)}<b>${l}</b></div><div class="bn">${v}<i>${u}</i></div><div class="pb"><i style="--w:${clamp(w, 1, 100)}%"></i></div></div>`;
+
+function mOv() {
+  const s = S.sys;
+  if (!s) return mtop() + loader;
+  const m = s.mem, usedP = Math.round(100 * m.used / Math.max(1, m.total)), d0 = s.disks[0], [rx, rxu] = rate(s.rx_now), [tx, txu] = rate(s.tx_now);
+  const connTag = RELAY_TX ? `<span class="tag ok">Relay E2EE</span>` : (s.vpn?.vpn_detected ? `<span class="tag ok">VPN (${esc(s.vpn.interfaces[0] || 'Tailscale')})</span>` : `<span class="tag ac">Local / Direct</span>`);
+  const paTag = S.pa?.enabled ? `<span class="tag warn" ${A('go', 'pa')}>Public ON</span>` : `<span class="tag" ${A('go', 'pa')}>Public OFF</span>`;
+  let b = '';
+  if (S.hs === 'o') {
+    b = `<div class="gc ph">
+      <div class="row2" style="gap:6px;flex-wrap:wrap">${connTag}${paTag}</div>
+      <div class="up"><div><div class="big">${esc(s.os.replace(/ LTS$/, ''))}</div><small>Linux ${esc(s.kernel.split('-')[0])} · ${esc(s.arch)}</small></div><div style="text-align:right"><small>Uptime</small><div class="big">${fup(s.uptime).split(' ').slice(0, 2).join(' ')}</div></div></div>
+      <div class="mbtn p" ${A('go', 'rd')}>${ico('mon')}Open remote desktop</div>
+      <div class="two"><div class="gp mbtn s" ${A('go', 'tm')}>${ico('term')}Terminal</div><div class="gp mbtn s" ${A('go', 'mo')}>${ico('act')}Monitor</div></div>
+    </div>
+    <div class="two">
+      <div class="gc ms"><div class="ch">${ico('cpu')}<b>CPU</b><em>${s.cores}c</em></div><div class="bn">${Math.round(s.cpu_now)}<i>%</i></div>${area(s.cpu, 30, { op: .28 })}</div>
+      ${ms('mem', 'Memory', (m.used / 1e9).toFixed(1), `GB · ${usedP}%`, usedP)}
+      ${ms('hdd', 'Storage', d0 ? fb(d0.used, 0).replace(' GB', '') : '—', d0 ? 'GB' : '', d0 ? 100 * d0.used / d0.total : 0)}
+      <div class="gc ms"><div class="ch">${ico('wifi')}<b>Network</b></div><div class="bn" style="font-size:21px">${rx}<i>${rxu}</i></div><small>↑ ${tx} ${txu}</small></div>
+    </div>
+    <div class="qs">${[['lock', 'Lock', 'lock'], ['vol', mutLbl(), 'mute'], ['moon', 'Sleep', 'sleep'], ['rst', 'Restart', 'restart'], ['pow', 'Shut down', 'shutdown']].map(([i, l, a]) => `<div class="gc qb${a === 'mute' && !AUD().available ? ' na' : ''}" ${A('qa', a)}>${ico(i)}${l}</div>`).join('')}</div>
+    ${S.shortcuts.length ? `<div class="sec">App shortcuts</div><div class="qs-wrap">${S.shortcuts.map(x => `<div class="gc qb" ${A('launchsc', x.id)}>${ico('cmd')}${esc(x.name)}</div>`).join('')}</div>` : ''}`;
+  } else if (S.hs === 's') {
+    b = sessRows().map(([i, t, st, g]) => `<div class="gc mcard">${ico(i)}<div><b>${t}</b><em>${st}</em></div><span class="btn" ${A('go', g)}>Open</span></div>`).join('') + `<div class="sec">Recent activity</div><div class="gc cd">${evList(5)}</div>`;
+  } else {
+    b = `<div class="gc lst">${[['Hostname', s.hostname], ['Distribution', s.os], ['Kernel', s.kernel], ['Uptime', fup(s.uptime)], ['Memory', `${fb(m.used)} / ${fb(m.total)}`], ['Storage', d0 ? `${fb(d0.used, 0)} / ${fb(d0.total, 0)}` : '—'], ['Address', s.ip || '—']].map(x => `<div class="lr" style="min-height:44px"><div style="flex:1"><b style="font-weight:500">${x[0]}</b></div><span style="color:var(--t2);font-size:12.5px">${esc(x[1])}</span></div>`).join('')}</div><div class="sec">Top processes</div><div class="gc cd" style="padding:8px 14px">${procs(4)}</div>`;
+  }
+  return mtop() + seg('hs', [['o', 'Overview'], ['s', 'Sessions'], ['y', 'System']]).replace(/data-a="pref"/g, 'data-a="hs"') + b;
+}
+
+function mPf() {
+  if (S.pfp) {
+    const t = PC.find(x => x[0] === S.pfp);
+    return `<div class="mhd"><div class="gp ib" ${A('pfp', '')}>${ico('back')}</div><b>${t[2]}</b>${mobNavBtn()}</div><div class="mt"><h1>${t[2]}</h1></div><div class="gc cd">${pfC(S.pfp)}</div>`;
+  }
+  return `<div class="mhd">${mobNavBtn()}<b>Settings</b><span style="width:40px"></span></div><div class="mt"><h1>Settings</h1></div>
+    <div class="gc lst" style="padding:4px 14px"><div class="lr" style="min-height:70px" ${A('go', 'pr')}><div class="av" style="width:46px;height:46px;font-size:16px">${avatarImg(S.user)}</div><div><b>${esc(S.user.display)}</b><em>@${esc(S.user.username)} · Profile</em></div>${ico('chev')}</div></div>
+    <div class="gc lst">${PC.map(x => lr(x[1], x[2], '', 'pfp', x[0])).join('')}${lr('act', 'Monitoring', 'Processes, services & diagnostics', 'go', 'mo')}${lr('globe', 'Public access', S.pa?.enabled ? 'Enabled' : 'Off by default', 'go', 'pa')}${lr('devices', 'Sessions & devices', 'Active logins & trusted browsers', 'go', 'sd')}${lr('shield', 'Security', 'Password, MFA & Passkeys', 'go', 'se')}</div>
+    <div class="gc lst">${lr('log', 'Sign out', 'This device', 'logout', '', 1)}</div>`;
+}
+
+function pageHTML() {
+  const v = S.view;
+  if (mob()) {
+    if (v === 'ov') return mOv();
+    if (v === 'pf') return mPf();
+    if (v === 'pr') return `<div class="mhd"><div class="gp ib" ${A('go', 'pf')}>${ico('back')}</div><b>Profile</b>${mobNavBtn()}</div>` + prView();
+    if (v === 'se') return `<div class="mhd"><div class="gp ib" ${A('go', 'pf')}>${ico('back')}</div><b>Security</b>${mobNavBtn()}</div>` + seView();
+    if (v === 'sd') return `<div class="mhd"><div class="gp ib" ${A('go', 'pf')}>${ico('back')}</div><b>Sessions & devices</b>${mobNavBtn()}</div>` + sdView();
+    if (v === 'mo') return `<div class="mhd"><div class="gp ib" ${A('go', 'pf')}>${ico('back')}</div><b>Monitoring</b>${mobNavBtn()}</div>` + moView();
+    if (v === 'pa') return `<div class="mhd"><div class="gp ib" ${A('go', 'pf')}>${ico('back')}</div><b>Public access</b>${mobNavBtn()}</div>` + paView();
+    return '';
+  }
+  if (v === 'ov') return ovD();
+  if (v === 'mo') return moView();
+  if (v === 'pa') return paView();
+  if (v === 'sd') return sdView();
+  if (v === 'se') return seView();
+  if (v === 'pr') return prView();
+  if (v === 'pf') return pfD();
+  return '';
+}
+
+/* ---------------- Keys & Remote Desktop Controller ---------------- */
+const KS = { Esc: 0xFF1B, Tab: 0xFF09, Enter: 0xFF0D, Back: 0xFF08, Del: 0xFFFF, Left: 0xFF51, Up: 0xFF52, Right: 0xFF53, Down: 0xFF54, Home: 0xFF50, End: 0xFF57, PgUp: 0xFF55, PgDn: 0xFF56, Ctrl: 0xFFE3, Alt: 0xFFE9, Shift: 0xFFE1, Super: 0xFFEB };
+const KMAP = { Backspace: 'Back', Tab: 'Tab', Enter: 'Enter', Escape: 'Esc', Delete: 'Del', ArrowLeft: 'Left', ArrowUp: 'Up', ArrowRight: 'Right', ArrowDown: 'Down', Home: 'Home', End: 'End', PageUp: 'PgUp', PageDown: 'PgDn' };
+const MODS = { Ctrl: 'ctrl', Alt: 'alt', Shift: 'shift', Super: 'sup' };
+let kbTarget = null;
+const QUAL_MAP = { low: [3, 7], balanced: [6, 3], high: [9, 0] };
+
+class Pad {
+  constructor(r) {
+    this.r = r; this.el = $('.tpad', r.root); this.ring = $('.tap-ring', r.root);
+    this.x = 160; this.y = 120; this.lastUp = 0; this.drag = false;
+    this.bind();
+  }
+  canvas() { return this.r.mount.querySelector('canvas'); }
+  rect() { return this.canvas()?.getBoundingClientRect(); }
+  on() { return touch() && P.pad === 'pad' && this.r.state === 'connected' && S.view === 'rd'; }
+  sync() {
+    const on = this.on();
+    this.el.classList.toggle('on', on);
+    const cm = P.cursorMode || 'most';
+    this.r.mount.style.cursor = (on || cm === 'none') ? 'none' : '';
+    if (this.r.rfb) this.r.rfb.showDotCursor = (!on && cm === 'none');
+    if (on) this.place();
+  }
+  off() { this.el.classList.remove('on'); this.r.mount.style.cursor = ''; }
+  ripple() {
+    if (!this.ring) return;
+    const s = this.r.stage.getBoundingClientRect(), c = this.rect(); if (!c) return;
+    this.ring.style.left = (c.left - s.left + this.x) + 'px';
+    this.ring.style.top = (c.top - s.top + this.y) + 'px';
+    this.ring.classList.add('on');
+    clearTimeout(this.ringT);
+    this.ringT = setTimeout(() => this.ring.classList.remove('on'), 280);
+  }
+  place() {
+    const s = this.r.stage.getBoundingClientRect(); let c = this.rect(); if (!c) return;
+    this.x = clamp(this.x, 0, c.width); this.y = clamp(this.y, 0, c.height);
+    const cx = c.left - s.left + this.x, cy = c.top - s.top + this.y;
+    if (this.r.z > 1) {
+      const M = 60, mx = (this.r.z - 1) * s.width, my = (this.r.z - 1) * s.height;
+      let dx = 0, dy = 0;
+      if (cx > s.width - M) dx = cx - (s.width - M); else if (cx < M) dx = cx - M;
+      if (cy > s.height - M) dy = cy - (s.height - M); else if (cy < M) dy = cy - M;
+      if (dx || dy) {
+        const p = this.r.pan; p.x = clamp(p.x + dx, 0, mx); p.y = clamp(p.y + dy, 0, my);
+        this.r.mount.style.transform = `translate(${-p.x}px,${-p.y}px)`;
+      }
+    }
+  }
+  fire(type, buttons = 0, button = 0) {
+    const c = this.canvas(), r = this.rect();
+    if (c && r) c.dispatchEvent(new MouseEvent(type, { clientX: r.left + this.x, clientY: r.top + this.y, button, buttons, bubbles: true, cancelable: true, view: window }));
+  }
+  click(btn) { const b = btn === 2 ? 2 : 1; this.fire('mousemove'); this.fire('mousedown', b, btn === 2 ? 2 : 0); this.fire('mouseup', 0, btn === 2 ? 2 : 0); }
+  wheel(dy, dx = 0) { const c = this.canvas(), r = this.rect(); if (c && r) c.dispatchEvent(new WheelEvent('wheel', { clientX: r.left + this.x, clientY: r.top + this.y, deltaX: dx, deltaY: dy, deltaMode: 0, bubbles: true, cancelable: true })); }
+  bind() {
+    const el = this.el; let st = null, lp = null;
+    const lpCancel = () => { if (lp) { clearTimeout(lp); lp = null; } };
+    el.addEventListener('touchstart', e => {
+      e.preventDefault(); const n = e.touches.length, now = Date.now();
+      if (n === 1) {
+        const t = e.touches[0];
+        st = { n: 1, x: t.clientX, y: t.clientY, t0: now, moved: 0, two: false, lp: false };
+        if (now - this.lastUp < 280) { this.drag = true; this.fire('mousedown', 1, 0); }
+        lp = setTimeout(() => { if (st && st.n === 1 && !st.two && st.moved < 12) { st.lp = true; this.ripple(); this.click(2); } }, 440);
+      } else if (n === 2) {
+        lpCancel();
+        const dist0 = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        st = { n: 2, x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2, dist: dist0, t0: now, moved: 0, two: true };
+      }
+    }, { passive: false });
+    el.addEventListener('touchmove', e => {
+      e.preventDefault(); if (!st) return;
+      if (e.touches.length === 1 && !st.two) {
+        const t = e.touches[0], rawDx = t.clientX - st.x, rawDy = t.clientY - st.y;
+        const gain = Math.hypot(rawDx, rawDy) > 10 ? 2.1 : 1.35;
+        const dx = rawDx * gain, dy = rawDy * gain;
+        st.x = t.clientX; st.y = t.clientY; st.moved += Math.abs(rawDx) + Math.abs(rawDy);
+        if (st.moved > 10) lpCancel();
+        const c = this.rect(); if (!c) return;
+        this.x = clamp(this.x + dx, 0, c.width - 1); this.y = clamp(this.y + dy, 0, c.height - 1);
+        this.place(); this.fire('mousemove', this.drag ? 1 : 0);
+      } else if (e.touches.length === 2) {
+        const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        const dx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - st.x;
+        const dy = (e.touches[0].clientY + e.touches[1].clientY) / 2 - st.y;
+        st.x += dx; st.y += dy; st.moved += Math.abs(dy) + Math.abs(dx); st.two = true;
+        if (st.dist && Math.abs(dist - st.dist) > 28) {
+          const nextZ = dist > st.dist ? clamp(this.r.z + 1, 1, 3) : clamp(this.r.z - 1, 1, 3);
+          st.dist = dist;
+          if (nextZ !== this.r.z) this.r.setZoom(nextZ);
+        } else if (dx || dy) {
+          this.wheel(-dy * 3, dx * 3);
+        }
+      }
+    }, { passive: false });
+    el.addEventListener('touchend', e => {
+      e.preventDefault(); if (!st) return; const now = Date.now();
+      if (this.drag) { this.fire('mouseup', 0, 0); this.drag = false; st = null; lpCancel(); return; }
+      if (st.moved < 8 && now - st.t0 < 260 && !st.lp) { if (st.two) { this.ripple(); this.click(2); } else { this.click(0); this.lastUp = now; } }
+      lpCancel(); if (e.touches.length === 0) st = null;
+    }, { passive: false });
+  }
+}
+
+class RemoteDesk {
+  constructor(root) {
+    this.root = root; this.rfb = null; this.state = 'idle'; this._connecting = false; this.tries = 0; this.manual = false; this.gen = 0; this.z = 1; this.pan = { x: 0, y: 0 };
+    root.classList.toggle('kbar-open', !!P.kbarOpen);
+    root.innerHTML = `<div class="stage"><div class="mount"></div><div class="tpad"></div><div class="tap-ring"></div><div class="ovl on"></div><button type="button" class="gp ib rd-kbar-tog" id="rd-kbar-tog" title="Toggle keyboard bar" ${A('rdkbar')}>${ico(P.kbarOpen ? 'adn' : 'aup')}</button></div>
+      <div class="dtb-nub pos-${P.dtbPos || 'top'}" id="dtb-nub" title="Show remote tools" ${A('rdbar')}>${ico('set')}<span>Tools</span></div>
+      <div class="dtb pos-${P.dtbPos || 'top'}" id="dtb">
+        <div class="dtb-l">
+          <div class="dtb-grip" id="dtb-grip" title="Drag to move toolbar to top, bottom, left, or right">${ico('grip')}</div>
+          <div class="gp ib" title="Back to Overview" ${A('go', 'ov')}>${ico('back')}</div>
+          <span class="gp st rs"></span>
+        </div>
+        <div class="dtb-c">
+          <span class="gp bt" style="height:30px;padding:0 10px;font-size:11.5px" ${A('rdqual')} title="Cycle quality">${esc(P.qual)}</span>
+          <span class="gp bt" style="height:30px;padding:0 10px;font-size:11.5px" ${A('rdpad')} title="Toggle touch mode">${P.pad === 'pad' ? 'Touchpad' : 'Direct'}</span>
+          <span class="gp bt" style="height:30px;padding:0 10px;font-size:11.5px" ${A('rdzoom')} title="Fit / Zoom">${this.z === 1 ? 'Fit' : this.z + '×'}</span>
+          <span class="gp bt" style="height:30px;padding:0 10px;font-size:11.5px" ${A('rdvo')} title="View-only mode">${S.viewOnly ? 'View-only' : 'Control'}</span>
+        </div>
+        <div class="dtb-r">
+          <div class="gp ib" title="Virtual keys" ${A('rdkeys')}>${ico('kbd')}</div>
+          <div class="gp ib" title="Type text to host" ${A('rdtext')}>${ico('edit')}</div>
+          <div class="gp ib" title="Paste clipboard" ${A('rdpaste')}>${ico('paste')}</div>
+          <div class="gp ib" title="Send Ctrl+Alt+Del" ${A('rdcad')}>${ico('key')}</div>
+          <div class="gp ib" title="Move toolbar edge" ${A('rdpos')}>${ico('dock')}</div>
+          <div class="gp ib" title="Fullscreen" ${A('rdfull')}>${ico('full')}</div>
+          <div class="gp ib" title="Hide toolbar" ${A('rdhide')}>${ico('x')}</div>
+          <button class="btn r" ${A('rddisc')}>Disconnect</button>
+        </div>
+      </div>
+      <div class="dtb-keys${P.kbarOpen ? ' on' : ''}" id="dtb-keys"><div class="chp">${['Esc', 'Tab', 'Ctrl', 'Alt', 'Super', 'Del'].map(k => `<i ${A('rk', k)}>${k}</i>`).join('')}<i ${A('rkb')}>Keyboard</i></div></div>`;
+    this.mount = $('.mount', root); this.ovl = $('.ovl', root); this.stage = $('.stage', root);
+    this.dtb = $('#dtb', root); this.nub = $('#dtb-nub', root); this.dtbKeys = $('#dtb-keys', root);
+    this.pad = new Pad(this);
+    new ResizeObserver(() => { if (this.state === 'connected') this.pad.sync(); }).observe(this.stage);
+    this.stage.addEventListener('mousemove', e => {
+      if (this.state !== 'connected' && this.state !== 'connecting') return;
+      const r = this.stage.getBoundingClientRect(), pos = P.dtbPos || 'top';
+      if ((pos === 'top' && e.clientY - r.top < 28) || (pos === 'bottom' && r.bottom - e.clientY < 28) ||
+          (pos === 'left' && e.clientX - r.left < 28) || (pos === 'right' && r.right - e.clientX < 28)) this.showToolbar();
+    });
+    this.dtb.addEventListener('mouseleave', () => { if (!this.dtb.classList.contains('dragging')) this.hideToolbarDelayed(); });
+    this._bindDrag();
+    this.setState('idle');
+  }
+  syncPos() {
+    const pos = P.dtbPos || 'top';
+    for (const el of [this.dtb, this.nub]) {
+      if (!el) continue;
+      el.classList.remove('pos-top', 'pos-bottom', 'pos-left', 'pos-right');
+      el.classList.add('pos-' + pos);
+    }
+  }
+  _bindDrag() {
+    const grip = $('#dtb-grip', this.root);
+    if (!grip) return;
+    let dragging = false;
+    grip.addEventListener('pointerdown', e => {
+      e.preventDefault(); dragging = true;
+      this.dtb.classList.add('dragging');
+      clearTimeout(this.tbT);
+      grip.setPointerCapture?.(e.pointerId);
+    });
+    const finish = e => {
+      if (!dragging) return;
+      dragging = false;
+      this.dtb.classList.remove('dragging');
+      const r = this.root.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / Math.max(1, r.width);
+      const ny = (e.clientY - r.top) / Math.max(1, r.height);
+      const d = { top: ny, bottom: 1 - ny, left: nx, right: 1 - nx };
+      const best = Object.entries(d).sort((a, b) => a[1] - b[1])[0][0];
+      if (best !== P.dtbPos) { P.dtbPos = best; savePrefs(); this.syncPos(); toast('Toolbar docked ' + best); }
+    };
+    grip.addEventListener('pointerup', finish);
+    grip.addEventListener('pointercancel', finish);
+  }
+  showToolbar() { this.dtb.classList.add('on'); this.nub.classList.add('hidden'); clearTimeout(this.tbT); }
+  hideToolbar() { clearTimeout(this.tbT); this.dtb.classList.remove('on'); this.nub.classList.remove('hidden'); }
+  hideToolbarDelayed() { clearTimeout(this.tbT); this.tbT = setTimeout(() => { if (!this.dtb.matches(':hover')) this.hideToolbar(); }, 2500); }
+  setState(st, msg = '') {
+    this.state = st;
+    const host = S.sys?.hostname || RELAY_HOST || 'computer';
+    const rs = $('.rs', this.root);
+    const verBadge = (RELAY_TX && RELAY_TX.e2ee?.hostVerified) ? ` · Verified` : '';
+    const rttNow = S.rtt.length ? S.rtt[S.rtt.length - 1] : 0;
+    const dotCol = rttNow > 150 ? '#ff5a52' : rttNow > 60 ? '#f2b740' : '#34d27b';
+    if (rs) rs.innerHTML = (st === 'connected' ? `<i style="width:7px;height:7px;border-radius:50%;background:${dotCol};display:inline-block"></i>` : '') + (st === 'connected' ? `${esc(host)}${verBadge}${rttNow ? ' · ' + rttNow + 'ms' : ''}` : st);
+    this.ovl.classList.toggle('on', st !== 'connected');
+    if (st === 'approval_pending') {
+      this.ovl.innerHTML = `<div class="box"><div class="spin"></div><b>Waiting for host approval</b><p>${esc(msg || 'Approve this connection on the host’s RemotelyDEX dashboard or Security page.')}</p><button class="btn" ${A('rdcancel')}>Cancel</button></div>`;
+    }
+    else if (st === 'connecting' || st === 'reconnecting') {
+      const reconMsg = st === 'reconnecting' ? `Reconnecting… (attempt ${this.tries}/5)` : 'Connecting to your desktop…';
+      this.ovl.innerHTML = `<div class="box"><div class="spin"></div><b>${reconMsg}</b>${st === 'reconnecting' ? `<button class="btn" ${A('rdretry')}>Retry now</button>` : ''}</div>`;
+    }
+    else if (st === 'error') this.ovl.innerHTML = `<div class="box">${ico('mon')}<b>Desktop unavailable</b><p>${esc(msg)}</p><button class="btn" ${A('rdconn')}>Try again</button></div>`;
+    else if (st === 'idle' || st === 'closed') this.ovl.innerHTML = `<div class="box">${ico('mon')}<b>${st === 'closed' ? 'Session ended' : 'Remote desktop'}</b><p>Control the computer’s real desktop with adaptive quality, clipboard sync, and touch/trackpad controls.</p><button class="btn" ${A('rdconn')}>${st === 'closed' ? 'Reconnect' : 'Connect'}</button></div>`;
+    $$('.chp i', this.root).forEach(i => i.classList.toggle('on', !!S.mods[MODS[i.dataset.v]]));
+  }
+  _scheduleReconnect(msg = '') {
+    clearTimeout(this._recT);
+    if (!this.manual && P.rec && this.tries < 5 && S.view === 'rd') {
+      this.tries++;
+      this.setState('reconnecting', msg);
+      const delay = Math.min(15000, 1000 * Math.pow(2, Math.max(0, this.tries - 1)));
+      this._recT = setTimeout(() => { if (!this.manual && S.view === 'rd') this.connect(); }, delay);
+    } else {
+      this.setState('error', msg || 'The connection was lost.');
+    }
+  }
+  async connect() {
+    if (this.rfb || this._connecting) return;
+    clearTimeout(this._recT);
+    this._connecting = true;
+    this.manual = false; const g = ++this.gen; this.setState('connecting');
+    try {
+      this.mount.innerHTML = '';
+      this._approvalErr = '';
+      if (RELAY_TX) {
+        RELAY_TX.onapproval = ev => {
+          if (g !== this.gen) return;
+          if (ev.status === 'pending') this.setState('approval_pending', ev.message);
+          else if (ev.status === 'approved') this.setState('connecting');
+          else if (ev.status === 'rejected' || ev.status === 'expired') this._approvalErr = ev.message || 'Connection request denied';
+        };
+        this.rfb = new RFB(this.mount, 'rdx-e2ee://desktop');
+        this.rfb.addEventListener('credentialsrequired', () => {
+          if (RELAY_TX._vncSock?._vncPassword) this.rfb.sendCredentials({ password: RELAY_TX._vncSock._vncPassword });
+        });
+      } else {
+        let r;
+        try {
+          r = await api('vnc/desktop/start', { method: 'POST', body: {} });
+        } catch (err) {
+          if (!/approval/i.test(err?.message || '')) throw err;
+          this.setState('approval_pending', err.message);
+          const deadline = Date.now() + 62000;
+          while (Date.now() < deadline && !this.manual && g === this.gen) {
+            await new Promise(res => setTimeout(res, 1500));
+            if (this.manual || g !== this.gen) { this._connecting = false; return; }
+            try {
+              r = await api('vnc/desktop/start', { method: 'POST', body: {} });
+              break;
+            } catch (e2) {
+              if (!/approval/i.test(e2?.message || '')) throw e2;
+            }
+          }
+          if (!r) throw new Error('Desktop approval request timed out');
+        }
+        if (g !== this.gen) { this._connecting = false; return; }
+        this.setState('connecting');
+        this.rfb = new RFB(this.mount, wsurl('ws/vnc/desktop'), { credentials: { password: r.password || '' }, wsProtocols: ['binary'] });
+      }
+      const q = QUAL_MAP[P.qual] || QUAL_MAP.balanced;
+      this.rfb.scaleViewport = true; this.rfb.clipViewport = false; this.rfb.showDotCursor = false;
+      this.rfb.focusOnClick = true; this.rfb.background = '#050709';
+      this.rfb.qualityLevel = q[0]; this.rfb.compressionLevel = q[1];
+      this.rfb.viewOnly = !!S.viewOnly;
+      this.rfb.addEventListener('connect', () => {
+        this._connecting = false;
+        this.tries = 0; this.setState('connected'); this.pad.sync();
+        if (!touch()) this.rfb.focus();
+        try { navigator.wakeLock?.request('screen').then(wl => { this._wl = wl; }).catch(() => {}); } catch {}
+      });
+      this.rfb.addEventListener('clipboard', e => { if (P.clip && e.detail?.text) navigator.clipboard?.writeText(e.detail.text).catch(() => {}); });
+      this.rfb.addEventListener('disconnect', e => {
+        this._connecting = false;
+        this.rfb = null;
+        try { this._wl?.release?.(); this._wl = null; } catch {}
+        if (g !== this.gen) return;
+        if (this.manual) return this.setState('closed');
+        if (this._approvalErr) { const m = this._approvalErr; this._approvalErr = ''; return this.setState('error', m); }
+        if (e.detail?.clean) return this.setState('closed');
+        this._scheduleReconnect('The connection was lost.');
+      });
+      this.rfb.addEventListener('securityfailure', e => {
+        this._connecting = false;
+        this.rfb = null;
+        this.setState('error', 'Security check failed: ' + (e.detail?.reason || ''));
+      });
+    } catch (ex) {
+      this._connecting = false;
+      this.rfb = null;
+      const msg = ex?.message || 'Connection failed';
+      if (/Not signed in|401|approval|x11vnc|Wayland/i.test(msg)) {
+        this.setState('error', msg);
+      } else {
+        this._scheduleReconnect(msg);
+      }
+    }
+  }
+  disconnect() {
+    this.manual = true; this._connecting = false; this.gen++; clearTimeout(this._recT);
+    if (this.rfb) { try { this.rfb.disconnect(); } catch {} this.rfb = null; }
+    this.pad.off(); this.setState('closed');
+    if (!RELAY_TX) api('vnc/desktop/stop', { method: 'POST', body: {} }).catch(() => {});
+  }
+  keyDown(name, down) { const ks = KS[name]; if (this.rfb && ks) this.rfb.sendKey(ks, null, down); }
+  modWrap(fn) {
+    const active = Object.entries(MODS).filter(([, k]) => S.mods[k]);
+    active.forEach(([n]) => this.keyDown(n, true));
+    fn();
+    active.reverse().forEach(([n]) => this.keyDown(n, false));
+    if (active.length) { Object.keys(S.mods).forEach(k => { S.mods[k] = 0; }); syncMods(); }
+  }
+  key(name) { if (this.rfb) this.modWrap(() => { this.keyDown(name, true); this.keyDown(name, false); }); }
+  char(ch) {
+    if (!this.rfb) return;
+    const cp = ch.codePointAt(0);
+    const ks = ch === '\n' ? KS.Enter : cp < 0x100 ? cp : 0x01000000 + cp;
+    this.modWrap(() => { this.rfb.sendKey(ks, null, true); this.rfb.sendKey(ks, null, false); });
+  }
+  text(s) { for (const ch of s) this.char(ch); }
+  setZoom(nextZ) {
+    this.z = clamp(nextZ, 1, 3);
+    if (this.z > 1 && P.pad !== 'pad' && touch()) { P.pad = 'pad'; savePrefs(); }
+    this.pan = { x: 0, y: 0 };
+    this.mount.style.cssText = this.z === 1 ? '' : `inset:auto;left:0;top:0;width:${this.z * 100}%;height:${this.z * 100}%;transform:translate(0,0);transform-origin:0 0`;
+    toast(this.z === 1 ? 'Fit to screen' : `Zoom ${this.z}×`);
+    setTimeout(() => this.pad.sync(), 120);
+  }
+  zoom() { this.setZoom(this.z >= 3 ? 1 : this.z + 1); }
+}
+
+const kbin = $('#kbin') || document.body.appendChild(Object.assign(document.createElement('textarea'), { id: 'kbin' }));
+kbin.addEventListener('beforeinput', e => {
+  const t = kbTarget; if (!t) return; e.preventDefault();
+  if (e.inputType === 'insertText' && e.data) t.text(e.data);
+  else if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') t.key('Enter');
+  else if (e.inputType.startsWith('deleteContent')) t.key('Back');
+});
+kbin.addEventListener('keydown', e => {
+  const t = kbTarget; if (!t) return;
+  const n = KMAP[e.key];
+  if (n && !['Backspace', 'Enter'].includes(e.key)) { e.preventDefault(); t.key(n); }
+});
+function syncMods() { $$('.chp i[data-v]').forEach(i => i.classList.toggle('on', !!S.mods[MODS[i.dataset.v]])); }
+
+/* ---------------- Terminal Controller ---------------- */
+const TERM_INST = {};
+async function renderTerminal(root) {
+  if (!S.terms.length) {
+    try { S.terms = await api('terminals'); } catch { S.terms = []; }
+    if (!S.terms.length) {
+      try { const t = await api('terminals', { method: 'POST', body: {} }); S.terms = [t]; S.tab = t.id; } catch {}
+    } else if (!S.tab) S.tab = S.terms[0].id;
+  }
+  root.innerHTML = `<div class="tmtop">
+    ${mob() ? `<div class="gp ib" title="Back to Overview" ${A('go', 'ov')}>${ico('back')}</div>` : ''}
+    <div class="tabsw">
+      ${S.terms.map(t => `<div class="tb${t.id === S.tab ? ' on' : ''}" ${A('tmtab', t.id)}><span>${esc(t.name || t.title || 'Terminal')}</span><u title="Close" ${A('tmdel', t.id)}>${ico('x')}</u></div>`).join('')}
+      <span class="gp bt" style="height:32px;padding:0 12px" ${A('tmnew')}>${ico('plus')}New</span>
+    </div>
+  </div>
+  <div class="tm-stage"><div class="tmw on${P.tbg === 's' ? ' sol' : ''}" id="tm-mount"></div></div>
+  <div class="tkeys"><div class="chp">${['Esc', 'Tab', 'Ctrl', 'Alt', 'Up', 'Down', 'Left', 'Right'].map(k => `<i ${A('tkey', k)}>${k}</i>`).join('')}</div></div>`;
+  const st = $('#tm-mount', root);
+  if (!S.tab) return;
+  let inst = TERM_INST[S.tab];
+  if (!inst) {
+    const light = eff() === 'lt' && P.tbg === 's';
+    const term = new Terminal({
+      fontSize: P.fs, cursorStyle: P.cur === 'l' ? 'bar' : 'block',
+      theme: { background: 'rgba(0,0,0,0)', foreground: light ? '#1c2430' : '#e6ebf2', cursor: P.ac },
+      allowTransparency: true,
+    });
+    const fit = new FitAddon();
+    term.loadAddon(fit);
+    term.open(st);
+    fit.fit();
+    new ResizeObserver(() => { try { fit.fit(); } catch {} }).observe(st);
+    const ws = new WebSocket(wsurl(`ws/term/${S.tab}?cols=${term.cols}&rows=${term.rows}`));
+    ws.binaryType = 'arraybuffer';
+    ws.onmessage = ev => { if (ev.data instanceof ArrayBuffer) term.write(new Uint8Array(ev.data)); };
+    term.onData(d => { if (ws.readyState === 1) ws.send(new TextEncoder().encode(d)); });
+    term.onResize(({ cols, rows }) => { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'resize', cols, rows })); });
+    inst = { term, fit, ws };
+    TERM_INST[S.tab] = inst;
+  } else {
+    st.innerHTML = '';
+    inst.term.open(st);
+    inst.fit.fit();
+  }
+}
+
+/* ---------------- Main Render & Modals ---------------- */
+function syncHeaderLayer() {
+  const mainIn = $('#main-in'), mainHd = $('#main-hd'), ct = $('.ct');
+  if (!mainIn || !mainHd || !ct) return;
+  if (mob()) {
+    const existing = mainHd.querySelector('.hd');
+    if (existing) mainIn.prepend(existing);
+    mainHd.innerHTML = '';
+    mainHd.style.display = 'none';
+    ct.style.removeProperty('--hdh');
+    return;
+  }
+  const hd = mainIn.querySelector('.hd') || mainHd.querySelector('.hd');
+  if (hd) {
+    if (hd.parentElement !== mainHd) {
+      mainHd.innerHTML = '';
+      mainHd.appendChild(hd);
+    }
+    mainHd.style.display = '';
+    const hdh = (mainHd.offsetHeight || 84) + 'px';
+    if (ct.style.getPropertyValue('--hdh') !== hdh) ct.style.setProperty('--hdh', hdh);
+  } else {
+    mainHd.innerHTML = '';
+    mainHd.style.display = 'none';
+    ct.style.removeProperty('--hdh');
+  }
+}
+
+let RD_INST = null;
+let _renderedView = null;
+function render() {
+  DV = calcDV();
+  const root = $('#app');
+  root.classList.toggle('mob', mob());
+  root.classList.toggle('touch', touch());
+  root.classList.toggle('pl', DV === 'pl');
+
+  if (S.auth === 'boot') { _renderedView = null; root.innerHTML = `<div class="bgs wpi"></div><div class="bgs dimv"></div><div class="boot"><div class="spin"></div></div>`; applyTheme(); return; }
+  if (S.auth === 'setup' || S.auth === 'login') { _renderedView = null; root.innerHTML = `<div class="bgs wpi"></div><div class="bgs dimv"></div>` + authView(S.auth === 'setup'); applyTheme(); return; }
+
+  const isWs = WS.includes(S.view);
+  const prevMainIn = $('#main-in');
+  const preserveScroll = (_renderedView === S.view && !isWs && prevMainIn) ? prevMainIn.scrollTop : 0;
+  _renderedView = S.view;
+  root.classList.toggle('wsv', isWs);
+  root.innerHTML = `<div class="bgs wpi"></div><div class="bgs dimv"></div>
+    <div class="bd"><div class="sb-scrim" ${A('mob-sb-close')}></div><div class="app">
+      <aside class="gl sb" aria-label="Primary navigation">
+        <div class="logo"><span class="lgo">${brandImg()}</span><span class="lab">RemotelyDEX</span><button type="button" class="sb-tog" ${A('sb-tog')} aria-label="${mob() ? 'Close navigation menu' : (P.sb === 'i' ? 'Expand sidebar' : 'Collapse sidebar')}" aria-expanded="${mob() ? !!S.sbOpen : P.sb !== 'i'}" title="${mob() ? 'Close menu' : (P.sb === 'i' ? 'Expand sidebar' : 'Collapse sidebar')}">${ico(mob() ? 'x' : 'sbar')}</button></div>
+        ${NAV_GROUPS.map(([grp, items]) => `<div class="grl">${grp}</div>${items.map(([id, ic, lbl]) => `<div class="ni${S.view === id ? ' on' : ''}" ${A('go', id)} tabindex="0" role="button" aria-label="${esc(lbl)}" title="${esc(lbl)}" data-tip="${esc(lbl)}"${S.view === id ? ' aria-current="page"' : ''}>${ico(ic)}<span class="lab">${lbl}</span></div>`).join('')}`).join('')}
+        <div class="gap"></div>
+        <div class="usr" ${A('go', 'pr')} tabindex="0" role="button" aria-label="Profile" title="Profile" data-tip="Profile">
+          <div class="av">${avatarImg(S.user)}</div>
+          <div><b>${esc(S.user?.display || '')}</b><em>@${esc(S.user?.username || '')}</em></div>
+        </div>
+      </aside>
+      <main class="gl ct">
+        <div id="main-hd"></div>
+        <div class="in${isWs ? ' hide' : ''}" id="main-in">${isWs ? '' : pageHTML()}</div>
+        <div class="wk${S.view === 'rd' ? ' on' : ''}" id="w-rd"></div>
+        <div class="wk${S.view === 'tm' ? ' on' : ''}" id="w-tm"></div>
+      </main>
+    </div>
+    <nav class="gl mtb">
+      ${[['ov', 'dash', 'Home'], ['rd', 'mon', 'Desktop'], ['tm', 'term', 'Terminal'], ['pa', 'globe', 'Public'], ['pf', 'set', 'Settings']].map(([id, ic, lbl]) => `<div class="${S.view === id ? ' on' : ''}" ${A('go', id)}>${ico(ic)}<span>${lbl}</span></div>`).join('')}
+    </nav><div id="sb-tip" class="gl" role="tooltip" aria-hidden="true"></div></div>`;
+  syncHeaderLayer();
+  const mhd = $('#main-hd'), mct = $('.ct');
+  if (mhd && mct && typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => {
+      if (mhd.style.display !== 'none') mct.style.setProperty('--hdh', (mhd.offsetHeight || 84) + 'px');
+    }).observe(mhd);
+  }
+  applyTheme();
+
+  const mainIn = $('#main-in');
+  if (mainIn && preserveScroll > 0) {
+    mainIn.scrollTop = preserveScroll;
+    S.sc = preserveScroll > 12;
+    root.classList.toggle('sc', S.sc);
+  } else {
+    S.sc = false;
+    root.classList.remove('sc');
+  }
+  if (mainIn) {
+    let scRaf = 0;
+    mainIn.addEventListener('scroll', () => {
+      scrollQuiet = Date.now() + 2500;
+      if (scRaf) return;
+      scRaf = requestAnimationFrame(() => {
+        scRaf = 0;
+        const top = mainIn.scrollTop;
+        const next = S.sc ? top > 2 : top > 12;
+        if (next !== S.sc) { S.sc = next; root.classList.toggle('sc', next); }
+      });
+    }, { passive: true });
+  }
+  if (S.view === 'rd') {
+    const wrd = $('#w-rd');
+    if (!RD_INST || !wrd.hasChildNodes()) RD_INST = new RemoteDesk(wrd);
+  } else if (S.view === 'tm') {
+    renderTerminal($('#w-tm'));
+  }
+  if (S.dlg) renderModal();
+}
+
+function renderModal() {
+  $('#rdx-mod')?.remove();
+  if (!S.dlg) return;
+  const d = S.dlg;
+  const m = document.createElement('div');
+  m.id = 'rdx-mod';
+  if (d.type === 'cp') {
+    m.className = 'mod tp';
+    const items = [
+      ['mon', 'Open remote desktop', 'go', 'rd'],
+      ['term', 'Open terminal', 'go', 'tm'],
+      ['act', 'System monitoring', 'go', 'mo'],
+      ['globe', 'Public access settings', 'go', 'pa'],
+      ['devices', 'Sessions & trusted devices', 'go', 'sd'],
+      ['shield', 'Security, MFA & Passkeys', 'go', 'se'],
+      ['set', 'Preferences & appearance', 'go', 'pf'],
+      ['user', 'Edit profile', 'go', 'pr'],
+      ['lock', 'Lock computer', 'qa', 'lock'],
+    ];
+    m.innerHTML = `<div class="gl cpl"><div class="in2">${ico('srch')}<input id="cp-q" placeholder="Jump to view or action…" autofocus><kbd>ESC</kbd></div>
+      <div class="ct2">COMMANDS</div>
+      <div id="cp-list">${items.map(([ic, lbl, a, v]) => `<div class="ri" ${A(a, v)}>${ico(ic)}<span>${lbl}</span></div>`).join('')}</div>
+    </div>`;
+    m.addEventListener('click', e => { if (e.target === m) closeDlg(); });
+    const inp = $('#cp-q', m);
+    inp?.addEventListener('input', () => {
+      const q = inp.value.toLowerCase();
+      $$('.ri', m).forEach(r => { r.style.display = r.textContent.toLowerCase().includes(q) ? '' : 'none'; });
+    });
+    setTimeout(() => inp?.focus(), 20);
+  } else if (d.type === 'power') {
+    m.className = 'mod';
+    m.innerHTML = `<div class="gl dlg">
+      <div class="ico">${ico(d.action === 'restart' ? 'rst' : d.action === 'sleep' ? 'moon' : 'pow')}</div>
+      <h5>Confirm ${esc(d.action)}</h5>
+      <p>Enter your password to ${esc(d.action)} the host computer.</p>
+      <div class="form">${pwInp('pw-conf', 'Current password', 'current-password')}
+      <div class="er" id="pw-er"></div>
+      <div class="rw"><button class="btn r" ${A('confpower', d.action)}>Confirm ${esc(d.action)}</button><span class="gp bt" ${A('closedlg')}>Cancel</span></div></div>
+    </div>`;
+    m.addEventListener('click', e => { if (e.target === m) closeDlg(); });
+  }
+  $('#app')?.appendChild(m);
+}
+
+/* ---------------- Data Fetching ---------------- */
+let scrollQuiet = 0;
+async function refreshData() {
+  if (RELAY_HOST) return;
+  try {
+    const t0 = performance.now();
+    S.sys = await api('system');
+    S.rtt.push(Math.round(performance.now() - t0));
+    if (S.rtt.length > 20) S.rtt.shift();
+    S.off = false;
+  } catch { S.off = true; }
+  try { S.events = await api('events'); } catch {}
+  try { S.pa = await api('public-access'); } catch {}
+  if ((S.view === 'ov' || S.view === 'mo') && !S.dlg) {
+    const mainIn = $('#main-in');
+    if (!mainIn) { render(); return; }
+    const mainHd = $('#main-hd');
+    const stPill = mainHd?.querySelector('.st em');
+    if (stPill && !S.off) stPill.textContent = rtt() + ' ms';
+    if (Date.now() < scrollQuiet || mainIn.scrollTop > 0) return;
+    if (!mainIn.querySelector('.empty,.boot,.spin') && mainIn.children.length > 0) return;
+    if (mainIn.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+    mainIn.innerHTML = pageHTML();
+    syncHeaderLayer();
+  }
+}
+
+async function loadViewData(v) {
+  if (RELAY_HOST) return;
+  if (v === 'mo') {
+    S.services = (await api('services')).services || [];
+    S.diag = await api('diagnostics').catch(() => S.diag);
+  }
+  if (v === 'sd') {
+    S.sessions = await api('sessions');
+    S.trusted = await api('trusted-devices');
+    S.history = await api('login-history');
+  }
+  if (v === 'pa') { S.pa = await api('public-access'); }
+  if (v === 'se') {
+    const m = await api('mfa/status');
+    S.mfa = { ...S.mfa, ...m };
+    S.checkup = await api('security/checkup').catch(() => S.checkup);
+    S.approvals = (await api('desktop/approvals').catch(() => ({ approvals: [] }))).approvals || [];
+    S.notif = await api('notifications/settings').catch(() => S.notif);
+    S.passkeys = await api('webauthn/credentials');
+  }
+  if (v === 'ov' || v === 'pf') {
+    const sc = await api('shortcuts');
+    S.shortcuts = sc.shortcuts || [];
+    S.shortcutSuggestions = sc.suggestions || [];
+  }
+}
+
+/* ---------------- Event Listeners ---------------- */
+function showSbTip(el) {
+  const tip = $('#sb-tip');
+  const app = $('#app');
+  if (!tip || !app || !app.classList.contains('rail') || mob()) return;
+  const txt = el?.dataset?.tip;
+  if (!txt) return;
+  const r = el.getBoundingClientRect();
+  tip.textContent = txt;
+  tip.style.left = (r.right + 10) + 'px';
+  tip.style.top = (r.top + r.height / 2) + 'px';
+  tip.setAttribute('aria-hidden', 'false');
+  tip.classList.add('on');
+}
+function hideSbTip() {
+  const tip = $('#sb-tip');
+  if (!tip) return;
+  tip.classList.remove('on');
+  tip.setAttribute('aria-hidden', 'true');
+}
+
+document.addEventListener('mouseover', e => {
+  const t = e.target.closest('.sb [data-tip]');
+  if (t) showSbTip(t);
+});
+document.addEventListener('mouseout', e => {
+  const t = e.target.closest('.sb [data-tip]');
+  if (t && !t.contains(e.relatedTarget)) hideSbTip();
+});
+document.addEventListener('focusin', e => {
+  const t = e.target.closest('.sb [data-tip]');
+  if (t) showSbTip(t);
+});
+document.addEventListener('focusout', e => {
+  const t = e.target.closest('.sb [data-tip]');
+  if (t) hideSbTip();
+});
+
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && S.auth === 'app') {
+    e.preventDefault();
+    if (S.dlg?.type === 'cp') closeDlg(); else openDlg({ type: 'cp' });
+  } else if (e.key === 'Escape') {
+    if (S.dlg) closeDlg();
+    else if (S.sbOpen) { S.sbOpen = false; applyTheme(); }
+  } else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-a][role="button"]')) {
+    e.preventDefault();
+    e.target.click();
+  }
+});
+
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset.i === 'rng') { P[el.dataset.k] = Number(el.value); savePrefs(); applyTheme(); }
+  if (el.dataset.i === 'acc') { P.ac = el.value; savePrefs(); applyTheme(); const c = el.parentElement?.querySelector('code'); if (c) c.textContent = el.value.toUpperCase(); }
+  if (el.dataset.i === 'meter') { const m = $('#se-meter'); if (m) m.innerHTML = meter(el.value); }
+  if (el.dataset.i === 'un') { const r = $('#pf-pwr'); if (r) r.style.display = el.value.trim() !== S.user?.username ? '' : 'none'; }
+});
+
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-a]');
+  if (!el) return;
+  const a = el.dataset.a, v = el.dataset.v, k = el.dataset.k;
+
+  if (a === 'closedlg') { closeDlg(); return; }
+  if (a === 'cp') { openDlg({ type: 'cp' }); return; }
+  if (a === 'sb-tog') {
+    const fr = $('#app');
+    if (mob()) { S.sbOpen = !S.sbOpen; applyTheme(); }
+    else if (fr && fr.clientWidth > 0 && fr.clientWidth <= 899) { S.tbExp = !S.tbExp; applyTheme(); hideSbTip(); setTimeout(syncHeaderLayer, 230); }
+    else { P.sb = P.sb === 'i' ? 'l' : 'i'; savePrefs(); applyTheme(); hideSbTip(); setTimeout(syncHeaderLayer, 230); }
+    return;
+  }
+  if (a === 'mob-sb') {
+    S.sbOpen = !S.sbOpen;
+    applyTheme();
+    if (S.sbOpen) setTimeout(() => $('.sb .sb-tog')?.focus(), 40);
+    return;
+  }
+  if (a === 'mob-sb-close') { S.sbOpen = false; applyTheme(); return; }
+  if (a === 'go') { _renderedView = null; if (v !== 'rd' && document.documentElement.classList.contains('fs')) { document.documentElement.classList.remove('fs'); try { if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {}); } catch {} } closeDlg(); S.sbOpen = false; hideSbTip(); S.view = v; S.pfp = ''; await loadViewData(v).catch(() => {}); render(); return; }
+  if (a === 'hs') { S.hs = v; render(); return; }
+  if (a === 'pfc') { S.pfc = v; render(); return; }
+  if (a === 'pfp') { _renderedView = null; S.pfp = v; render(); return; }
+  if (a === 'pref') { P[k] = isNaN(v) || String(v).startsWith('#') ? v : Number(v); savePrefs(); applyTheme(); render(); return; }
+  if (a === 'tog') { P[k] = !P[k]; savePrefs(); applyTheme(); render(); return; }
+  if (a === 'resetp') { P = { ...D }; savePrefs(); applyTheme(); render(); toast('Appearance reset'); return; }
+
+  if (a === 'wpup') {
+    const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
+    inp.onchange = async () => {
+      const f = inp.files?.[0]; if (!f) return;
+      try { const r = await api('wallpaper', { method: 'PUT', raw: f }); P.wpv = r.v; P.wp = UPI; savePrefs(); applyTheme(); render(); toast('Wallpaper updated'); }
+      catch (ex) { toast(ex.message, true); }
+    };
+    inp.click(); return;
+  }
+  if (a === 'wprm') { await api('wallpaper', { method: 'DELETE' }); P.wpv = 0; P.wp = 0; savePrefs(); applyTheme(); render(); return; }
+
+  if (a === 'avatar') {
+    const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
+    inp.onchange = async () => {
+      const f = inp.files?.[0]; if (!f) return;
+      try { const r = await api('profile/avatar', { method: 'PUT', raw: f }); S.user.avatar = r.avatar; render(); toast('Profile photo updated'); }
+      catch (ex) { toast(ex.message, true); }
+    };
+    inp.click(); return;
+  }
+  if (a === 'avrm') { await api('profile/avatar', { method: 'DELETE' }); S.user.avatar = 0; render(); toast('Profile photo removed'); return; }
+  if (a === 'saveprof') {
+    try {
+      const r = await api('profile', { method: 'PATCH', body: { display: $('#pf-dn').value, username: $('#pf-un').value, password: $('#pf-pw')?.value || '' } });
+      S.user = r.user; render(); toast('Profile saved');
+    } catch (ex) { const er = $('#pf-er'); if (er) er.textContent = ex.message; }
+    return;
+  }
+
+  if (a === 'dosetup') {
+    try {
+      await api('setup', { method: 'POST', body: { setup_secret: $('#au-sec').value, display: $('#au-dn').value, username: $('#au-un').value, password: $('#au-pw').value } });
+      await boot();
+    } catch (ex) { $('#au-er').textContent = ex.message; }
+    return;
+  }
+  if (a === 'dologin') {
+    try {
+      if (RELAY_HOST) {
+        if (!RELAY_TX) { RELAY_TX = new E2EERelayTransport(); RELAY_SAS = await RELAY_TX.connect(RELAY_HOST); }
+        const r = await RELAY_TX.authenticate($('#au-un').value, $('#au-pw').value, $('#au-totp')?.value || '');
+        if (r.mfa_required) { S.mfaTicket = 'relay-mfa'; render(); return; }
+        if (!r.ok) throw new Error(r.error || 'Authentication failed');
+        S.auth = 'app'; S.user = r.user; S.view = 'rd'; S.mfaTicket = ''; render(); return;
+      }
+      const body = { username: $('#au-un').value, password: $('#au-pw').value };
+      if (S.mfaTicket && $('#au-totp')) { body.mfa_ticket = S.mfaTicket; body.totp_code = $('#au-totp').value; }
+      const r = await api('login', { method: 'POST', body });
+      if (r.mfa_required) { S.mfaTicket = r.mfa_ticket; render(); return; }
+      S.mfaTicket = ''; await boot();
+    } catch (ex) { $('#au-er').textContent = ex.message; }
+    return;
+  }
+  if (a === 'walogin') {
+    try {
+      const opts = await api('webauthn/login/options', { method: 'POST', body: { username: $('#au-un')?.value || '' } });
+      opts.challenge = b64uToBuf(opts.challenge);
+      if (opts.allowCredentials) opts.allowCredentials = opts.allowCredentials.map(c => ({ ...c, id: b64uToBuf(c.id) }));
+      const cred = await navigator.credentials.get({ publicKey: opts });
+      await api('webauthn/login/verify', { method: 'POST', body: {
+        id: cred.id, rawId: bufToB64u(cred.rawId), type: cred.type,
+        response: { authenticatorData: bufToB64u(cred.response.authenticatorData), clientDataJSON: bufToB64u(cred.response.clientDataJSON), signature: bufToB64u(cred.response.signature), userHandle: cred.response.userHandle ? bufToB64u(cred.response.userHandle) : null },
+      } });
+      await boot();
+    } catch (ex) { $('#au-er').textContent = ex.message || 'Passkey sign-in failed'; }
+    return;
+  }
+  if (a === 'logout') { await api('logout', { method: 'POST' }); S.auth = 'login'; S.user = null; render(); return; }
+
+  if (a === 'qa') {
+    if (v === 'logout') { await api('logout', { method: 'POST' }); S.auth = 'login'; S.user = null; render(); return; }
+    if (v === 'lock' || v === 'mute') {
+      if (v === 'mute' && !AUD().available) return;
+      try { await api('action/' + v, { method: 'POST' }); await refreshData(); toast(v === 'lock' ? 'Computer locked' : 'Audio toggled'); }
+      catch (ex) { toast(ex.message, true); }
+      return;
+    }
+    openDlg({ type: 'power', action: v }); return;
+  }
+  if (a === 'power') { openDlg({ type: 'power', action: v || 'shutdown' }); return; }
+  if (a === 'confpower') {
+    try {
+      const pw = $('#pw-conf').value;
+      const tk = await api(`power/${v}/token`, { method: 'POST' });
+      await api(`power/${v}`, { method: 'POST', body: { password: pw, token: tk.token } });
+      closeDlg(); toast(`${v} requested`);
+    } catch (ex) { const er = $('#pw-er'); if (er) er.textContent = ex.message; }
+    return;
+  }
+
+  if (a === 'rundiag') { S.diag = await api('diagnostics'); render(); toast('Diagnostics updated'); return; }
+  if (a === 'padiag') { S.pa.diagnostics = await api('public-access/diagnose', { method: 'POST', body: {} }); render(); toast('Network check complete'); return; }
+  if (a === 'paddns') { try { await api('public-access/ddns-update', { method: 'POST' }); toast('DDNS update triggered'); } catch (ex) { toast(ex.message, true); } return; }
+  if (a === 'copyurl') { navigator.clipboard?.writeText(v).then(() => toast('Public URL copied')); return; }
+  if (a === 'patog') { el.classList.toggle('on'); return; }
+  if (a === 'pasave') {
+    try {
+      const enabled = $('#pa-en').classList.contains('on');
+      const dom = $('#pa-dom').value.trim();
+      const ddns = $('#pa-ddns').value;
+      const body = {
+        enabled, mode: $('#pa-mode').value, ddns_provider: ddns,
+        custom_domain: ddns === 'none' ? dom : '', ddns_domain: ddns !== 'none' ? dom : '',
+        relay_url: $('#pa-rel').value.trim(), password: $('#pa-pw').value,
+      };
+      if ($('#pa-tok').value) body.ddns_token = $('#pa-tok').value;
+      S.pa = await api('public-access', { method: 'PUT', body });
+      render(); toast('Public Access settings saved');
+    } catch (ex) { $('#pa-er').textContent = ex.message; }
+    return;
+  }
+
+  if (a === 'savepw') {
+    if ($('#se-new').value !== $('#se-cf').value) { $('#se-er').textContent = 'Passwords do not match'; return; }
+    try { await api('password', { method: 'POST', body: { current: $('#se-cur').value, new: $('#se-new').value } }); toast('Password updated'); }
+    catch (ex) { $('#se-er').textContent = ex.message; }
+    return;
+  }
+  if (a === 'mfasetup') { S.mfa.setup = await api('mfa/setup', { method: 'POST' }); render(); return; }
+  if (a === 'mfacancel') { S.mfa.setup = null; render(); return; }
+  if (a === 'mfaenable') {
+    try {
+      const r = await api('mfa/enable', { method: 'POST', body: { code: $('#mfa-code').value } });
+      S.mfa = { enabled: true, backup_codes_remaining: r.backup_codes.length, setup: null, backupCodes: r.backup_codes };
+      render(); toast('Two-factor authentication enabled');
+    } catch (ex) { toast(ex.message, true); }
+    return;
+  }
+  if (a === 'mfadisable') {
+    try {
+      await api('mfa/disable', { method: 'POST', body: { password: $('#mfa-dpw').value, totp_code: $('#mfa-dtotp')?.value || '' } });
+      S.mfa = { enabled: false, backup_codes_remaining: 0, setup: null, backupCodes: null };
+      render(); toast('Two-factor authentication disabled');
+    } catch (ex) { toast(ex.message, true); }
+    return;
+  }
+  if (a === 'addpk') {
+    try {
+      const opts = await api('webauthn/register/options', { method: 'POST', body: {} });
+      opts.challenge = b64uToBuf(opts.challenge);
+      opts.user.id = b64uToBuf(opts.user.id);
+      if (opts.excludeCredentials) opts.excludeCredentials = opts.excludeCredentials.map(c => ({ ...c, id: b64uToBuf(c.id) }));
+      const cred = await navigator.credentials.create({ publicKey: opts });
+      await api('webauthn/register/verify', { method: 'POST', body: {
+        name: navigator.platform || 'Passkey',
+        id: cred.id, rawId: bufToB64u(cred.rawId), type: cred.type,
+        response: { attestationObject: bufToB64u(cred.response.attestationObject), clientDataJSON: bufToB64u(cred.response.clientDataJSON) },
+      } });
+      await loadViewData('se'); render(); toast('Passkey registered');
+    } catch (ex) { toast(ex.message || 'Passkey registration cancelled', true); }
+    return;
+  }
+  if (a === 'delpk') { await api('webauthn/credentials/' + v, { method: 'DELETE' }); await loadViewData('se'); render(); toast('Passkey removed'); return; }
+  if (a === 'trustthis') { await api('trusted-devices', { method: 'POST', body: {} }); await loadViewData('sd'); render(); toast('Browser trusted'); return; }
+  if (a === 'revoketrust') { await api('trusted-devices/' + v, { method: 'DELETE' }); await loadViewData('sd'); render(); toast('Trusted device revoked'); return; }
+  if (a === 'revokesess') { await api('sessions/' + v, { method: 'DELETE' }); await loadViewData('sd'); render(); toast('Session signed out'); return; }
+  if (a === 'revokeall') { await api('sessions/revoke-others', { method: 'POST' }); await loadViewData('sd'); render(); toast('Signed out other devices'); return; }
+  if (a === 'addsc') { await api('shortcuts', { method: 'POST', body: { name: k, cmd: v } }); await loadViewData('pf'); render(); toast('Shortcut added'); return; }
+  if (a === 'createsc') { await api('shortcuts', { method: 'POST', body: { name: $('#sc-name').value, cmd: $('#sc-cmd').value } }); await loadViewData('pf'); render(); toast('Shortcut created'); return; }
+  if (a === 'delsc') { await api('shortcuts/' + v, { method: 'DELETE' }); await loadViewData('pf'); render(); return; }
+  if (a === 'launchsc') { try { await api(`shortcuts/${v}/launch`, { method: 'POST' }); toast('Launched'); } catch (ex) { toast(ex.message, true); } return; }
+
+  /* Remote Desktop actions */
+  if (a === 'rdconn' && RD_INST) { RD_INST.connect(); return; }
+  if (a === 'rddisc' && RD_INST) { RD_INST.disconnect(); return; }
+  if (a === 'pwvis') {
+    const inp = $('#' + v);
+    if (inp) {
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      el.innerHTML = ico(show ? 'eye-off' : 'eye');
+    }
+    return;
+  }
+  if (a === 'rdbar' && RD_INST) { if (RD_INST.dtb.classList.contains('on')) RD_INST.hideToolbar(); else RD_INST.showToolbar(); return; }
+  if (a === 'rdhide' && RD_INST) { RD_INST.hideToolbar(); return; }
+  if (a === 'rdpos') {
+    const order = ['top', 'right', 'bottom', 'left'];
+    P.dtbPos = order[(order.indexOf(P.dtbPos || 'top') + 1) % order.length];
+    savePrefs(); RD_INST?.syncPos(); toast('Toolbar docked ' + P.dtbPos); return;
+  }
+  if (a === 'rdkeys' && RD_INST) { P.kbarOpen = RD_INST.dtbKeys.classList.toggle('on'); RD_INST.root.classList.toggle('kbar-open', P.kbarOpen); savePrefs(); return; }
+  if (a === 'rdkbar' && RD_INST) { P.kbarOpen = !P.kbarOpen; savePrefs(); RD_INST.dtbKeys.classList.toggle('on', P.kbarOpen); RD_INST.root.classList.toggle('kbar-open', P.kbarOpen); const btn = $('#rd-kbar-tog', RD_INST.root); if (btn) btn.innerHTML = ico(P.kbarOpen ? 'adn' : 'aup'); setTimeout(() => RD_INST.pad.sync(), 80); return; }
+  if (a === 'perftest') {
+    toast('Running performance test…');
+    const rtts = [];
+    let last = null;
+    for (let i = 0; i < 5; i++) {
+      const t0 = performance.now();
+      last = await api('performance/test');
+      rtts.push(Math.round(performance.now() - t0));
+    }
+    const minR = Math.min(...rtts), maxR = Math.max(...rtts);
+    const avgR = Math.round(rtts.reduce((a, b) => a + b, 0) / rtts.length);
+    const jitter = Math.round(rtts.reduce((a, b) => a + Math.abs(b - avgR), 0) / rtts.length);
+    S.perf = { ...last, rtt_samples_ms: rtts, rtt_min_ms: minR, rtt_max_ms: maxR, rtt_avg_ms: avgR, jitter_ms: jitter };
+    render(); toast('Performance test complete'); return;
+  }
+  if (a === 'perfdl' && S.perf) {
+    const blob = new Blob([JSON.stringify(S.perf, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    Object.assign(document.createElement('a'), { href: url, download: 'remotelydex-perf-report.json' }).click();
+    URL.revokeObjectURL(url); return;
+  }
+  if (a === 'app_ok') { await api(`desktop/approvals/${v}/approve`, { method: 'POST' }); await loadViewData('se'); render(); toast('Desktop access approved'); return; }
+  if (a === 'app_no') { await api(`desktop/approvals/${v}/reject`, { method: 'POST' }); await loadViewData('se'); render(); toast('Desktop access rejected'); return; }
+  if (a === 'desklock') { await api('desktop/lock', { method: 'POST' }); await refreshData(); render(); toast('Remote desktop locked'); return; }
+  if (a === 'nf_tog') { el.classList.toggle('on'); return; }
+  if (a === 'notifsave') {
+    try {
+      S.notif = await api('notifications/settings', { method: 'PUT', body: {
+        notify_new_device: $('#nf-new')?.classList.contains('on'),
+        notify_failed_login: $('#nf-fail')?.classList.contains('on'),
+        ntfy_url: $('#nf-ntfy')?.value || '',
+        alert_webhook: $('#nf-hook')?.value || '',
+      } });
+      render(); toast('Notification settings saved');
+    } catch (ex) { toast(ex.message, true); }
+    return;
+  }
+  if (a === 'deskset') {
+    const cur = S.sys?.desktop || {};
+    const body = {};
+    if (v === 'view_only') body.view_only = !cur.view_only;
+    if (v === 'require_approval') body.require_approval = !cur.require_approval;
+    if (v === 'idle_lock') { const opts = [0, 5, 15, 30, 60]; body.idle_lock_min = opts[(opts.indexOf(cur.idle_lock_min ?? 15) + 1) % opts.length]; }
+    const res = await api('vnc/desktop/settings', { method: 'POST', body });
+    if (S.sys) S.sys.desktop = res.desktop;
+    S.viewOnly = !!res.desktop?.view_only;
+    render(); toast('Desktop protection updated'); return;
+  }
+  if (a === 'rdpad' && RD_INST) { P.pad = P.pad === 'pad' ? 'direct' : 'pad'; savePrefs(); RD_INST.pad.sync(); render(); return; }
+  if (a === 'rdzoom' && RD_INST) { RD_INST.zoom(); render(); return; }
+  if (a === 'rdqual') {
+    const order = ['low', 'balanced', 'high'];
+    P.qual = order[(order.indexOf(P.qual) + 1) % order.length];
+    savePrefs();
+    if (!RELAY_TX) api('vnc/desktop/profile', { method: 'POST', body: { profile: P.qual } }).catch(() => {});
+    if (RD_INST?.rfb) {
+      const q = QUAL_MAP[P.qual] || QUAL_MAP.balanced;
+      RD_INST.rfb.qualityLevel = q[0]; RD_INST.rfb.compressionLevel = q[1];
+    }
+    toast(`Quality: ${P.qual}`); render(); return;
+  }
+  if (a === 'rdfull') {
+    const isFs = !!document.fullscreenElement || document.documentElement.classList.contains('fs');
+    if (isFs) {
+      document.documentElement.classList.remove('fs');
+      try { if (document.fullscreenElement) await document.exitFullscreen?.(); } catch {}
+    } else if (document.documentElement.requestFullscreen) {
+      try {
+        await document.documentElement.requestFullscreen();
+        document.documentElement.classList.add('fs');
+      } catch {
+        toast('Fullscreen blocked. On iPhone/iPad, use Share → Add to Home Screen.', true);
+      }
+    } else {
+      toast('Fullscreen not supported here. On iPhone/iPad, use Share → Add to Home Screen.', true);
+    }
+    if (RD_INST) { RD_INST.hideToolbar(); setTimeout(() => { RD_INST.pad.sync(); window.dispatchEvent(new Event('resize')); }, 120); setTimeout(() => window.dispatchEvent(new Event('resize')), 280); }
+    return;
+  }
+  if (a === 'rdcancel' && RD_INST) { RD_INST.disconnect(); return; }
+  if (a === 'rdretry' && RD_INST) { clearTimeout(RD_INST._recT); RD_INST.tries = 0; RD_INST.connect(); return; }
+  if (a === 'rdvo') { S.viewOnly = !S.viewOnly; if (RD_INST?.rfb) RD_INST.rfb.viewOnly = S.viewOnly; if (!RELAY_TX) api('vnc/desktop/settings', { method: 'POST', body: { view_only: S.viewOnly } }).catch(() => {}); toast(S.viewOnly ? 'View-only mode ON' : 'Interactive control ON'); return; }
+  if (a === 'rdtext' && RD_INST) {
+    const txtIn = prompt('Type text to send to the remote desktop:');
+    if (txtIn) { RD_INST.text(txtIn); toast('Text sent'); }
+    return;
+  }
+  if (a === 'lockdown') {
+    try {
+      await api('security/lockdown', { method: 'POST', body: { password: $('#lk-pw')?.value || '', totp_code: $('#lk-totp')?.value || '' } });
+      location.reload();
+    } catch (ex) { const er = $('#lk-er'); if (er) er.textContent = ex.message; }
+    return;
+  }
+  if (a === 'bkexport') {
+    const data = await api('backup/export');
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    Object.assign(document.createElement('a'), { href: url, download: 'remotelydex-settings-backup.json' }).click();
+    URL.revokeObjectURL(url);
+    toast('Settings backup downloaded');
+    return;
+  }
+  if (a === 'bkimport') {
+    const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'application/json' });
+    inp.onchange = async () => {
+      const f = inp.files?.[0]; if (!f) return;
+      try {
+        const obj = JSON.parse(await f.text());
+        await api('backup/restore', { method: 'POST', body: obj });
+        if (obj.prefs) { P = { ...D, ...obj.prefs }; savePrefs(); applyTheme(); }
+        render(); toast('Settings backup restored');
+      } catch (ex) { toast(ex.message || 'Invalid backup file', true); }
+    };
+    inp.click();
+    return;
+  }
+  if (a === 'rdcad' && RD_INST?.rfb) { RD_INST.rfb.sendCtrlAltDel(); toast('Sent Ctrl+Alt+Del'); return; }
+  if (a === 'rdpaste' && RD_INST?.rfb) { navigator.clipboard?.readText().then(t => { RD_INST.rfb.clipboardPasteFrom(t); toast('Pasted'); }).catch(() => toast('Clipboard unavailable', true)); return; }
+  if (a === 'rk' && RD_INST) {
+    if (MODS[v]) { S.mods[MODS[v]] = S.mods[MODS[v]] ? 0 : 1; syncMods(); } else RD_INST.key(v);
+    return;
+  }
+  if (a === 'rkb' && RD_INST) { kbTarget = RD_INST; kbin.focus({ preventScroll: true }); return; }
+
+  /* Terminal tabs & keys */
+  if (a === 'tmtab') { S.tab = v; render(); return; }
+  if (a === 'tmnew') { const t = await api('terminals', { method: 'POST', body: {} }); S.terms.push(t); S.tab = t.id; render(); return; }
+  if (a === 'tmdel') { e.stopPropagation(); await api('terminals/' + v, { method: 'DELETE' }); S.terms = S.terms.filter(x => x.id !== v); S.tab = S.terms[0]?.id || null; render(); return; }
+  if (a === 'tkey' && S.tab && TERM_INST[S.tab]) {
+    const seq = { Esc: '\x1b', Tab: '\t', Up: '\x1b[A', Down: '\x1b[B', Right: '\x1b[C', Left: '\x1b[D' }[v];
+    if (seq && TERM_INST[S.tab].ws.readyState === 1) TERM_INST[S.tab].ws.send(new TextEncoder().encode(seq));
+    return;
+  }
+});
+
+window.addEventListener('resize', () => { if (S.auth === 'app' && DV !== calcDV()) render(); });
+
+async function boot() {
+  if (RELAY_HOST) { S.auth = 'login'; render(); return; }
+  const st = await api('state');
+  if (st.setup) { S.auth = 'setup'; render(); return; }
+  if (!st.authed) { S.auth = 'login'; render(); return; }
+  S.auth = 'app';
+  S.user = st.user;
+  try { const pr = await api('prefs'); P = { ...D, ...pr }; } catch {}
+  await loadViewData('ov').catch(() => {});
+  await refreshData();
+  render();
+}
+
+boot();
+setInterval(() => { if (S.auth === 'app' && (S.view === 'ov' || S.view === 'mo')) refreshData(); }, 3000);
+export { E2EEClient };
+
+
+document.addEventListener('submit', e => {
+  if (e.target && e.target.id === 'au-form') {
+    e.preventDefault();
+    const btn = e.target.querySelector('button[type="submit"]');
+    btn?.click();
+  }
+});
+
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement) document.documentElement.classList.remove('fs');
+});
+
+// Idle auto sign-out
+let _lastActivity = Date.now();
+for (const evName of ['pointerdown', 'keydown', 'scroll']) {
+  document.addEventListener(evName, () => { _lastActivity = Date.now(); }, { passive: true });
+}
+setInterval(() => {
+  if (S.auth === 'app' && P.idleMin > 0 && !RELAY_HOST && (Date.now() - _lastActivity > P.idleMin * 60 * 1000)) {
+    api('logout', { method: 'POST' }).catch(() => {}).finally(() => location.reload());
+  }
+}, 15000);
+
+// Pause polling when tab is hidden
+const _origRefreshData = refreshData;
+refreshData = async function () {
+  if (document.hidden) return;
+  return _origRefreshData();
+};
+
+window.addEventListener('online', () => {
+  if (S.view === 'rd' && RD_INST && !RD_INST.manual && (RD_INST.state === 'reconnecting' || RD_INST.state === 'error')) {
+    RD_INST.tries = 0; RD_INST.connect();
+  }
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && S.view === 'rd' && RD_INST && !RD_INST.manual && (RD_INST.state === 'reconnecting' || RD_INST.state === 'error')) {
+    RD_INST.tries = 0; RD_INST.connect();
+  }
+});
+
+if ('serviceWorker' in navigator && !RELAY_HOST) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}

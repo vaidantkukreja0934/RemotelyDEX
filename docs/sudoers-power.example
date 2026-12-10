@@ -1,0 +1,5 @@
+# Optional sudoers rule for RemotelyDEX power actions (restart, shutdown, sleep).
+# Replace <your-username> with your Linux username and install to:
+#   sudo visudo -f /etc/sudoers.d/remotelydex-power
+#
+# <your-username> ALL=(root) NOPASSWD: /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff, /usr/bin/systemctl suspend

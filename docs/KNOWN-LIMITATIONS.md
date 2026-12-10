@@ -1,0 +1,8 @@
+# RemotelyDEX v1.0.0 — Known Limitations
+
+1. **X11 Desktop Requirement**: Remote Desktop (`x11vnc`) requires an active X11 desktop session on the Linux host (default on Linux Mint Cinnamon). Pure Wayland sessions are not captured by `x11vnc`.
+2. **Untested Hardware & External Infrastructure in Sandbox**: In the headless sandbox VM, live X11 pixel capture (`x11vnc`/`Xvfb`), real `systemctl poweroff/reboot` with `sudoers`/`polkit`, live `pip install` inside a fresh venv, live public internet relay connections, and physical iOS/iPadOS/Android Safari & Home Screen PWA touch/keyboard testing were **not** executed and require owner-side verification on the target host and devices. The E2EE relay + VNC tunnel was integration-tested end-to-end against an in-VM mock RFB (`003.008`) `x11vnc` server.
+3. **WebAuthn Browser Context**: Browsers require HTTPS (or `localhost`) and a configured/trusted `RP_ID` (`RDX_RP_ID`/`RDX_RP_ORIGIN` or `RDX_ALLOWED_HOSTS`) for Passkey registration and login.
+4. **TLS Termination**: RemotelyDEX does not terminate TLS itself. Use Tailscale, a reverse proxy (Caddy/Nginx with Let's Encrypt), or the E2EE Relay when accessing over untrusted networks.
+5. **Public Access Infrastructure**: Free Dynamic DNS services and self-hosted/public relays depend on external network/VPS availability; permanent free public connectivity cannot be guaranteed on all ISP networks (especially behind strict CGNAT without a relay).
+6. **Relay Rate Limits & Ticket Lifetime**: `relay_server.py` enforces per-IP ticket rate limits and short-lived single-use tickets; browser clients behind shared NATs retrying rapidly may hit rate limits temporarily.
