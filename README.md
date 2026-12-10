@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/Python-3.9%2B-3776AB.svg" alt="Python 3.9+" />
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB.svg" alt="Python 3.10+" />
   <img src="https://img.shields.io/badge/E2EE-Ed25519%20%2B%20AES--256--GCM-2ea44f.svg" alt="Zero-Trust E2EE" />
   <img src="https://img.shields.io/badge/PWA-iPhone%20%C2%B7%20iPad%20%C2%B7%20Desktop-7c3aed.svg" alt="PWA Ready" />
 </p>
@@ -44,7 +44,7 @@ Run `sha256sum RemotelyDEX-v1.0.0-final.zip` and compare — the same checksum i
 
 ### Option A — One-liner from GitHub Releases
 ```bash
-RDX_REPO="vaidantkukreja0934/RemotelyDEX" curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/main/install.sh | RDX_REPO="vaidantkukreja0934/RemotelyDEX" bash
 ```
 
 ### Option B — From a cloned repo or release archive
@@ -141,7 +141,7 @@ Want to explore the interface before installing? Try the **[live interactive pre
 
 ## 📋 Requirements & Honest Notes
 
-- **OS**: Linux host (Ubuntu, Linux Mint, Debian, etc.) with **Python 3.9+** and `python3-venv`.
+- **OS**: Linux host (Ubuntu, Linux Mint, Debian, etc.) with **Python 3.10+** and `python3-venv`.
 - **Remote Desktop**: Active **X11** desktop session + `x11vnc` (pure Wayland capture is not supported).
 - **Passkeys (WebAuthn)**: Requires HTTPS (or `localhost`) and `RDX_RP_ID` / `RDX_RP_ORIGIN` (or `RDX_ALLOWED_HOSTS`).
 - **TLS**: Use Tailscale, a TLS reverse proxy (Caddy/Nginx), or the E2EE relay when connecting over untrusted networks.
