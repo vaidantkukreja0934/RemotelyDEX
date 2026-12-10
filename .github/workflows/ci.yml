@@ -42,6 +42,7 @@ jobs:
           node --input-type=module --check < src/web/assets/wall.js
 
       - name: Run cross-platform adapter, RFB, terminal & API tests
+        shell: bash
         env:
           RDX_OFFLINE_TEST: "1"
           RDX_DRY_POWER: "1"
