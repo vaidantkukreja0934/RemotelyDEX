@@ -480,10 +480,15 @@ print("TOTP_ISO_OK")
 
         # MFA setup + reauth + disable requires TOTP
         s, mfa_s, _, _ = req("POST", "/api/mfa/setup", {}, cookie=cookie)
-        step = int(time.time() // 30)
-        s, mfa_en, _, ck_after_mfa = req("POST", "/api/mfa/enable", {"code": _totp_at(mfa_s["secret"], step)}, cookie=cookie)
+        # Fresh step per attempt (see test_core_security_and_api.py): runner
+        # VM clock corrections >30s exceed verify_totp's +-1 window.
+        s, mfa_en, ck_after_mfa = 0, {}, None
+        for _ in range(3):
+            s, mfa_en, _, ck_after_mfa = req("POST", "/api/mfa/enable", {"code": _totp_at(mfa_s["secret"], int(time.time() // 30))}, cookie=cookie)
+            if s == 200:
+                break
         cookie = ck_after_mfa or cookie
-        check("MFA enable succeeds and rotates session", s == 200 and len(mfa_en.get("backup_codes", [])) == 8)
+        check("MFA enable succeeds and rotates session", s == 200 and len(mfa_en.get("backup_codes", [])) == 8, f"status={s} body={str(mfa_en)[:120]}")
 
         s_re_mfa, _, _, _ = req("POST", "/api/mfa/setup", {}, cookie=cookie)
         check("MFA setup replacement rejected without password + current code", s_re_mfa in (400, 401, 403))
@@ -491,7 +496,7 @@ print("TOTP_ISO_OK")
         s_dis_no_code, _, _, _ = req("POST", "/api/mfa/disable", {"password": "correct horse battery"}, cookie=cookie)
         check("MFA disable rejected without totp_code/backup code", s_dis_no_code in (400, 401, 403))
 
-        s_dis_ok, _, _, ck_after_dis = req("POST", "/api/mfa/disable", {"password": "correct horse battery", "totp_code": mfa_en["backup_codes"][0]}, cookie=cookie)
+        s_dis_ok, _, _, ck_after_dis = req("POST", "/api/mfa/disable", {"password": "correct horse battery", "totp_code": (mfa_en.get("backup_codes") or [""])[0]}, cookie=cookie)
         cookie = ck_after_dis or cookie
         check("MFA disable succeeds with valid backup code", s_dis_ok == 200)
         s_l2, _, _, c2 = req("POST", "/api/login", {"username": "alice", "password": "correct horse battery"})
