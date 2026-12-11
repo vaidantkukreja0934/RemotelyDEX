@@ -1,212 +1,149 @@
-# 🚀 RemotelyDEX — Easy Installation Guide
+# RemotelyDEX v1.0.3 — Installation and Upgrade Guide
 
-Welcome! This guide walks you through installing RemotelyDEX without assuming you are a developer.
+This guide installs RemotelyDEX on the computer you want to access. You do not install the host application on the phone, tablet or browser device used to connect.
 
-**In simple terms:** install RemotelyDEX on the computer you want to control. Then use a web browser on that computer to create your account. When you're ready, you can set up safe access from your other devices.
+- Release: [RemotelyDEX v1.0.3](https://github.com/vaidantkukreja0934/RemotelyDEX/releases/tag/v1.0.3)
+- Host operating systems: Linux, Windows 10/11 and macOS
+- Minimum Python: 3.10
+- Default local address: http://127.0.0.1:8770
 
-You do **not** install RemotelyDEX on your phone, tablet, or the device you use to connect.
+## 1. Before you begin
 
-## 1. Choose the computer you want to access
+You need a supported host operating system, Python 3.10 or newer, permission to install a user-level service, and a modern browser for first-run setup. For remote access, plan to use a trusted private network/VPN or a correctly configured HTTPS reverse proxy.
 
-RemotelyDEX can be installed on:
+The service defaults to localhost. Do not expose port 8770 directly to the public internet.
 
-- 🐧 Linux (including Linux Mint and Ubuntu)
-- 🪟 Windows 10 or 11
-- 🍎 macOS
+## 2. Linux
 
-The computer needs **Python 3.10 or newer**. Don't worry if you don't know what Python is — the steps below show how to install it.
+On Debian, Ubuntu and Linux Mint, install prerequisites:
 
-## 2. Install RemotelyDEX
-
-Choose the instructions for the operating system on the computer you want to access. Follow the steps in order and copy the commands exactly.
-
-### 🐧 Linux (Linux Mint, Ubuntu and similar)
-
-**Step 1 — Open Terminal.**
-
-On Linux Mint, press `Ctrl + Alt + T`.
-
-**Step 2 — Prepare the computer.**
-
-Copy and paste this command, then press Enter:
-
-```bash
+~~~bash
 sudo apt update
 sudo apt install -y python3 python3-venv python3-pip curl
-```
+~~~
 
-Your computer may ask for your Linux password. Type it and press Enter. The password may not appear while you type — that's normal.
+Run the version-pinned v1.0.3 bootstrap:
 
-**Step 3 — Install RemotelyDEX.**
+~~~bash
+curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/v1.0.3/install.sh | bash
+~~~
 
-Copy and paste:
+The bootstrap downloads the release checksum manifest, verifies the selected installer/archive against it, and refuses to continue if verification fails.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/main/install.sh | bash
-```
+To upgrade an existing installation:
 
-Wait until the installer reports that installation is complete. If it says Python 3.10 or newer is required, your Linux version may have an older Python; install a supported Python version before trying again.
+~~~bash
+curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/v1.0.3/install.sh | bash -s -- --upgrade
+~~~
 
-### 🪟 Windows 10 or Windows 11
+Alternatively, from a trusted v1.0.3 checkout or extracted release archive:
 
-**Step 1 — Open PowerShell.**
+~~~bash
+bash dist/install-remotelydex.sh
+bash dist/remotelydex-upgrade.sh
+~~~
 
-Open the Start menu, type **PowerShell**, and open it. You do not normally need to run it as Administrator.
+The Linux installer configures a systemd user service when available and attempts to enable user lingering. If lingering is unavailable or disallowed, follow the installer's message and your distribution's systemd policy.
 
-**Step 2 — Install Python if needed.**
+**Linux desktop requirement:** the Linux desktop path uses x11vnc and requires an active X11 session. Pure Wayland capture is not supported by this path.
 
-If Python 3.10 or newer is not already installed, paste:
+## 3. Windows 10/11
 
-```powershell
-winget install Python.Python.3.12
-```
+1. Install Python 3.10 or newer.
+2. Open the [v1.0.3 release page](https://github.com/vaidantkukreja0934/RemotelyDEX/releases/tag/v1.0.3).
+3. Download RemotelyDEX-v1.0.3.zip and SHA256SUMS.
+4. Verify the ZIP in PowerShell:
 
-When installation finishes, close PowerShell and open it again.
+~~~powershell
+Get-FileHash .\RemotelyDEX-v1.0.3.zip -Algorithm SHA256
+~~~
 
-**Step 3 — Download and install RemotelyDEX.**
+Compare the result with the RemotelyDEX-v1.0.3.zip entry in SHA256SUMS. Do not proceed if it differs.
+5. Extract the ZIP, open PowerShell in the extracted directory and run:
 
-Copy this whole block into PowerShell and press Enter. It downloads the official v1.0.2 release ZIP, extracts it, finds the installer, and runs it:
+~~~powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\install-remotelydex.ps1
+~~~
 
-```powershell
-$zip = Join-Path $env:TEMP "RemotelyDEX-v1.0.2.zip"
-$folder = Join-Path $env:USERPROFILE "Downloads\RemotelyDEX"
-Invoke-WebRequest "https://github.com/vaidantkukreja0934/RemotelyDEX/releases/download/v1.0.2/RemotelyDEX-v1.0.2.zip" -OutFile $zip
-Expand-Archive -LiteralPath $zip -DestinationPath $folder -Force
-$installer = Get-ChildItem -Path $folder -Filter "install-remotelydex.ps1" -Recurse | Select-Object -First 1
-if (-not $installer) { throw "Installer not found. Please download the release ZIP again." }
-& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer.FullName
-```
+The installer configures the supported Windows scheduled-task startup mechanism.
 
-Keep the PowerShell window open until the installer finishes. RemotelyDEX will be set to start when you sign in to Windows.
+To upgrade:
 
-### 🍎 macOS
+~~~powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\remotelydex-upgrade.ps1
+~~~
 
-**Step 1 — Open Terminal.**
+## 4. macOS
 
-Open Finder → Applications → Utilities → Terminal.
+Install Python 3.10 or newer. If you use Homebrew:
 
-**Step 2 — Install Python if needed.**
-
-If you already have Homebrew, run:
-
-```bash
+~~~bash
 brew install python@3.12
-```
+~~~
 
-If you don't use Homebrew, download and install Python 3.10 or newer from [python.org](https://www.python.org/downloads/macos/).
+Then run the version-pinned bootstrap:
 
-**Step 3 — Install RemotelyDEX.**
+~~~bash
+curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/v1.0.3/install.sh | bash
+~~~
 
-Copy and paste this into Terminal:
+The bootstrap selects the macOS installer. Grant Screen Recording and Accessibility permissions when macOS requests them for desktop capture/input.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/main/install.sh | bash
-```
+To upgrade from a trusted release checkout/archive:
 
-The quick installer recognises macOS and chooses the correct installer automatically.
+~~~bash
+bash dist/remotelydex-macos-upgrade.sh
+~~~
 
-## 3. Create your owner account
+The macOS installer configures a user LaunchAgent. Background behaviour depends on macOS account/session state.
 
-When the installer finishes, it displays a one-time setup code the first time you install RemotelyDEX.
+## 5. First-run owner setup
 
-1. On the same computer where you installed RemotelyDEX, open Chrome, Firefox, Safari, Edge, or another modern browser.
-2. Enter this address: **http://127.0.0.1:8770**
-3. Enter the one-time setup code shown by the installer.
-4. Create your username and password.
-5. Sign in.
+After installation:
 
-🎉 You're in! Your RemotelyDEX account is ready.
+1. Open a browser on the host computer.
+2. Visit **http://127.0.0.1:8770**.
+3. Enter the one-time setup code printed by the installer.
+4. Create the owner username and password.
+5. Sign in and configure TOTP MFA, recovery codes and/or passkeys.
 
-**Important:** keep the one-time setup code private. It is only for the first owner-account setup. Do not share it in screenshots, messages, or public posts.
+Keep the setup code private. It is only for initial owner creation.
 
-If the page does not open, first check that the installer finished successfully and that the RemotelyDEX service is running. The default address works on the computer where RemotelyDEX is installed.
+## 6. Connecting from another device
 
-## 4. Connect from your phone, tablet, or another computer
+The service binds to localhost by default. For remote access, use a trusted private VPN, trusted LAN or correctly configured HTTPS reverse proxy. Configure allowed hosts and WebAuthn relying-party settings to match the address used by the browser.
 
-The default installation listens only on the host computer (`127.0.0.1`). This is intentional: it prevents other devices from reaching the service before you choose how to protect remote access.
+Optional E2EE relay mode is separate and disabled by default. Configure it deliberately; it is not a substitute for host authentication or safe network configuration.
 
-To connect from another device, you must:
+## 7. In-place upgrades
 
-1. Choose a trusted connection method, preferably a private VPN such as Tailscale.
-2. Configure RemotelyDEX to listen on a network interface reachable through that private connection.
-3. Allow access to port **8770** only from the trusted network or VPN.
-4. Open the host's reachable address in the browser on your other device.
+Before upgrading:
 
-**Do not simply open port 8770 to the whole internet. Do not use plain HTTP over an untrusted public network.** For public-facing access, use a correctly configured HTTPS reverse proxy or a properly secured relay that you operate yourself.
+- Read the target release notes.
+- Keep an independent backup of the runtime data directory and database.
+- Ensure sufficient free disk space.
+- Do not run simultaneous upgrades or interrupt an upgrade in progress.
 
-If you are not comfortable changing network or firewall settings, keep using RemotelyDEX on the same computer until you can follow a trusted VPN setup guide. Do not guess at router settings.
+Use the platform-specific upgrade command above. The v1.0.3 upgrade workflow is designed to stage and verify the new application, back up the existing application/database, preserve accounts and settings, run a health check and roll back if that health check fails.
 
-## 5. What happens after installation?
+A scripted rollback is not a substitute for an independent backup. If an upgrade reports an error, preserve its output and investigate before retrying.
 
-RemotelyDEX sets itself up to start automatically when you sign in:
+### v1.0.3 relay fingerprint change
 
-- **Linux:** starts as a systemd user service.
-- **Windows:** starts through a Windows sign-in task.
-- **macOS:** starts as a background login service (LaunchAgent).
+v1.0.3 requires the full 64-hex-character SHA-256 host fingerprint. Older 32-character pins fail closed. Existing relay-paired browsers may ask to re-pin. Compare the new fingerprint with the host through a separate trusted channel before accepting it.
 
-The application listens on port **8770** by default. The first installation creates a separate data folder for your account and settings.
+## 8. Data and uninstall considerations
 
-## 6. Updating RemotelyDEX
+The SQLite database and local security material are stored separately from application code. Removing application files does not necessarily remove runtime data. Before uninstalling, identify the actual data directory and make a secure backup if you need to retain accounts or settings. Stop/remove the platform service before deliberately removing application or data directories.
 
-When a newer version is released, download that version and use its **upgrade** instructions. Do not use the fresh-install steps as a replacement for an upgrade.
+## 9. Troubleshooting
 
-The upgrade process is designed to preserve your account and settings. Still, make a backup before updating.
+- **Local page does not open:** confirm installation completed, the service is running and port 8770 is available.
+- **Setup code rejected:** confirm you are using the current code and that owner setup has not already completed.
+- **Linux desktop unavailable:** confirm an active X11 session and x11vnc.
+- **macOS desktop unavailable:** review Screen Recording and Accessibility permissions.
+- **Passkey setup fails:** use HTTPS or localhost and verify RP ID/origin configuration.
+- **Relay requests a new fingerprint:** verify it out of band before re-pinning.
+- **Upgrade rolls back:** preserve logs and backups; do not repeatedly retry without identifying the failure.
 
-- Linux: `bash dist/remotelydex-upgrade.sh`
-- Windows: `powershell -ExecutionPolicy Bypass -File .\dist\remotelydex-upgrade.ps1`
-- macOS: `bash dist/remotelydex-macos-upgrade.sh`
-
-**Never delete the RemotelyDEX data folder when updating.** It contains your account and application information.
-
-## 7. Where is my RemotelyDEX data?
-
-These folders contain your account database and settings. Keep them safe.
-
-| Computer | Data folder |
-|---|---|
-| Linux | `~/.local/share/remotelydex/data` |
-| Windows | `%LOCALAPPDATA%\RemotelyDEX\data` |
-| macOS | `~/Library/Application Support/RemotelyDEX/data` |
-
-Back up this folder before major changes, upgrades, or recovery work.
-
-## 8. If something goes wrong
-
-- **The installer says Python is missing or too old:** install Python 3.10 or newer, close and reopen your terminal, then try again.
-- **The installer says a package is missing on Linux:** run the Linux preparation command in Step 2, then retry.
-- **The browser says it cannot reach the page:** check that installation completed and the RemotelyDEX service is running. On the host itself, try `http://127.0.0.1:8770`.
-- **You lost the setup code before creating the owner account:** do not delete the data folder. Use the documented recovery procedure or ask for help.
-- **You are upgrading an existing installation:** use the upgrader, not the fresh installer, and keep the data folder.
-
-## 9. More advanced help
-
-The following details are for administrators who want to manage the background service or diagnose the installation.
-
-### Linux service
-
-```bash
-systemctl --user status remotelydex
-systemctl --user restart remotelydex
-journalctl --user -u remotelydex -f
-```
-
-### Windows service
-
-Open **Task Scheduler** and look for the task named **RemotelyDEX**. It starts when your Windows account signs in.
-
-### macOS service
-
-```bash
-launchctl print gui/$(id -u)/com.remotelydex.server
-launchctl kickstart -k gui/$(id -u)/com.remotelydex.server
-```
-
-### Backups and recovery
-
-For account recovery, use the guarded `tools/recover-owner.py` utility only after backing up the data folder/database. Do not manually edit password hashes or security tables.
-
-Uninstalling the application and deleting its data are separate actions. Deleting the data folder permanently removes local accounts, settings, keys, and application state. Back it up first and only delete it if you intentionally want to erase all RemotelyDEX data.
-
----
-
-Need more help? Open an issue in the [RemotelyDEX GitHub repository](https://github.com/vaidantkukreja0934/RemotelyDEX/issues).
+See [KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md) and [SECURITY-THREAT-MODEL.md](SECURITY-THREAT-MODEL.md).
