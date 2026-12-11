@@ -1,70 +1,74 @@
-# RemotelyDEX v1.0.2 — Architecture
+# RemotelyDEX v1.0.3 — Architecture
 
-## 1. System model: browser client and remote host
+## 1. Overview
 
-RemotelyDEX has two distinct sides:
+RemotelyDEX is a self-hosted host-management application. A Python service runs on the computer being accessed; a browser provides the user interface. The service exposes authenticated APIs and WebSockets for desktop, terminal, monitoring and guarded host actions.
 
-- **Browser client:** the user-facing web application. It can be opened from a phone, tablet, laptop, desktop, or another device with a compatible modern browser. The client device does not need to run the same operating system as the host.
-- **Remote host:** the computer where RemotelyDEX is installed. The host runs the Python service and its operating-system adapter, stores local application data, and performs the native desktop, terminal, monitoring, and system operations.
+The architecture is intentionally compact: a Python application, SQLite for local state, browser-native JavaScript/CSS and operating-system adapters. The optional relay is a separate component and is not required for private-network deployments.
 
-The browser client is shared across supported host platforms. Native capabilities and permissions are determined by the remote host operating system.
+## 2. Main components
 
-## 2. High-level components
+| Component | Responsibility |
+|---|---|
+| Host application | ASGI application, authentication, API routes, WebSocket lifecycle and coordination |
+| SQLite database | Owner account, sessions, preferences, MFA state, approvals and persistent application state |
+| Browser application | Responsive UI, remote desktop viewer, terminal, monitoring and PWA shell |
+| Linux adapter | Linux telemetry, system integration and X11/x11vnc desktop path |
+| Windows adapter | Windows telemetry, system integration and native desktop/terminal paths |
+| macOS adapter | macOS telemetry, system integration and native desktop/terminal paths |
+| Optional relay | Authenticated WebSocket rendezvous and forwarding of end-to-end encrypted session envelopes |
+| Installer/upgrader | Platform installation, service setup, staged upgrades, backup and rollback |
 
-- **Backend (src/server/):** modular FastAPI + Uvicorn application, including configuration, database, security, WebAuthn, E2EE, monitoring, desktop, terminal, public access, relay client, and application entry point.
-- **OS adapters (src/server/os_adapters/):** platform-specific host integration for Linux, Windows, and macOS behind a shared application-facing interface.
-- **Database:** local SQLite database in WAL mode for accounts, sessions, events, settings, and related state. Runtime data is stored separately from the application program files.
-- **Frontend (src/web/):** browser application built from HTML, CSS, and JavaScript modules, with noVNC and xterm.js for remote desktop and terminal interfaces.
-- **Native RFB implementation (src/server/rfb_native.py):** host-side RFB server path used by the Windows and macOS native desktop implementations.
-- **Optional relay (src/relay/relay_server.py):** standalone WebSocket relay for public-access deployments. It is not required for LAN or private VPN use and is disabled by default.
+## 3. Request and session model
 
-## 3. Operating-system adapter model
+The browser authenticates to the host and receives a session cookie. Mutating requests use CSRF and origin protections. WebSocket connections use the authenticated session/ticket path and are subject to session revocation.
 
-The shared backend selects the host adapter for the operating system on which it is running.
+Sensitive operations use additional authorization or step-up verification. Desktop access can be governed by host-enforced view-only/lock state and optional owner approval. Session validity has idle and absolute limits. Revoking a session must invalidate its associated access paths, including relay and active interactive streams.
 
-| Host | System integration | Terminal | Desktop capture/input |
+## 4. Platform adapters
+
+| Host | Monitoring and OS integration | Terminal | Desktop |
 |---|---|---|---|
-| Linux | Linux telemetry and service/power integration | POSIX PTY | x11vnc + noVNC/RFB; active X11 session required |
-| Windows | Win32 telemetry and system integration | ConPTY/PowerShell path with supported fallback | Native Windows capture and input implementation |
-| macOS | Darwin telemetry and launchd/system integration | POSIX PTY | Native CoreGraphics capture and CGEvent input |
+| Linux | Linux telemetry and service integration | POSIX PTY | x11vnc with browser noVNC/RFB; active X11 session required |
+| Windows | Win32 telemetry and system integration | Supported ConPTY/PowerShell path | Native capture/input implementation and RFB bridge |
+| macOS | Darwin telemetry and launchd integration | POSIX PTY | CoreGraphics capture and CGEvent input through native RFB bridge |
 
-The access browser does not select or need to install these adapters. They are part of the host service.
+The host application selects the adapter. The browser does not install or choose it.
 
-## 4. Connection paths
+## 5. Remote desktop data path
 
-### Private network path
+The browser desktop viewer uses noVNC and RFB.
 
-A browser can connect directly to the host over a trusted LAN or private VPN. Tailscale/WireGuard interfaces are detected for diagnostics; RemotelyDEX does not rewrite or take ownership of the user's VPN configuration.
+- Linux integrates with a local x11vnc process.
+- Windows and macOS use the native RFB implementation and operating-system capture/input APIs.
+- Host-side filtering enforces view-only and desktop-lock restrictions.
+- Optional owner approval is enforced by the host.
+- Frame updates and connection cleanup are managed per viewer/session. Resource use depends on resolution, screen activity, quality and viewer count.
 
-### Direct HTTPS path
+## 6. Terminal data path
 
-A reverse proxy such as Caddy or Nginx can terminate TLS and forward requests to the local RemotelyDEX service. Correct host/origin configuration is required for browser security features such as WebAuthn.
+The browser uses xterm.js over an authenticated WebSocket. The host creates a platform terminal session: POSIX PTY on Linux/macOS and the supported ConPTY/PowerShell path on Windows. Session revocation and emergency lockdown close associated interactive sessions.
 
-### Optional relay path
+## 7. Monitoring
 
-When enabled, the host establishes an outbound connection to the relay. Browser clients authenticate and obtain a short-lived ticket. The relay pairs the host and client and forwards encrypted envelopes; the host and browser perform the end-to-end session cryptography. The relay is optional and public access is off by default.
+Host metrics are sampled by the backend and served to authenticated browser clients. Sampling and cache intervals vary with monitoring demand so expensive collectors do not need to run continuously. Multiple consumers should reuse shared samples rather than independently scanning the host.
 
-## 5. Remote desktop path
+Metrics are operational guidance, not a replacement for a dedicated monitoring system or hardware diagnostic tool.
 
-The browser desktop viewer uses noVNC and the RFB protocol. On Linux, the application integrates with x11vnc on the host. Windows and macOS use the native RFB implementation and their respective platform capture/input APIs.
+## 8. Optional encrypted relay
 
-Host-side authorization remains important regardless of transport. View-only mode, desktop lock, and optional owner approval are enforced by the host-side session path.
+Private LAN/VPN access does not require the relay. When enabled, the host establishes an authenticated outbound connection, a browser obtains a short-lived scoped ticket, and the relay pairs the authorized connections. The browser and host establish their end-to-end cryptographic session; the relay forwards encrypted envelopes.
 
-## 6. Terminal path
+The relay is a transport component, not an authentication replacement. Host/browser identity verification, session authorization, ticket expiry and revocation remain essential.
 
-The browser terminal uses xterm.js and an authenticated WebSocket. The host creates a platform-native terminal process/session: POSIX PTY on Linux and macOS, and the supported ConPTY/PowerShell path on Windows. Session revocation and emergency lockdown close active terminal connections.
+## 9. Data and upgrade boundaries
 
-## 7. Security boundaries
+Application code and runtime data are separate. The SQLite database and local security material belong to the configured data directory, not the source checkout. Upgrade scripts stage application code, preserve runtime data and provide rollback behaviour.
 
-The main boundaries are:
+Never replace a live SQLite database by copying an old main database file without accounting for WAL state. Keep an independent backup before upgrades and recovery operations.
 
-1. Browser to host over LAN, private VPN, or HTTPS.
-2. Browser to relay to host when optional relay mode is enabled.
-3. Host application process to the underlying operating system.
-4. Authenticated user session to desktop, terminal, and sensitive system actions.
+## 10. Product scope
 
-Authentication, origin validation, CSRF protections, session revocation, host-side desktop authorization, and guarded power operations protect these boundaries. See [SECURITY-THREAT-MODEL.md](SECURITY-THREAT-MODEL.md).
+Desktop workspace file browsing belongs inside the Desktop experience. v1.0.3 does not provide a separate Files application or standalone file-sharing service.
 
-## 8. Data and upgrade boundaries
-
-The application code and runtime data are stored separately. The SQLite database and local security state belong to the runtime data directory. Upgrade scripts are designed to back up the previous application/database, preserve existing data, and roll back the application if health checks fail. The exact paths vary by host platform; see [INSTALL.md](INSTALL.md).
+The GitHub Pages preview is a static UI demonstration; it does not connect to a host or perform real operating-system actions.
