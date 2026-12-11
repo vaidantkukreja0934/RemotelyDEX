@@ -25,15 +25,12 @@ Use it privately on your **home Wi-Fi / Tailscale**, or turn on optional **encry
 
 ---
 
-## 👀 Preview
+## 👀 Live Interactive Preview
 
-Want to see how it looks and feels before installing?
+Want to try the interface before installing?
 
-- 🌐 **Try the Interactive Preview:** Open **[`preview/RemotelyDEX-Preview.html`](preview/RemotelyDEX-Preview.html)** in your browser to click through the Desktop, Tablet, and Mobile views live.
-
-<p align="center">
-  <img src="docs/preview-overview.svg" alt="RemotelyDEX v1.0.4 Workspace Preview" width="960" />
-</p>
+- 🌐 **[Open Live Interactive Preview](https://vaidantkukreja0934.github.io/RemotelyDEX/)** — Click through the Desktop, Tablet, and Mobile layouts, switch themes, and test the UI right in your browser.
+- 💻 *(Offline / local copy: open [`preview/index.html`](preview/index.html) or [`preview/RemotelyDEX-Preview.html`](preview/RemotelyDEX-Preview.html) directly in any browser.)*
 
 ---
 

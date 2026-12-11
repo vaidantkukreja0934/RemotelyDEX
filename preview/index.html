@@ -1,0 +1,2376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0f18">
+<title>RemotelyDEX v1.0.4 — Interactive UI Preview</title>
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiBmaWxsPSJub25lIj4KICA8IS0tIE1vbml0b3IgRnJhbWUgLS0+CiAgPHBhdGggZD0iTTM4IDExSDE0QzExLjIzODYgMTEgOSAxMy4yMzg2IDkgMTZWMzhDOSA0MC43NjE0IDExLjIzODYgNDMgMTQgNDNINTBDNTIuNzYxNCA0MyA1NSA0MC43NjE0IDU1IDM4VjI4IiBzdHJva2U9IiMwMDAwMDAiIHN0cm9rZS13aWR0aD0iMy4yNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CgogIDwhLS0gQ29uY2VudHJpYyBUb3AtUmlnaHQgQnJvYWRjYXN0IFdhdmVzIC0tPgogIDxjaXJjbGUgY3g9IjQ0IiBjeT0iMjMiIHI9IjIiIGZpbGw9IiMwMDAwMDAiLz4KICA8cGF0aCBkPSJNNDQgMTcuNUM0Ny4wMzc2IDE3LjUgNDkuNSAxOS45NjI0IDQ5LjUgMjMiIHN0cm9rZT0iIzAwMDAwMCIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8cGF0aCBkPSJNNDQgMTEuNUM1MC4zNTEzIDExLjUgNTUuNSAxNi42NDg3IDU1LjUgMjMiIHN0cm9rZT0iIzAwMDAwMCIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KCiAgPCEtLSBQZWRlc3RhbCBTdGFuZCAtLT4KICA8cGF0aCBkPSJNMzIgNDNWNTJNMjEgNTJINDMiIHN0cm9rZT0iIzAwMDAwMCIgc3Ryb2tlLXdpZHRoPSIzLjI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KCiAgPCEtLSBUZXJtaW5hbCBQcm9tcHQgKD5fKSAtLT4KICA8cGF0aCBkPSJNMTggMjEuNUwyNC41IDI3TDE4IDMyLjUiIHN0cm9rZT0iIzAwMDAwMCIgc3Ryb2tlLXdpZHRoPSIzLjI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8bGluZSB4MT0iMjkuNSIgeTE9IjMyLjUiIHgyPSIzOCIgeTI9IjMyLjUiIHN0cm9rZT0iIzAwMDAwMCIgc3Ryb2tlLXdpZHRoPSIzLjI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPC9zdmc+Cg==" type="image/svg+xml" media="(prefers-color-scheme: light)">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiBmaWxsPSJub25lIj4KICA8IS0tIE1vbml0b3IgRnJhbWUgLS0+CiAgPHBhdGggZD0iTTM4IDExSDE0QzExLjIzODYgMTEgOSAxMy4yMzg2IDkgMTZWMzhDOSA0MC43NjE0IDExLjIzODYgNDMgMTQgNDNINTBDNTIuNzYxNCA0MyA1NSA0MC43NjE0IDU1IDM4VjI4IiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMy4yNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CgogIDwhLS0gQ29uY2VudHJpYyBUb3AtUmlnaHQgQnJvYWRjYXN0IFdhdmVzIC0tPgogIDxjaXJjbGUgY3g9IjQ0IiBjeT0iMjMiIHI9IjIiIGZpbGw9IiNGRkZGRkYiLz4KICA8cGF0aCBkPSJNNDQgMTcuNUM0Ny4wMzc2IDE3LjUgNDkuNSAxOS45NjI0IDQ5LjUgMjMiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8cGF0aCBkPSJNNDQgMTEuNUM1MC4zNTEzIDExLjUgNTUuNSAxNi42NDg3IDU1LjUgMjMiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KCiAgPCEtLSBQZWRlc3RhbCBTdGFuZCAtLT4KICA8cGF0aCBkPSJNMzIgNDNWNTJNMjEgNTJINDMiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIzLjI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KCiAgPCEtLSBUZXJtaW5hbCBQcm9tcHQgKD5fKSAtLT4KICA8cGF0aCBkPSJNMTggMjEuNUwyNC41IDI3TDE4IDMyLjUiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIzLjI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8bGluZSB4MT0iMjkuNSIgeTE9IjMyLjUiIHgyPSIzOCIgeTI9IjMyLjUiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIzLjI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPC9zdmc+Cg==" type="image/svg+xml" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiBmaWxsPSJub25lIj4KICA8IS0tIE1vbml0b3IgRnJhbWUgLS0+CiAgPHBhdGggZD0iTTM4IDExSDE0QzExLjIzODYgMTEgOSAxMy4yMzg2IDkgMTZWMzhDOSA0MC43NjE0IDExLjIzODYgNDMgMTQgNDNINTBDNTIuNzYxNCA0MyA1NSA0MC43NjE0IDU1IDM4VjI4IiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMy4yNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CgogIDwhLS0gQ29uY2VudHJpYyBUb3AtUmlnaHQgQnJvYWRjYXN0IFdhdmVzIC0tPgogIDxjaXJjbGUgY3g9IjQ0IiBjeT0iMjMiIHI9IjIiIGZpbGw9IiNGRkZGRkYiLz4KICA8cGF0aCBkPSJNNDQgMTcuNUM0Ny4wMzc2IDE3LjUgNDkuNSAxOS45NjI0IDQ5LjUgMjMiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8cGF0aCBkPSJNNDQgMTEuNUM1MC4zNTEzIDExLjUgNTUuNSAxNi42NDg3IDU1LjUgMjMiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KCiAgPCEtLSBQZWRlc3RhbCBTdGFuZCAtLT4KICA8cGF0aCBkPSJNMzIgNDNWNTJNMjEgNTJINDMiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIzLjI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KCiAgPCEtLSBUZXJtaW5hbCBQcm9tcHQgKD5fKSAtLT4KICA8cGF0aCBkPSJNMTggMjEuNUwyNC41IDI3TDE4IDMyLjUiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIzLjI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8bGluZSB4MT0iMjkuNSIgeTE9IjMyLjUiIHgyPSIzOCIgeTI9IjMyLjUiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIzLjI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPC9zdmc+Cg==" type="image/svg+xml">
+<style id="rdx-style">
+
+html,body{margin:0;height:100%;overflow:hidden;background:#05070b;overscroll-behavior:none}
+body{font:15px/1.5 var(--ui);color:#f5f6f8;-webkit-font-smoothing:antialiased;min-height:100%;min-height:-webkit-fill-available}
+body.lt{background:#e8ecf2;color:#16181d}
+body{--statb:#0a0f18}
+body.lt{--statb:#dfe5ef}
+
+:root{
+  --ui:'Geist','Inter',-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',sans-serif;
+  --mo:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:var(--sw,1.7);stroke-linecap:round;stroke-linejoin:round;flex:none}
+.on>svg.fa,.on svg.fa{fill:currentColor;fill-opacity:.2}
+
+/* Liquid Glass Root Frame */
+.fr{
+  --gb:#12151b;--ga:.42;--glass:color-mix(in srgb,var(--gb) calc(var(--ga)*100%),transparent);
+  --g2:rgba(255,255,255,.055);--thumb:rgba(255,255,255,.22);--tx:#f5f6f8;--t2:rgba(245,246,248,.68);--t3:rgba(245,246,248,.42);
+  --sep:rgba(255,255,255,.09);--fill:rgba(255,255,255,.1);--fill2:rgba(255,255,255,.15);--sbc:rgba(255,255,255,.22);
+  --rim:linear-gradient(135deg,rgba(255,255,255,.58) 0,rgba(255,255,255,.2) 13%,rgba(255,255,255,.04) 36%,rgba(255,255,255,.02) 64%,rgba(255,255,255,.15) 87%,rgba(255,255,255,.46) 100%);
+  --ins:inset 1.5px 1.5px 1px -1px rgba(255,255,255,.36),inset -1.5px -1.5px 1px -1px rgba(255,255,255,.14),inset 12px 12px 26px -18px rgba(255,255,255,.14),inset -12px -12px 26px -18px rgba(255,255,255,.05),inset 0 0 0 .5px rgba(255,255,255,.04);
+  --shd:0 0 0 .5px rgba(0,0,0,.4),0 26px 50px -18px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.22);
+  --fl1:rgba(255,255,255,.09);--fl2:rgba(255,255,255,.04);
+  --good:#34d27b;--warn:#f2b740;--bad:#ff5a52;--trm:rgba(4,6,10,.72);--tt:#e6ebf2;--pg:#5fd6a0;--pb:#6cb4ff;--dimc:#000;--solid:#0d0f13;
+  --sat:calc(env(safe-area-inset-top,0px) + 8px);--ac:#4d8dff;--on:#fff;--bl:18px;--r:1;--pd:1;--dim:0;--sw:1.7;--fs:12.5px;
+  --acs:color-mix(in srgb,var(--ac) 22%,transparent);
+  position:relative;overflow:hidden;border-radius:calc(30px*var(--r));color:var(--tx);font:12px/1.45 var(--ui);
+  background:#0a0f18;width:min(var(--w,100%),100%);height:var(--h,100%);margin:0 auto;container-type:size;display:flex;flex-direction:column;
+  touch-action:manipulation;-webkit-user-select:none;user-select:none;
+}
+.fr input,.fr textarea,.fr select,.fr code{-webkit-user-select:auto;user-select:auto}
+.fr.tint-s{--fl1:color-mix(in srgb,var(--ac) 11%,rgba(255,255,255,.08));--fl2:color-mix(in srgb,var(--ac) 6%,rgba(255,255,255,.03))}
+.fr.tint-v{--fl1:color-mix(in srgb,var(--ac) 22%,rgba(255,255,255,.09));--fl2:color-mix(in srgb,var(--ac) 13%,rgba(255,255,255,.04));--glass:color-mix(in srgb,color-mix(in srgb,var(--gb) 88%,var(--ac)) calc(var(--ga)*100%),transparent)}
+.fr.lt{
+  --gb:#f4f7fc;--ga:.42;--glass:color-mix(in srgb,var(--gb) calc(var(--ga)*58%),transparent);
+  --g2:rgba(255,255,255,.26);--thumb:#fff;--tx:#14171c;--t2:rgba(20,23,28,.7);--t3:rgba(20,23,28,.46);
+  --sep:rgba(15,25,45,.1);--fill:rgba(15,25,45,.07);--fill2:rgba(15,25,45,.12);--sbc:rgba(15,25,45,.22);
+  --rim:linear-gradient(135deg,rgba(255,255,255,.88) 0,rgba(255,255,255,.46) 16%,rgba(255,255,255,.12) 42%,rgba(255,255,255,.08) 62%,rgba(255,255,255,.42) 86%,rgba(255,255,255,.86) 100%);
+  --ins:inset 1.5px 1.5px 1px -1px rgba(255,255,255,.85),inset -1.5px -1.5px 1px -1px rgba(255,255,255,.45),inset 12px 12px 24px -18px rgba(255,255,255,.32),inset -12px -12px 24px -18px rgba(255,255,255,.14),inset 0 0 0 .5px rgba(255,255,255,.28);
+  --shd:0 0 0 .5px rgba(15,28,60,.11),0 22px 44px -16px rgba(20,40,80,.2),0 2px 8px rgba(20,40,80,.07);
+  --fl1:rgba(255,255,255,.3);--fl2:rgba(255,255,255,.12);
+  --good:#168a4d;--warn:#a86805;--bad:#dc3228;--trm:rgba(248,250,254,.72);--tt:#1a222e;--pg:#127846;--pb:#0957b5;--dimc:#e6edf7;--solid:#e9ecf1;
+  background:#dfe5ef;
+}
+.fr.lt.tint-s{--fl1:color-mix(in srgb,var(--ac) 12%,rgba(255,255,255,.3));--fl2:color-mix(in srgb,var(--ac) 6%,rgba(255,255,255,.12))}
+.fr.lt.tint-v{--fl1:color-mix(in srgb,var(--ac) 20%,rgba(255,255,255,.32));--fl2:color-mix(in srgb,var(--ac) 11%,rgba(255,255,255,.14));--glass:color-mix(in srgb,color-mix(in srgb,#f4f7fc 86%,var(--ac)) calc(var(--ga)*62%),transparent)}
+.fr.lt .dimv{opacity:calc(var(--dim)*.35)}
+.fr.live{position:fixed;inset:0;width:100%;height:var(--vvh,100dvh);transform:translateY(var(--vvt,0px));margin:0;border:0!important;border-radius:0!important;box-shadow:none!important}
+body.live{padding:0;max-width:none;overflow:hidden}
+html[data-pwa="standalone"]{min-height:100%;min-height:-webkit-fill-available}
+html[data-pwa="standalone"] .fr.live{padding-top:env(safe-area-inset-top,0px);--sat:8px}
+
+/* Wallpaper & Glass Surfaces */
+.bgs{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.wpi{background:var(--wp) center/cover no-repeat;transition:background-image .3s ease}
+.fr .dimv{background:var(--dimc);opacity:var(--dim)}
+
+.gl,.gc,.gp{position:relative;isolation:isolate;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.gl,.gp{-webkit-backdrop-filter:blur(var(--bl)) saturate(var(--satf,1.6));backdrop-filter:blur(var(--bl)) saturate(var(--satf,1.6));box-shadow:var(--ins),var(--shd)}
+.ct .gp{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--fill)}
+.gl{background:var(--glass);border-radius:calc(28px*var(--r))}
+.gc{background:var(--g2);border-radius:calc(20px*var(--r));box-shadow:var(--ins)}
+.gp{background:var(--g2);border-radius:99px;transition:background .15s ease,transform .12s ease}
+.gl:before,.gc:before,.gp:before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:var(--rim);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;z-index:3}
+.gl:after,.gp:after,.gc:after{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(60% 75% at 0 0,var(--fl1),transparent 70%),radial-gradient(50% 65% at 100% 100%,var(--fl2),transparent 70%);pointer-events:none;z-index:-1}
+
+small,.lbl{display:block;font:500 11px var(--ui);color:var(--t2)}
+code{font-family:var(--mono)}
+
+/* App Shell */
+.bd{position:relative;flex:1;min-height:0;width:100%}
+.app{position:relative;height:100%;display:grid;grid-template-columns:var(--sbw,216px) minmax(0,1fr);gap:12px;padding:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));transition:grid-template-columns .22s cubic-bezier(.22,1,.36,1)}
+.sb{padding:12px 10px 10px;display:flex;flex-direction:column;gap:2px;min-height:0;overflow-x:hidden;overflow-y:auto;scrollbar-width:none}
+@media (max-height:780px){.sb{padding:10px 10px 8px;gap:1px}.logo{padding:0 6px 8px;min-height:38px}.grl{padding:8px 12px 3px}.ni{height:34px}.usr{padding:8px 8px 4px;margin-top:4px}}
+.sb::-webkit-scrollbar{display:none}
+.ct{position:relative;min-width:0;min-height:0;overflow:hidden}
+.in{position:absolute;inset:0;z-index:1;padding:var(--hdh,0px) calc(20px*var(--pd)) calc(22px*var(--pd));overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--sbc) transparent;display:flex;flex-direction:column;gap:calc(14px*var(--pd));border-radius:inherit;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.in.hide{display:none}
+
+/* Brand & Sidebar */
+.logo{display:flex;align-items:center;gap:10px;font:650 15px var(--ui);letter-spacing:-.02em;padding:2px 6px 12px;min-height:44px}
+.logo .lab{flex:1;min-width:0;white-space:nowrap;overflow:hidden}
+.sb-tog{width:30px;height:30px;border-radius:calc(9px*var(--r));border:1px solid transparent;background:transparent;color:var(--t2);display:grid;place-items:center;cursor:pointer;flex:none;padding:0;transition:background .14s ease,color .14s ease,border-color .14s ease}
+.sb-tog:hover{background:var(--g2);color:var(--tx);border-color:var(--sep)}
+.sb-tog:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.sb-tog svg{width:17px;height:17px}
+.lgo{width:30px;height:30px;border-radius:calc(9px*var(--r));background:transparent;display:grid;place-items:center;flex:none}
+.lgo svg{width:16px;height:16px;stroke-width:2.3}
+.brand{display:block;width:28px;height:28px;object-fit:contain;background:transparent;user-select:none;-webkit-user-drag:none}
+.grl{font:600 10.5px var(--ui);letter-spacing:.06em;color:var(--t3);padding:12px 12px 5px}
+.ni{display:flex;align-items:center;gap:11px;height:36px;padding:0 11px;border-radius:calc(11px*var(--r));color:var(--t2);cursor:pointer;font-weight:500;font-size:12.5px;transition:background .14s ease,color .14s ease}
+.ni:hover{background:var(--g2);color:var(--tx)}
+.ni:focus-visible,.usr:focus-visible,.gp:focus-visible,.btn:focus-visible,.qb:focus-visible,.lr:focus-visible,.cats div:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.ni svg{width:18px;height:18px}
+.ni.on{background:color-mix(in srgb,var(--ac) 18%,var(--fill));color:var(--tx);font-weight:600;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ac) 26%,transparent)}
+.ni.on svg{color:var(--ac)}
+.gap{flex:1}
+.usr{display:flex;align-items:center;gap:10px;padding:10px 8px 6px;border-top:1px solid var(--sep);margin-top:8px;border-radius:calc(11px*var(--r));cursor:pointer;transition:background .14s ease}
+.usr:hover{background:var(--g2)}
+.usr b{display:block;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.usr em{font-style:normal;font-size:10.5px;color:var(--t2);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.av{width:30px;height:30px;border-radius:50%;background:linear-gradient(145deg,#d3d9e6,#8794b0);color:#1a2030;display:grid;place-items:center;font:650 11px var(--ui);flex:none;overflow:hidden}
+.av img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+
+/* Header Overlay + Smooth Feathered Scroll Fade (no hard bar, no scroll jitter) */
+#main-hd{position:absolute;top:0;left:0;right:0;z-index:3;pointer-events:none}
+#main-hd:before{content:"";position:absolute;inset:0 0 -16px 0;z-index:-1;pointer-events:none;background:linear-gradient(to bottom,color-mix(in srgb,var(--solid) 86%,transparent) 0%,color-mix(in srgb,var(--solid) 52%,transparent) 64%,transparent 100%);opacity:0;transition:opacity .18s ease}
+.sc #main-hd:before{opacity:1}
+#main-hd .hd{pointer-events:auto}
+.hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:calc(18px*var(--pd)) calc(20px*var(--pd)) 12px}
+.hd>div:first-child{flex:1;min-width:180px}
+.hd h2{margin:0;font:650 24px/1.15 var(--ui);letter-spacing:-.035em}
+.hd p{margin:2px 0 0;font-size:12px;color:var(--t2)}
+.hd-act{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hd .btn,.hd .gp.ib,.hd .gp.st{flex:none}
+
+/* Buttons & Pills */
+.ib{width:34px;height:34px;border-radius:calc(11px*var(--r));display:grid;place-items:center;cursor:pointer;flex:none;color:var(--tx)}
+.ib svg{width:17px;height:17px}
+.bt{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px;font:550 12.5px var(--ui);color:var(--tx);cursor:pointer;white-space:nowrap;border-radius:calc(11px*var(--r))}
+.bt svg{width:15px;height:15px}
+.gp:hover,.bt:hover,.ib:hover{background:var(--fill2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:0 16px;border-radius:calc(11px*var(--r));font:600 12.5px var(--ui);background:var(--ac);color:var(--on);border:0;cursor:pointer;white-space:nowrap;transition:filter .14s ease,transform .1s ease}
+.btn:hover{filter:brightness(1.08)}
+.btn.r{background:var(--bad);color:#fff}
+.btn.sec{background:var(--fill);color:var(--tx);border:1px solid var(--sep)}
+.btn.sec:hover{background:var(--fill2);filter:none}
+.btn svg{width:15px;height:15px}
+.btn[disabled]{opacity:.48;pointer-events:none}
+.gp.bt,.gp.ib,.gp.st,.gp.srch{border-radius:calc(11px*var(--r))}
+.srch{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px 0 12px;min-width:190px;color:var(--t2);font:500 12.5px var(--ui);cursor:pointer}
+.srch svg{width:15px}
+.srch kbd{margin-left:auto;font:500 10.5px var(--ui);padding:2px 6px;border-radius:6px;background:var(--fill);color:var(--t2)}
+.st{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;font:550 12px var(--ui);white-space:nowrap}
+.st svg{width:15px;height:15px;color:var(--t2)}
+.st em{font-style:normal;color:var(--t2);font-weight:500}
+
+/* Tags / Status Badges */
+.tag{display:inline-flex;align-items:center;gap:5px;font:600 10.5px var(--ui);padding:3px 9px;border-radius:99px;background:var(--fill);color:var(--t2);white-space:nowrap}
+.tag.ac{background:var(--acs);color:var(--tx)}
+.tag.ok{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}
+.tag.warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.tag.bad{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+
+/* Grid & Cards */
+.gd{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:calc(12px*var(--pd))}
+.gd>*{min-width:0}
+.g-cp{grid-column:span 5}.g-cu{grid-column:span 4}.g-mm{grid-column:span 3}
+.g-nw{grid-column:span 4}.g-so{grid-column:span 4}.g-qa{grid-column:span 4}
+.g-se{grid-column:span 7}.g-ac{grid-column:span 5}.g-pr{grid-column:span 12}
+.col-12{grid-column:span 12}.col-6{grid-column:span 6}.col-4{grid-column:span 4}
+.cd{padding:15px 16px;min-width:0;display:flex;flex-direction:column;gap:11px}
+.ch{display:flex;align-items:center;gap:8px;color:var(--t2)}
+.ch svg{width:16px;height:16px}
+.ch b{font:600 12.5px var(--ui);flex:1;letter-spacing:-.01em;color:var(--tx)}
+.ch em{font-style:normal;font-size:11px;color:var(--t2)}
+.bn{font:600 32px/1 var(--ui);letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.bn i{font:500 14px var(--ui);color:var(--t2);font-style:normal;letter-spacing:0;margin-left:3px}
+.host{font:650 20px var(--ui);letter-spacing:-.03em}
+.dl{display:flex;flex-direction:column}
+.dl div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:7px 0;border-top:1px solid var(--sep);font-size:12px}
+.dl div:first-child{border-top:0;padding-top:2px}
+.dl span{color:var(--t2)}
+.dl b{font-weight:500;font-variant-numeric:tabular-nums;text-align:right;word-break:break-word}
+
+/* Charts & Gauges */
+.chart{width:100%;height:56px;display:block}
+.cd>.chart.fx{flex:1 1 56px;min-height:56px;height:auto}
+.cores{display:flex;gap:5px;align-items:flex-end;height:26px}
+.cores i{flex:1;border-radius:3px;background:var(--fill);position:relative;height:100%;overflow:hidden}
+.cores i:after{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--h);background:color-mix(in srgb,var(--ac) 75%,transparent)}
+.mm{display:flex;align-items:center;gap:12px}
+.dn1{position:relative;width:66px;height:66px;flex:none}
+.dn1 svg{width:66px;height:66px;transform:rotate(-90deg)}
+.dn1 b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:1px;white-space:nowrap;font:600 14px var(--ui);letter-spacing:-.02em}
+.dn1 b i{font-style:normal;font-size:9px;color:var(--t2)}
+.mt2 small{margin-top:2px}
+.lgd1{display:flex;flex-direction:column;gap:8px;font-size:11.5px;margin-top:auto;color:var(--t2)}
+.lgd1 div{display:flex;align-items:center;gap:8px}
+.lgd1 i{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+.lgd1 b{margin-left:auto;font-weight:500;color:var(--tx);font-variant-numeric:tabular-nums}
+.nr{display:flex;align-items:center;gap:10px}
+.g-nw .nr{flex:1}
+.nr svg.i{width:15px;color:var(--t2)}
+.nr .nm2{flex:1;min-width:0}
+.nr .nm2 b{font:600 17px var(--ui);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.nr .nm2 b i{font:500 11px var(--ui);color:var(--t2);font-style:normal;margin-left:2px}
+.nr .chart{width:96px;height:30px}
+.seg3{display:flex;height:9px;border-radius:99px;overflow:hidden;gap:2px}
+.seg3 i{background:var(--c);height:100%}
+
+/* Quick Actions, Rows, Timeline, Process Table */
+.qg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.qb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:58px;border-radius:calc(14px*var(--r));background:var(--fill);font:550 11px var(--ui);color:var(--tx);cursor:pointer;transition:background .14s ease}
+.qb:hover{background:var(--fill2)}
+.qb svg{width:20px;height:20px;color:var(--t2)}
+.qb.na{opacity:.45;cursor:not-allowed}
+.qb.na:hover{background:var(--fill)}
+.rows{display:flex;flex-direction:column}
+.sr{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--sep)}
+.sr:first-child{border-top:0;padding-top:0}
+.sr>div:nth-child(2){flex:1;min-width:0}
+.sr b{display:block;font:550 12.5px var(--ui)}
+.sr em{font-style:normal;font-size:11px;color:var(--t2)}
+.sr>svg.i{width:20px;height:20px;color:var(--t2)}
+.sr .bt{height:30px;padding:0 12px;font-size:12px}
+.tl2{display:flex;flex-direction:column;gap:12px}
+.ar{display:flex;gap:11px;align-items:flex-start}
+.ar svg.i{width:17px;color:var(--t2);margin-top:1px}
+.ar b{display:block;font:500 12px var(--ui)}
+.ar em{font-style:normal;font-size:11px;color:var(--t2)}
+.pt{display:flex;flex-direction:column}
+.pt .th,.pt .tr{display:grid;grid-template-columns:minmax(0,1fr) 120px 80px 60px;gap:10px;align-items:center;padding:0 2px}
+.pt .th{font:500 11px var(--ui);color:var(--t3);padding-bottom:7px}
+.pt .tr{height:34px;border-top:1px solid var(--sep);font-size:12px;font-variant-numeric:tabular-nums}
+.pt .tr span{color:var(--t2)}
+.pt .tr b{font-weight:550;display:flex;gap:9px;align-items:center;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pb{height:5px;border-radius:9px;background:var(--fill);overflow:hidden}
+.pb i{display:block;height:100%;width:var(--w);background:var(--ac);border-radius:9px}
+
+/* Workspace: Remote Desktop & Terminal */
+.wk{position:absolute;inset:0;display:none;flex-direction:column;border-radius:inherit;overflow:hidden;z-index:2}
+.wk.on{display:flex}
+.wk .stage{position:relative;flex:1;min-height:0;background:#050709;overflow:hidden}
+.wk .stage>div{position:absolute;inset:0}
+.wk .stage .mount canvas{outline:none;touch-action:none}
+.wk .stage .ovl{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:24px;background:radial-gradient(60% 60% at 50% 40%,rgba(20,26,40,.5),rgba(5,7,10,.92));z-index:5}
+.wk .stage .ovl.on{display:grid}
+.ovl .box{max-width:360px;display:flex;flex-direction:column;align-items:center;gap:12px;color:#fff}
+.ovl .box svg.i{width:40px;height:40px;color:rgba(255,255,255,.74)}
+.ovl .box b{font:650 18px var(--ui);letter-spacing:-.02em}
+.ovl .box p{margin:0;font-size:13px;color:rgba(255,255,255,.72);line-height:1.5}
+.spin{width:22px;height:22px;border-radius:50%;border:2.5px solid rgba(255,255,255,.2);border-top-color:#fff;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+.tpad{position:absolute;inset:0;z-index:4;display:none;touch-action:none;cursor:none}
+.tpad.on{display:block}
+.tpad.on::after{content:"TOUCHPAD";position:absolute;top:10px;left:12px;font:600 9px var(--ui);letter-spacing:.14em;color:rgba(255,255,255,.45);background:rgba(0,0,0,.32);padding:3px 9px;border-radius:99px;pointer-events:none}
+.tap-ring{position:absolute;width:28px;height:28px;border-radius:50%;border:2px solid rgba(255,255,255,.78);transform:translate(-50%,-50%) scale(.5);opacity:0;pointer-events:none;z-index:5;transition:transform .26s ease,opacity .26s ease}
+.tap-ring.on{transform:translate(-50%,-50%) scale(1.15);opacity:1}
+#kbin{position:fixed;left:-200px;top:0;width:10px;height:10px;opacity:0;font-size:16px}
+
+/* Desktop Floating Movable & Hideable Toolbar */
+.dtb-nub{position:absolute;z-index:8;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:99px;background:rgba(14,18,26,.54);color:rgba(255,255,255,.88);font:600 11px var(--ui);border:1px solid rgba(255,255,255,.18);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);cursor:pointer;opacity:.7;transition:opacity .15s,background .15s}
+.dtb-nub:hover,.dtb-nub:active{opacity:1;background:rgba(20,26,38,.88)}
+.dtb-nub svg{width:14px;height:14px}
+.dtb-nub.hidden{opacity:0;pointer-events:none}
+.dtb-nub.pos-top{top:max(8px,env(safe-area-inset-top,0px));right:10px}
+.dtb-nub.pos-bottom{bottom:max(10px,env(safe-area-inset-bottom,0px));right:10px}
+.dtb-nub.pos-left{top:50%;left:8px;transform:translateY(-50%)}
+.dtb-nub.pos-right{top:50%;right:8px;transform:translateY(-50%)}
+.dtb{
+  position:absolute;z-index:20;
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  padding:6px 10px;gap:6px;
+  background:rgba(14,18,26,.82);color:#fff;
+  --tx:#fff;--t2:rgba(255,255,255,.76);--fill:rgba(255,255,255,.14);--fill2:rgba(255,255,255,.22);--sep:rgba(255,255,255,.16);
+  --ins:inset 1px 1px 1px -1px rgba(255,255,255,.4),inset -1px -1px 1px -1px rgba(255,255,255,.15);
+  -webkit-backdrop-filter:blur(20px) saturate(1.65);backdrop-filter:blur(20px) saturate(1.65);
+  box-shadow:var(--ins),0 12px 30px -8px rgba(0,0,0,.6);
+  border-radius:16px;opacity:0;pointer-events:none;
+  transition:transform .22s cubic-bezier(.22,1,.36,1),opacity .18s ease;
+}
+.dtb.pos-top{top:max(8px,env(safe-area-inset-top,0px));left:50%;width:min(760px,calc(100% - 20px));transform:translate(-50%,-130%)}
+.dtb.pos-top.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+.dtb.pos-bottom{bottom:max(10px,env(safe-area-inset-bottom,0px));left:50%;width:min(760px,calc(100% - 20px));transform:translate(-50%,130%)}
+.dtb.pos-bottom.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+.dtb.pos-left{left:10px;top:50%;flex-direction:column;width:auto;max-height:calc(100% - 20px);overflow-y:auto;scrollbar-width:none;transform:translate(-130%,-50%)}
+.dtb.pos-left.on{transform:translate(0,-50%);opacity:1;pointer-events:auto}
+.dtb.pos-right{right:10px;top:50%;flex-direction:column;width:auto;max-height:calc(100% - 20px);overflow-y:auto;scrollbar-width:none;transform:translate(130%,-50%)}
+.dtb.pos-right.on{transform:translate(0,-50%);opacity:1;pointer-events:auto}
+.dtb.pos-left .dtb-l,.dtb.pos-left .dtb-c,.dtb.pos-left .dtb-r,.dtb.pos-right .dtb-l,.dtb.pos-right .dtb-c,.dtb.pos-right .dtb-r{flex-direction:column}
+.dtb.pos-left .btn,.dtb.pos-right .btn{padding:0 8px;font-size:10.5px}
+.dtb.dragging{transition:none;cursor:grabbing;opacity:.92}
+.dtb-grip{cursor:grab;color:var(--t2);display:grid;place-items:center;width:24px;height:28px;border-radius:8px;touch-action:none}
+.dtb-grip:hover{background:var(--fill);color:#fff}
+.dtb-grip:active{cursor:grabbing}
+.dtb-l,.dtb-c,.dtb-r{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.dtb-c{flex:1;min-width:0;justify-content:center}
+.dtb .ib{width:32px;height:32px;color:#fff}
+.dtb .ib:before,.dtb .ib:after{display:none}
+.dtb .btn{height:30px;padding:0 11px;font-size:11.5px}
+.dtb .st{height:30px;padding:0 10px;font-size:11px}
+
+.dtb-keys{
+  position:absolute;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:20;
+  padding:6px 8px;border-radius:14px;
+  background:rgba(14,18,26,.84);
+  -webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);
+  box-shadow:0 8px 24px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.14);
+  transform:translateY(130%);opacity:0;pointer-events:none;
+  transition:transform .2s ease,opacity .2s ease;
+}
+.dtb-keys.on{transform:translateY(0);opacity:1;pointer-events:auto}
+.chp{display:flex;gap:5px;overflow:auto;scrollbar-width:none}
+.chp i{flex:1;min-width:44px;font:550 12px var(--ui);font-style:normal;text-align:center;line-height:36px;border-radius:10px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.14);color:#fff;cursor:pointer;user-select:none}
+.chp i.on{background:var(--ac);color:var(--on);border-color:transparent}
+
+/* Workspace views hide bottom mobile dock completely so remote bottom taskbar is unobstructed */
+.fr.wsv .mtb{display:none!important}
+/* Fullscreen desktop session (works on desktop + iOS/iPadOS Safari via CSS) */
+html.fs .fr.live{padding-top:0!important;--sat:8px}
+html.fs .app{grid-template-columns:minmax(0,1fr);gap:0;padding:0!important}
+html.fs .sb,html.fs .mtb,html.fs .sb-scrim,html.fs #main-hd{display:none!important}
+html.fs .ct,html.fs .wk{border-radius:0!important}
+html.fs .ct:before,html.fs .ct:after{display:none}
+
+/* Terminal */
+.tmtop{display:flex;align-items:center;gap:8px;padding:12px 14px 8px;flex:none;position:relative;z-index:3}
+.tabsw{display:flex;gap:6px;align-items:center;overflow:auto;scrollbar-width:none;flex:1;min-width:0}
+.tabsw::-webkit-scrollbar{display:none}
+.tabsw .tb{flex:none;display:flex;align-items:center;gap:7px;height:32px;padding:0 8px 0 13px;border-radius:calc(11px*var(--r));background:var(--g2);border:1px solid var(--sep);color:var(--t2);font:500 12px var(--ui);cursor:pointer;white-space:nowrap}
+.tabsw .tb.on{background:var(--thumb);color:var(--tx);font-weight:600}
+.tabsw .tb u{width:20px;height:20px;border-radius:7px;display:grid;place-items:center;text-decoration:none;opacity:.6}
+.tabsw .tb u:hover{background:var(--fill);opacity:1}
+.tabsw .tb u svg{width:12px;height:12px;stroke-width:2.4}
+.tm-stage{position:relative;flex:1;min-height:0}
+.tmw{position:absolute;inset:0;padding:12px 14px;display:none;background:var(--trm);overflow:hidden}
+.tmw.on{display:block}
+.tmw.sol{background:#05080c}
+.fr.lt .tmw.sol{background:#fbfcfe}
+.tmw .xterm{height:100%}
+.tmw .xterm-viewport{background:transparent!important}
+.tkeys{display:none;padding:6px 12px 8px;flex:none;background:var(--glass);border-top:1px solid var(--sep)}
+.touch #w-tm .tkeys{display:flex}
+
+/* Auth Card */
+.auth{position:absolute;inset:0;display:grid;place-items:center;padding:20px;z-index:5;overflow:auto}
+.acard{width:min(420px,100%);padding:30px 28px 26px;display:flex;flex-direction:column;gap:14px}
+.acard .lgo{width:44px;height:44px;border-radius:14px;margin-bottom:2px}
+.acard .lgo .brand{width:42px;height:42px}
+.acard h2{margin:0;font:700 24px/1.15 var(--ui);letter-spacing:-.035em}
+.acard p{margin:0;color:var(--t2);font-size:13.5px;line-height:1.5}
+.fld2{display:flex;flex-direction:column;gap:6px}
+.fld2>span{font:550 12px var(--ui);color:var(--t2)}
+.inp{height:44px;border-radius:calc(14px*var(--r));border:1px solid var(--sep);background:var(--fill);color:var(--tx);padding:0 14px;font:500 14px var(--ui);width:100%;outline:none;transition:border-color .15s,box-shadow .15s}
+.inp:focus{border-color:var(--ac);box-shadow:0 0 0 3px var(--acs)}
+.inp::placeholder{color:var(--t3)}
+select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--t2) 50%),linear-gradient(135deg,var(--t2) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:34px}
+select.inp option{background:#12151b;color:#f5f6f8}
+body.lt select.inp option{background:#ffffff;color:#14171c}
+.btn.big{height:44px;width:100%;font-size:14px;border-radius:calc(14px*var(--r))}
+.er{color:var(--bad);font-size:12.5px;min-height:16px;line-height:1.4}
+.nt{color:var(--t2);font-size:12px;line-height:1.5;border-top:1px solid var(--sep);padding-top:10px}
+.meter{display:flex;gap:4px}
+.meter i{flex:1;height:4px;border-radius:9px;background:var(--fill)}
+.meter i.on{background:var(--c)}
+
+/* Forms, Profile, Preferences, Security */
+.form{display:flex;flex-direction:column;gap:12px}
+.row2{display:flex;gap:10px;align-items:center}
+.row2.sp{justify-content:space-between}
+.avb{width:88px;height:88px;border-radius:50%;background:linear-gradient(145deg,#d3d9e6,#8794b0);display:grid;place-items:center;font:700 30px var(--ui);color:#1a2030;overflow:hidden;flex:none;position:relative;cursor:pointer}
+.avb img{width:100%;height:100%;object-fit:cover}
+.avb .ed{position:absolute;inset:auto 0 0 0;height:28px;background:rgba(0,0,0,.5);color:#fff;font:600 10.5px var(--ui);display:grid;place-items:center;opacity:0;transition:opacity .15s}
+.avb:hover .ed,.mob .avb .ed{opacity:1}
+.crop{position:relative;width:260px;height:260px;margin:0 auto;border-radius:20px;overflow:hidden;background:#000;touch-action:none;cursor:grab}
+.crop canvas{width:100%;height:100%;display:block}
+.crop:after{content:"";position:absolute;inset:0;box-shadow:0 0 0 999px rgba(0,0,0,.55);border-radius:50%;pointer-events:none}
+.sess{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--sep)}
+.sess:first-child{border-top:0}
+.sess>svg.i{width:20px;height:20px;color:var(--t2)}
+.sess>div{flex:1;min-width:0}
+.sess b{display:block;font:550 13px var(--ui);word-break:break-word}
+.sess em{font-style:normal;font-size:11.5px;color:var(--t2)}
+.sess .gp.bt{height:30px;padding:0 12px;font-size:11.5px}
+
+.pgl{display:grid;grid-template-columns:200px minmax(0,1fr);gap:14px;align-items:start}
+.cats{padding:8px;position:sticky;top:84px;display:flex;flex-direction:column;gap:2px}
+.cats div{display:flex;gap:10px;align-items:center;height:36px;padding:0 11px;border-radius:calc(11px*var(--r));font:500 12.5px var(--ui);color:var(--t2);cursor:pointer;transition:background .14s}
+.cats div:hover{background:var(--g2);color:var(--tx)}
+.cats div.on{background:var(--fill);color:var(--tx);font-weight:600}
+.cats div.on svg{color:var(--ac)}
+.cats svg{width:17px;height:17px}
+.pr{display:flex;flex-direction:column;gap:9px;padding:12px 0;border-top:1px solid var(--sep)}
+.pr:first-child{border-top:0;padding-top:2px}
+.pr.h{flex-direction:row;align-items:center;justify-content:space-between;gap:12px}
+.pr b{display:block;font:550 12.5px var(--ui)}
+.pr em{font-style:normal;font-size:11px;color:var(--t2)}
+.sg{display:flex;padding:3px;gap:2px;border-radius:99px;background:var(--fill)}
+.sg button{flex:1;font:550 11.5px var(--ui);height:28px;padding:0 10px;border-radius:99px;border:0;background:none;color:var(--t2);cursor:pointer;white-space:nowrap}
+.sg button.on{background:var(--thumb);color:var(--tx);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.sw{display:flex;gap:9px;flex-wrap:wrap}
+.sw i{flex:none;width:26px;height:26px;border-radius:50%;background:var(--c);cursor:pointer;display:grid;place-items:center;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}
+.sw i.on{box-shadow:0 0 0 2px var(--gb),0 0 0 4px var(--c)}
+.sw i svg{width:13px;height:13px;stroke-width:3}
+.cust{display:flex;align-items:center;gap:9px;font-size:11.5px;color:var(--t2)}
+.cust input{width:30px;height:26px;padding:0;border:0;background:none;border-radius:8px;cursor:pointer}
+.wp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.wp div{aspect-ratio:16/10;border-radius:calc(10px*var(--r));cursor:pointer;background:var(--c) center/cover;position:relative;display:grid;place-items:center;color:var(--tx);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.wp div.on{box-shadow:0 0 0 2px var(--gb),0 0 0 4px var(--ac)}
+.wp small{position:absolute;left:6px;bottom:4px;font-size:9px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.85)}
+.wp .up{background:var(--fill);border:1px dashed var(--t3)}
+.wp .up svg{width:18px;height:18px}
+.wp .sol{background:var(--solid)}
+.wp .sol small{color:var(--tx);text-shadow:none}
+.rm{font-size:11.5px;color:var(--bad);cursor:pointer;font-weight:550}
+.kc{display:inline-flex;gap:4px}
+.kc i{font:500 11px var(--ui);font-style:normal;min-width:24px;height:24px;padding:0 7px;border-radius:7px;background:var(--fill);box-shadow:inset 0 -1.5px 0 rgba(0,0,0,.18),inset 0 0 0 .5px var(--sep);display:grid;place-items:center}
+.s2{width:42px;height:25px;border-radius:99px;background:var(--fill);position:relative;cursor:pointer;flex:none;transition:background .18s}
+.s2 i{position:absolute;top:2px;left:2px;width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .18s}
+.s2.on{background:var(--ac)}
+.s2.on i{left:19px}
+input[type=range]{width:100%;accent-color:var(--ac);margin:2px 0}
+
+/* Modals, Command Palette, Toast, Offline */
+.mod{position:absolute;inset:0;display:grid;place-items:center;background:rgba(5,8,14,.42);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);z-index:20;padding:14px;overflow-y:auto}
+.fr.lt .mod{background:rgba(200,212,230,.42)}
+.mod.tp{place-items:start center;padding-top:min(70px,10vh)}
+.mob .mod.tp{padding-top:calc(var(--sat) + 14px)}
+.pl .mod.tp{place-items:center;padding:12px}
+.dlg{width:min(380px,100%);max-height:calc(100% - 16px);overflow-y:auto;padding:24px 22px 20px;text-align:center;animation:pop .2s ease-out}
+@keyframes pop{from{opacity:0;transform:scale(.96)}}
+.dlg h5{margin:12px 0 6px;font:650 18px var(--ui);letter-spacing:-.02em}
+.dlg p{margin:0 0 16px;color:var(--t2);font-size:12.5px;line-height:1.5}
+.dlg .ico{width:50px;height:50px;border-radius:16px;margin:0 auto;display:grid;place-items:center;background:var(--fill);color:var(--tx)}
+.dlg .ico svg{width:24px}
+.dlg .rw{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.dlg .rw>*{height:44px;justify-content:center}
+.cpl{width:min(520px,100%);max-height:calc(100% - 16px);display:flex;flex-direction:column;padding:8px;animation:pop .2s ease-out}
+#cp-list{overflow-y:auto;min-height:0;scrollbar-width:thin;scrollbar-color:var(--sbc) transparent}
+.pl .cpl .in2{padding:7px 10px 8px;font-size:13.5px}
+.pl .cpl .in2 input{font-size:13.5px}
+.pl .cpl .ri{height:34px;font-size:12.5px}
+.pl .acard{max-height:calc(100% - 16px);overflow-y:auto;padding:18px 20px;gap:10px}
+.cpl .in2{display:flex;align-items:center;gap:10px;padding:10px 12px 12px;border-bottom:1px solid var(--sep);font:500 15px var(--ui);color:var(--t2)}
+.cpl .in2 input{flex:1;background:none;border:0;outline:0;color:var(--tx);font:500 15px var(--ui);min-width:0}
+.cpl .in2 kbd{margin-left:auto;font:500 11px var(--ui);padding:2px 7px;border-radius:6px;background:var(--fill)}
+.cpl .ct2{padding:8px 6px 4px;font:600 10.5px var(--ui);color:var(--t3);letter-spacing:.06em}
+.cpl .ri{display:flex;align-items:center;gap:11px;height:40px;padding:0 10px;border-radius:calc(11px*var(--r));font:500 13px var(--ui);cursor:pointer}
+.cpl .ri:hover,.cpl .ri.on{background:var(--acs)}
+.cpl .ri svg{width:17px;color:var(--t2)}
+.cpl .ri kbd{margin-left:auto;font:500 10.5px var(--ui);color:var(--t2)}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:50;padding:11px 18px;font:550 13px var(--ui);max-width:min(92vw,420px);animation:pop .2s ease-out}
+.toast.bad{color:var(--bad)}
+.off{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:60;padding:8px 16px;font:600 12.5px var(--ui);color:var(--tx)}
+.boot{position:absolute;inset:0;display:grid;place-items:center;z-index:9}
+.empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:24px 10px;color:var(--t2);text-align:center;font-size:13px}
+.empty svg.i{width:28px;height:28px;color:var(--t3)}
+.hide{display:none!important}
+.nm *{transition:none!important;animation:none!important}
+
+/* Rail & Responsive Container Queries */
+.rail{--sbw:64px}.rail .lab,.rail .grl,.rail .usr>div:last-child{display:none}.rail .logo{flex-direction:column;justify-content:center;gap:8px;padding:2px 0 10px}.rail .ni{justify-content:center;padding:0}.rail .usr{justify-content:center;padding:10px 0 6px}
+#sb-tip{position:fixed;z-index:90;padding:6px 11px;border-radius:calc(10px*var(--r));font:600 12px var(--ui);color:var(--tx);white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-4px,-50%);transition:opacity .12s ease,transform .12s ease}
+#sb-tip.on{opacity:1;transform:translate(0,-50%)}
+@container (max-width:899px){
+  .app:not(.sb-exp){--sbw:64px}
+  .app:not(.sb-exp) .lab,.app:not(.sb-exp) .grl,.app:not(.sb-exp) .usr>div:last-child{display:none}
+  .app:not(.sb-exp) .logo{flex-direction:column;justify-content:center;gap:8px;padding:2px 0 10px}
+  .app:not(.sb-exp) .ni{justify-content:center;padding:0}
+  .app:not(.sb-exp) .usr{justify-content:center;padding:10px 0 6px}
+}
+@container (max-width:1039px){
+  .g-cp{grid-column:span 12}.g-cu{grid-column:span 7}.g-mm{grid-column:span 5}.g-nw,.g-so{grid-column:span 6}.g-qa{grid-column:span 12}.qg{grid-template-columns:repeat(6,1fr)}.g-se{grid-column:span 7}.g-ac{grid-column:span 5}
+  .col-4{grid-column:span 6}
+  .srch{min-width:0;width:34px;padding:0;justify-content:center}.srch span,.srch kbd{display:none}
+  .pgl{grid-template-columns:1fr}.cats{position:static;flex-direction:row;overflow:auto;scrollbar-width:none}.cats div{white-space:nowrap}
+}
+@container (max-width:759px){
+  .g-cu,.g-mm,.g-nw,.g-so,.col-6,.col-4{grid-column:span 12}
+  .g-se,.g-ac{grid-column:span 12}.qg{grid-template-columns:repeat(3,1fr)}
+  .pt .th,.pt .tr{grid-template-columns:minmax(0,1fr) 70px 60px}.pt .th span:nth-child(2),.pt .tr span:nth-child(2){display:none}
+}
+
+/* Phone Landscape (PC-style compact 3-col layout for ~844x390) */
+.pl .app{--sbw:52px;gap:8px;padding:8px}
+.pl .gl{border-radius:18px}
+.pl .sb{padding:8px 4px;gap:2px;overflow:hidden;justify-content:space-between}
+.pl .lab,.pl .grl,.pl .usr>div:last-child,.pl .gap{display:none}
+.pl .logo{flex-direction:column;justify-content:center;gap:2px;padding:2px 0;min-height:0}
+.pl .lgo{width:22px;height:22px}
+.pl .brand{width:20px;height:20px}
+.pl .sb-tog{display:none}
+.pl .ni{justify-content:center;padding:0;height:26px;min-height:26px;border-radius:9px}
+.pl .ni svg{width:15px;height:15px}
+.pl .usr{justify-content:center;padding:4px 0 2px;margin-top:0;border-top:1px solid var(--sep)}
+.pl .av{width:22px;height:22px;font-size:9.5px}
+.pl .hd{padding:7px 12px 5px;gap:6px}
+.pl .hd h2{font-size:16px}
+.pl .hd p,.pl .hd .tag{display:none}
+.pl .hd .btn,.pl .hd .gp.ib,.pl .hd .gp.st,.pl .hd .gp.bt,.pl .hd .gp.srch{height:28px;font-size:11px}
+.pl .in{padding:var(--hdh,0px) 12px 10px;gap:8px}
+.pl .gd{gap:8px}
+.pl .g-cp,.pl .g-cu,.pl .g-mm,.pl .g-nw,.pl .g-so,.pl .g-qa,.pl .col-4{grid-column:span 4}
+.pl .g-se,.pl .g-ac,.pl .col-6{grid-column:span 6}
+.pl .cd{padding:9px 11px;gap:6px;border-radius:14px}
+.pl .ch b{font-size:11.5px}
+.pl .ch em{font-size:10px}
+.pl .host{font-size:15px}
+.pl .bn{font-size:20px}
+.pl .bn i{font-size:11px}
+.pl .dl div{padding:4px 0;font-size:11px}
+.pl .chart{height:34px}
+.pl .cores{height:18px}
+.pl .dn1{width:48px;height:48px}
+.pl .dn1 svg{width:48px;height:48px}
+.pl .dn1 b{font-size:11.5px}
+.pl .lgd1{gap:4px;font-size:10.5px}
+.pl .qg{grid-template-columns:repeat(3,1fr);gap:5px}
+.pl .qb{height:38px;font-size:10px;gap:2px;border-radius:10px}
+.pl .qb svg{width:15px;height:15px}
+.pl .pgl{grid-template-columns:150px minmax(0,1fr);gap:8px}
+.pl .cats{position:sticky;top:calc(var(--hdh,40px) + 4px);flex-direction:column;padding:5px}
+.pl .cats div{height:28px;font-size:11px;padding:0 8px;white-space:nowrap}
+.pl .pr{padding:8px 0;gap:6px}
+
+/* Mobile Portrait Mode */
+.fr:not(.mob) .mtb{display:none}
+.mob .app{display:block;padding:0}
+.sb-scrim{display:none}
+.mob .sb-scrim{display:block;position:fixed;inset:0;z-index:44;background:rgba(0,0,0,.44);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .22s ease}
+.mob.sb-open .sb-scrim{opacity:1;pointer-events:auto}
+.mob .sb{display:flex;position:fixed;top:calc(10px + var(--sat));bottom:calc(10px + var(--sab));left:10px;width:min(280px,82vw);z-index:45;transform:translateX(calc(-100% - 28px));opacity:0;pointer-events:none;transition:transform .24s cubic-bezier(.22,1,.36,1),opacity .2s ease}
+.mob.sb-open .sb{transform:translateX(0);opacity:1;pointer-events:auto}
+.mob .sb .lab,.mob .sb .grl,.mob .sb .usr>div:last-child{display:block}
+.mob .sb .logo{flex-direction:row;justify-content:flex-start;gap:10px;padding:2px 6px 12px}
+.mob .sb .ni{justify-content:flex-start;padding:0 11px}
+.mob .sb .usr{justify-content:flex-start;padding:10px 8px 6px}
+.mob-nav-btn{flex:none}
+.mob .ct{position:absolute;inset:0;background:transparent;box-shadow:none;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+.mob .ct:before,.mob .ct:after{display:none}
+.mob .in{padding:0 16px calc(110px + env(safe-area-inset-bottom,0px));gap:14px}
+.mob #main-hd{display:none!important}
+.mob .hd{padding:4px 0 2px}
+.mob .mhd{position:sticky;top:0;z-index:6;margin:0 -16px;height:calc(var(--sat) + 44px);padding:var(--sat) 16px 4px;display:flex;align-items:center;gap:10px;flex:none}
+.mob .mhd:before{content:"";position:absolute;inset:0 0 -14px 0;z-index:-1;pointer-events:none;-webkit-backdrop-filter:blur(22px) saturate(var(--satf,1.6));backdrop-filter:blur(22px) saturate(var(--satf,1.6));background:linear-gradient(to bottom,color-mix(in srgb,var(--gb) 86%,transparent) 0%,color-mix(in srgb,var(--gb) 52%,transparent) 62%,transparent 100%);-webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 64%,transparent 100%);mask-image:linear-gradient(to bottom,#000 0%,#000 64%,transparent 100%);opacity:0;transition:opacity .2s ease}
+.mob.sc .mhd:before{opacity:1}
+.mob .mhd b{flex:1;text-align:center;font:650 16px var(--ui);letter-spacing:-.02em;opacity:0;transition:opacity .2s}
+.mob.sc .mhd b{opacity:1}
+.mob .ib{width:40px;height:40px}
+.mtop{display:flex;align-items:center;gap:10px;padding-top:var(--sat);flex:none}
+.mtop .lgo{width:34px;height:34px;border-radius:10px}
+.mtop .lgo .brand{width:32px;height:32px}
+.mtt{flex:1;min-width:0}
+.mtt b{display:block;font:700 20px/1.15 var(--ui);letter-spacing:-.035em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mtt small{font:500 12px var(--ui);color:var(--t2)}
+.mt{margin-top:-4px}.mt h1{margin:0;font:700 30px/1.1 var(--ui);letter-spacing:-.04em}
+.ph{padding:16px;display:flex;flex-direction:column;gap:14px}
+.ph .big{font:650 20px var(--ui);letter-spacing:-.03em}
+.ph .up{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.mbtn{height:48px;border-radius:calc(16px*var(--r));font:600 14.5px var(--ui);display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+.mbtn.p{background:var(--ac);color:var(--on)}
+.mbtn.s{color:var(--tx)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ms{padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.ms .bn{font-size:26px}
+.qs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.qs .qb{width:auto;height:66px;border-radius:16px;font-size:10.5px;padding:0 4px}
+.sec{font:600 12.5px var(--ui);color:var(--t2);padding:2px 6px 0}
+.lst{padding:0 14px}
+.lr{display:flex;align-items:center;gap:12px;min-height:54px;border-top:1px solid var(--sep);cursor:pointer}
+.lr:first-child{border-top:0}
+.lr>div:nth-child(2){flex:1;min-width:0}
+.lr b{display:block;font:550 14px var(--ui);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lr em{font-style:normal;font-size:12px;color:var(--t2)}
+.lr>svg.i:first-child{width:22px;height:22px;color:var(--t2)}
+.lr>svg:last-child{width:16px;color:var(--t3)}
+.lr.d b,.lr.d>svg.i:first-child{color:var(--bad)}
+.mcard{padding:14px;display:flex;align-items:center;gap:13px}
+.mcard>svg.i{width:26px;height:26px;color:var(--t2)}
+.mcard>div{flex:1;min-width:0}
+.mcard b{display:block;font:650 15px var(--ui)}
+.mcard em{font-style:normal;font-size:12px;color:var(--t2)}
+.mtb{position:absolute;left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:7;padding:5px;display:flex;border-radius:99px;-webkit-backdrop-filter:blur(28px) saturate(var(--satf,1.8));backdrop-filter:blur(28px) saturate(var(--satf,1.8));background:color-mix(in srgb,var(--gb) 74%,transparent)}
+.mtb div{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 6px;border-radius:99px;font:600 10px var(--ui);color:var(--t2);cursor:pointer}
+.mtb div.on{background:var(--fill);color:var(--tx)}
+.mtb div.on svg{color:var(--ac)}
+.mtb svg{width:21px;height:21px}
+.mrow{display:flex;flex-direction:column;gap:10px;padding:13px 0;border-top:1px solid var(--sep)}
+.mrow:first-child{border-top:0}
+.mrow.h{flex-direction:row;align-items:center;justify-content:space-between}
+.mrow b{font:550 14px var(--ui)}
+.mob .mod{place-items:end center}
+.mob .dlg{width:min(480px,100%);margin-bottom:max(8px,env(safe-area-inset-bottom))}
+.mob .tmtop{padding:var(--sat) 14px 8px}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Password visibility toggle */
+.pw-wrap{position:relative;display:flex;align-items:center}
+.pw-wrap .inp{padding-right:42px}
+.pw-eye{position:absolute;right:6px;width:32px;height:32px;border-radius:9px;border:0;background:none;color:var(--t2);display:grid;place-items:center;cursor:pointer;transition:color .14s,background .14s}
+.pw-eye:hover{color:var(--tx);background:var(--fill)}
+.pw-eye svg{width:17px;height:17px}
+
+/* iOS / iPadOS Standalone PWA Status Bar Blur Mitigation */
+html[data-ios-pwa]::before{content:"";position:fixed;top:0;left:0;right:0;height:max(env(safe-area-inset-top,0px),1px);background:var(--statb);z-index:2147483647;pointer-events:none}
+html[data-ios-pwa] .fr.live{padding-top:env(safe-area-inset-top,0px);--sat:8px}
+html[data-ios-pwa].fs .fr.live{padding-top:0!important}
+
+/* Mobile & Tablet Ergonomics */
+.in{overflow-x:hidden}
+.mob .in{padding:0 16px calc(108px + env(safe-area-inset-bottom,0px))}
+@media (pointer:coarse){
+  .gp.bt,.btn,.sg button,.cats div,.lr{min-height:40px}
+  .fr:not(.pl) .ni{min-height:38px}
+  .pw-eye{width:38px;height:38px}
+  .dtb .ib{width:38px;height:38px}
+  .dtb .btn{height:36px}
+}
+
+.qs-wrap{display:flex;flex-wrap:wrap;gap:8px}
+.qs-wrap .qb{width:auto;min-width:92px;height:40px;flex-direction:row;padding:0 13px;border-radius:13px;font-size:12px}
+.mob .sg{width:100%;display:flex;flex-wrap:nowrap;padding:4px;border-radius:14px}
+.mob .sg button{flex:1;min-width:0;text-align:center;justify-content:center;height:34px;padding:0 6px;font-size:11.5px;border-radius:10px}
+.mob .cd{padding:16px;gap:13px}
+.mob .pr{padding:14px 0;gap:10px}
+.mob .pr.h{gap:14px}
+.mob .lst{padding:4px 16px}
+.mob .lr{min-height:56px;gap:14px}
+.mob .in{padding:0 16px calc(116px + env(safe-area-inset-bottom,0px));gap:14px}
+@container (max-width:520px){.wp{grid-template-columns:repeat(3,1fr)}}
+/* Preview Viewport Switcher (Preview-only) */
+#pv-bar{position:fixed;right:12px;bottom:8px;z-index:200;display:inline-flex;align-items:center;gap:3px;padding:4px 6px;border-radius:99px;background:rgba(14,18,26,.82);color:#fff;font:600 11px var(--ui);border:1px solid rgba(255,255,255,.16);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#pv-bar button{border:0;background:transparent;color:rgba(255,255,255,.72);font:inherit;padding:4px 8px;border-radius:99px;cursor:pointer;white-space:nowrap}
+#pv-bar button.on{background:var(--ac,#4d8dff);color:#fff}
+#pv-bar button:hover:not(.on){background:rgba(255,255,255,.12);color:#fff}
+body.pv-framed{background:#0b0e14;display:grid;place-items:center;padding:12px 12px 48px}
+body.pv-framed .fr.live{position:relative!important;inset:auto!important;border-radius:28px!important;box-shadow:0 28px 70px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.14)!important}
+body.pv-tl .fr.live{width:min(1024px,100%)!important;height:min(740px,calc(100vh - 60px))!important}
+body.pv-tp .fr.live{width:min(780px,100%)!important;height:min(1020px,calc(100vh - 60px))!important}
+body.pv-pp .fr.live{width:min(390px,100%)!important;height:min(820px,calc(100vh - 60px))!important}
+body.pv-pl .fr.live{width:min(820px,100%)!important;height:min(390px,calc(100vh - 60px))!important}
+
+
+/* Multi-Device Gallery Showcase (Preview-only) */
+#pv-gallery{display:none;position:fixed;inset:0;z-index:150;overflow:auto;background:#07090f;color:#f5f6f8;padding:18px 18px 72px;font-family:var(--ui)}
+#pv-gallery.on{display:block}
+.pvg-top{max-width:1360px;margin:0 auto 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pvg-top b{font:650 15px var(--ui);letter-spacing:-.02em}
+.pvg-top small{display:block;font:500 12px var(--ui);color:rgba(245,246,248,.6)}
+.pvg-views{display:flex;gap:4px;flex-wrap:wrap;padding:4px;border-radius:99px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
+.pvg-views button{border:0;background:transparent;color:rgba(245,246,248,.72);font:600 11px var(--ui);padding:5px 10px;border-radius:99px;cursor:pointer}
+.pvg-views button.on{background:var(--ac,#4d8dff);color:#fff}
+.pvg-grid{max-width:1360px;margin:0 auto;display:flex;flex-direction:column;gap:26px}
+.pvg-row{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start;justify-content:center}
+.pvg-card{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:100%}
+.pvg-bezel{position:relative;border-radius:22px;padding:10px;background:#111520;border:1px solid rgba(255,255,255,.14);box-shadow:0 24px 60px rgba(0,0,0,.65);overflow:hidden}
+.pvg-bezel.browser{padding-top:34px}
+.pvg-bbar{position:absolute;top:0;left:0;right:0;height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:rgba(255,255,255,.03);border-bottom:1px solid rgba(255,255,255,.07)}
+.pvg-dots{display:flex;gap:6px}.pvg-dots i{width:9px;height:9px;border-radius:50%;display:block}
+.pvg-url{font:500 11px var(--ui);color:rgba(245,246,248,.68);background:rgba(255,255,255,.06);padding:3px 22px;border-radius:99px;border:1px solid rgba(255,255,255,.1)}
+.pvg-slot{position:relative;overflow:hidden;border-radius:14px;background:#0a0f18}
+.pvg-slot iframe{position:absolute;top:0;left:0;border:0;transform-origin:0 0;background:#0a0f18}
+.pvg-cap{font:550 11.5px var(--ui);color:rgba(245,246,248,.62)}
+
+
+
+
+
+
+</style>
+</head>
+<body class="live">
+<svg id="rdx-icons" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.3" fill="currentColor" stroke="none"/></symbol>
+<symbol id="dock" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 15h18"/></symbol>
+<symbol id="sbar" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18"/></symbol>
+<symbol id="dash" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
+<symbol id="mon" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2.5"/><path d="M8 21h8M12 17v4"/></symbol>
+<symbol id="term" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3.5"/><path d="m7 11 2-2-2-2M11 13h4"/></symbol>
+<symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="set" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol>
+<symbol id="pow" viewBox="0 0 24 24"><path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.77.04"/></symbol>
+<symbol id="kbd" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></symbol>
+<symbol id="ptr" viewBox="0 0 24 24"><path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/></symbol>
+<symbol id="mse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="fwd" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="cpu" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></symbol>
+<symbol id="mem" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="11" rx="2"/><path d="M6 17v3M10 17v3M14 17v3M18 17v3M7 10v3M12 10v3M17 10v3"/></symbol>
+<symbol id="clk" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="srv" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/></symbol>
+<symbol id="wifi" viewBox="0 0 24 24"><path d="M12 20h.01M2 8.82a15 15 0 0 1 20 0M5 12.86a10 10 0 0 1 14 0M8.5 16.43a5 5 0 0 1 7 0"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+<symbol id="chk" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="rst" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5"/></symbol>
+<symbol id="log" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></symbol>
+<symbol id="srch" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="img" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="clip" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
+<symbol id="vol" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4zM15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+<symbol id="adn" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
+<symbol id="aup" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+<symbol id="hdd" viewBox="0 0 24 24"><path d="M22 12H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11zM6 16h.01M10 16h.01"/></symbol>
+<symbol id="act" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+<symbol id="cmd" viewBox="0 0 24 24"><path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="edit" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+<symbol id="key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.5 12.5 9-9M16 7l3 3"/></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="eye-off" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></symbol>
+<symbol id="phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+<symbol id="laptop" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></symbol>
+<symbol id="paste" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M12 11v6M9 14l3 3 3-3"/></symbol>
+<symbol id="hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></symbol>
+<symbol id="devices" viewBox="0 0 24 24"><rect x="2" y="4" width="14" height="11" rx="2"/><path d="M6 19h6M9 15v4"/><rect x="16" y="9" width="6" height="11" rx="1.5"/></symbol>
+<symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+</defs></svg>
+<div id="app" class="fr live dk"><div class="boot"><div class="spin"></div></div></div>
+<textarea id="kbin" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-hidden="true" tabindex="-1"></textarea>
+<script id="rdx-script">
+
+
+
+
+class FitAddon { fit() {} }
+class Terminal {
+  constructor(o) { this.cols = 80; this.rows = 24; this._onData = () => {}; }
+  loadAddon() {}
+  open(el) {
+    el.innerHTML = '<div style="font-family:var(--mo);font-size:' + (P?.fs || 13) + 'px;color:var(--tt);line-height:1.6"><div><span style="color:var(--pg)">dex@mint-workstation</span>:<span style="color:var(--pb)">~</span>$ uname -a</div><div>Linux mint-workstation 6.8.0-45-generic #45-Ubuntu x86_64 GNU/Linux</div><div><span style="color:var(--pg)">dex@mint-workstation</span>:<span style="color:var(--pb)">~</span>$ <span style="opacity:.7">Interactive Preview Terminal (simulated PTY)</span></div></div>';
+  }
+  onData(fn) { this._onData = fn; }
+  onResize() {}
+  write() {}
+}
+class RFB extends EventTarget {
+  constructor(mount) {
+    super();
+    mount.innerHTML = '<div style="position:relative;width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;background:radial-gradient(circle at 22% 20%, #1b4d3e 0%, #0f242c 48%, #070d14 100%);color:#e8ecf2;font-family:var(--ui);overflow:hidden">'
+      + '<div style="flex:1;display:grid;place-items:center;padding:18px;min-height:0">'
+      + '<div style="width:min(88%,560px);border-radius:12px;background:rgba(16,20,28,.88);border:1px solid rgba(255,255,255,.15);overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.62)">'
+      + '<div style="height:30px;background:rgba(255,255,255,.06);display:flex;align-items:center;gap:7px;padding:0 12px;font-size:11.5px"><span style="width:9px;height:9px;border-radius:50%;background:#ff5f57"></span><span style="width:9px;height:9px;border-radius:50%;background:#febc2e"></span><span style="width:9px;height:9px;border-radius:50%;background:#28c840"></span><span style="margin-left:8px;opacity:.78">mint-workstation · Cinnamon Desktop (1920×1080)</span></div>'
+      + '<div style="padding:16px 18px;font-size:12.5px;line-height:1.55;color:rgba(255,255,255,.84)">'
+      + '<div style="font-weight:650;font-size:13.5px;margin-bottom:6px;color:#fff">Simulated Remote Desktop</div>'
+      + '<div>Use the <b>Tools</b> pill to switch <b>Quality</b>, toggle <b>Touchpad / Direct</b>, zoom, send <b>Ctrl+Alt+Del</b>, or enter <b>Fullscreen</b>.</div>'
+      + '<div style="margin-top:10px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.35);font-family:var(--mo);font-size:11px;color:#93e6b3">$ x11vnc -display :0 -rfbauth ... · E2EE tunnel active</div>'
+      + '</div></div></div>'
+      + '<div style="height:34px;flex:none;background:rgba(10,14,20,.92);border-top:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:11.5px">'
+      + '<div style="display:flex;align-items:center;gap:10px"><span style="padding:3px 9px;border-radius:6px;background:rgba(77,141,255,.22);color:#9cc2ff;font-weight:600">Menu</span><span style="opacity:.78">Terminal</span><span style="opacity:.78">Files</span><span style="opacity:.78">Firefox</span></div>'
+      + '<div style="display:flex;align-items:center;gap:10px;opacity:.8"><span>100%</span><span>17:15</span></div>'
+      + '</div></div>';
+    setTimeout(() => this.dispatchEvent(new CustomEvent('connect')), 250);
+  }
+  sendKey() {}
+  sendCtrlAltDel() {}
+  clipboardPasteFrom() {}
+  disconnect() { this.dispatchEvent(new CustomEvent('disconnect', { detail: { clean: true } })); }
+}
+class E2EEClient {}
+class E2EERelayTransport {}
+
+// Procedural wallpapers rendered once to an image.
+function R(s){return function(){s=s*16807%2147483647;return (s-1)/2147483646}}
+function mf(id,c,seed,fx,fy,k){return '<filter id="'+id+'" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="1000"><feTurbulence type="fractalNoise" baseFrequency="'+fx+' '+fy+'" numOctaves="4" seed="'+seed+'" result="n"/><feColorMatrix in="n" values="0 0 0 0 '+c[0]+' 0 0 0 0 '+c[1]+' 0 0 0 0 '+c[2]+' '+k+' 0 0 0 -'+(k*.4).toFixed(2)+'" result="m"/><feComposite in="m" in2="SourceAlpha" operator="in"/></filter>'}
+var VF='<linearGradient id="vf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>';
+function band(id,y,h,o){return '<rect x="0" y="'+y+'" width="1600" height="'+h+'" fill="url(#vf)" filter="url(#'+id+')" opacity="'+o+'"/>'}
+function ridge(r,y0,amp,step,jit,f){f=f||1;var a=r()*6,b=r()*6,c=r()*6,p='M-20 1010L-20 '+y0;for(var x=-20;x<=1640;x+=step){var y=y0+amp*(.55*Math.sin(x*.0034*f+a)+.3*Math.sin(x*.0105*f+b)+.15*Math.sin(x*.031*f+c))+(r()-.5)*jit;p+='L'+x+' '+y.toFixed(1)}return p+'L1640 1010Z'}
+function stars(r,n,ym){var s='';for(var i=0;i<n;i++)s+='<circle cx="'+(r()*1600|0)+'" cy="'+(r()*ym|0)+'" r="'+(.4+r()*1.2).toFixed(1)+'" fill="#fff" opacity="'+(.25+r()*.65).toFixed(2)+'"/>';return s}
+function lin(id,a,b,c){return '<linearGradient id="'+id+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+a+'"/><stop offset=".62" stop-color="'+b+'"/><stop offset="1" stop-color="'+c+'"/></linearGradient>'}
+function glow(id,c,o){return '<radialGradient id="'+id+'"><stop offset="0" stop-color="'+c+'" stop-opacity="'+o+'"/><stop offset="1" stop-color="'+c+'" stop-opacity="0"/></radialGradient>'}
+function peaks(d){var r=R(11),c=d?['#27374f','#1b2842','#111b30','#09101e']:['#a8bcd6','#8ea6c5','#6e89ab','#4c6889'];
+var df=lin('sk',d?'#050914':'#a9c6e6',d?'#13233f':'#e4ebf3',d?'#33486a':'#f6e6d6')+glow('mn',d?'#dfe8ff':'#fff1cf',d?.5:.9)+VF+mf('m1',d?[.7,.8,.95]:[1,1,1],3,.0026,.008,2.4)+mf('m2',d?[.6,.72,.9]:[1,.99,.97],8,.003,.01,2.6);
+return [df,'<rect width="1600" height="1000" fill="url(#sk)"/>'+(d?stars(r,170,520):'')+'<circle cx="1180" cy="'+(d?230:430)+'" r="'+(d?240:320)+'" fill="url(#mn)"/>'+(d?'<circle cx="1180" cy="230" r="44" fill="#f2f0e4"/>':'')+'<path d="'+ridge(r,500,120,26,16)+'" fill="'+c[0]+'"/>'+band('m1',470,300,d?.5:.7)+'<path d="'+ridge(r,640,100,22,14)+'" fill="'+c[1]+'"/>'+band('m2',600,280,d?.55:.75)+'<path d="'+ridge(r,770,80,18,12)+'" fill="'+c[2]+'"/>'+band('m1',760,240,d?.45:.65)+'<path d="'+ridge(r,880,60,14,10)+'" fill="'+c[3]+'"/>']}
+function dunes(d){var r=R(5),c=d?['#3a4c72','#2c3c5e','#1f2c48','#131c33']:['#ecd0a8','#e0b887','#cc9b66','#a97c48'],b='';
+var df=lin('sk',d?'#070b16':'#f2d9b9',d?'#18223c':'#f7e3c7',d?'#2c3a5b':'#fbefd9')+glow('mn',d?'#cfd9ff':'#fff3d2',d?.4:.95)+'<linearGradient id="sh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="'+(d?.4:.22)+'"/></linearGradient>';
+[[560,120,.5],[680,110,.6],[800,90,.75],[900,70,.9]].forEach(function(z,i){var p=ridge(r,z[0],z[1],20,0,z[2]);b+='<path d="'+p+'" fill="'+c[i]+'"/><path d="'+p+'" fill="url(#sh)"/>'});
+return [df,'<rect width="1600" height="1000" fill="url(#sk)"/>'+(d?stars(r,120,420):'')+'<circle cx="1100" cy="'+(d?250:470)+'" r="'+(d?220:340)+'" fill="url(#mn)"/>'+b]}
+function coast(d){var r=R(9),df=lin('sk',d?'#0a1224':'#8fb8de',d?'#2a3558':'#dfe9f2',d?'#7a5a62':'#f7e8d5')+lin('sea',d?'#2a3a58':'#8fb2cc',d?'#10203a':'#5f8aab',d?'#060d1a':'#3f6788')+glow('mn',d?'#ffcfa0':'#fff4d6',d?.65:.95)+VF+mf('cl',d?[.85,.7,.72]:[1,1,1],4,.0016,.012,2.3)+mf('sf',d?[.55,.65,.85]:[1,1,1],9,.002,.13,2.1)+'<filter id="bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>';
+return [df,'<rect width="1600" height="560" fill="url(#sk)"/>'+(d?stars(r,90,260):'')+'<circle cx="1000" cy="540" r="'+(d?260:330)+'" fill="url(#mn)"/>'+band('cl',40,420,d?.55:.85)+'<path d="'+ridge(r,548,26,30,8,.4)+'" fill="'+(d?'#0b1424':'#7f9bb8')+'" transform="translate(0,-4)"/><rect y="556" width="1600" height="444" fill="url(#sea)"/>'+band('sf',556,444,d?.35:.45)+'<ellipse cx="1000" cy="780" rx="70" ry="230" fill="'+(d?'#ffc890':'#fff6dd')+'" opacity=".4" filter="url(#bl)"/>']}
+function city(d){var r=R(21),df='<filter id="bk" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="3.5"/></filter><filter id="bo" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="2"/></filter>'+lin('sk',d?'#03050a':'#c9d4e2',d?'#0b1224':'#e4eaf2',d?'#1a2440':'#f1f4f8'),s='<rect width="1600" height="1000" fill="url(#sk)"/><g filter="url(#bk)">';
+for(var x=-20;x<1640;){var w=50+r()*110,h=160+r()*420;s+='<rect x="'+x+'" y="'+(760-h)+'" width="'+w+'" height="'+(h+240)+'" fill="'+(d?'#0a101f':'#b7c2d3')+'"/>';for(var k=0;k<h/26;k++)if(r()>.55)s+='<rect x="'+(x+6+r()*(w-18))+'" y="'+(770-h+k*24)+'" width="7" height="9" fill="'+(d?(r()>.5?'#ffcf7a':'#9fd2ff'):'#fff')+'" opacity="'+(d?.5+r()*.4:.7)+'"/>';x+=w+r()*14}
+s+='</g><g filter="url(#bo)">';var cs=d?['#ffb454','#ff7a59','#5ac8fa','#ffe08a','#8ab4ff']:['#ffffff','#fff3d8','#e6f0ff'];
+for(var i=0;i<80;i++){var rr=12+r()*58;s+='<circle cx="'+(r()*1600|0)+'" cy="'+(420+r()*540|0)+'" r="'+rr.toFixed(0)+'" fill="'+cs[r()*cs.length|0]+'" opacity="'+(d?.12+r()*.34:.25+r()*.4).toFixed(2)+'"/>'}
+return [df,s+'</g>']}
+function pines(r,y,hh,n,col){var s='';for(var i=0;i<n;i++){var x=r()*1700-50,h=hh*(.6+r()*.7),w=h*.3;for(var t=0;t<4;t++){var ty=y-h+t*h*.2,tw=w*(.35+t*.22);s+='<path d="M'+x.toFixed(0)+' '+ty.toFixed(0)+'L'+(x+tw).toFixed(0)+' '+(ty+h*.34).toFixed(0)+'L'+(x-tw).toFixed(0)+' '+(ty+h*.34).toFixed(0)+'Z" fill="'+col+'"/>'}}return s+'<rect x="0" y="'+y+'" width="1600" height="'+(1000-y)+'" fill="'+col+'"/>'}
+function forest(d){var r=R(31),c=d?['#13302f','#0e2425','#091819','#050d0e']:['#9bbcae','#7ea597','#5c8878','#3c6657'];
+var df=lin('sk',d?'#050c10':'#c4d9d4',d?'#12303a':'#e5eeea',d?'#2c5258':'#f3f1e6')+glow('mn',d?'#dfeee8':'#fff6d8',d?.45:.9)+VF+mf('m1',d?[.7,.85,.85]:[1,1,1],6,.0028,.009,2.5)+mf('m2',d?[.6,.8,.8]:[1,1,.98],12,.0032,.01,2.6);
+return [df,'<rect width="1600" height="1000" fill="url(#sk)"/>'+(d?stars(r,110,360):'')+'<circle cx="420" cy="'+(d?200:380)+'" r="'+(d?220:300)+'" fill="url(#mn)"/>'+pines(r,560,250,34,c[0])+band('m1',470,300,d?.55:.75)+pines(r,700,300,26,c[1])+band('m2',600,280,d?.55:.7)+pines(r,830,360,18,c[2])+band('m1',740,240,d?.4:.55)+pines(r,950,420,12,c[3])]}
+function gen(k,d,cb){var s=({p:peaks,d:dunes,c:coast,y:city,f:forest})[k](d);
+var g='<filter id="gr" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="1000"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="2"/><feColorMatrix values=".33 .33 .33 0 0 .33 .33 .33 0 0 .33 .33 .33 0 0 0 0 0 0 1"/></filter>';
+var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1280" height="800"><defs>'+s[0]+g+'</defs>'+s[1]+'<rect width="1600" height="1000" filter="url(#gr)" opacity="'+(d?.1:.06)+'" style="mix-blend-mode:overlay"/></svg>';
+var im=new Image();im.onload=function(){var c=document.createElement('canvas');c.width=1280;c.height=800;c.getContext('2d').drawImage(im,0,0,1280,800);try{cb(c.toDataURL('image/jpeg',.84))}catch(e){}};im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)}
+
+
+
+
+
+
+const RELAY_HOST = document.querySelector('meta[name="rdx-relay-host"]')?.content || '';
+let RELAY_TX = null;
+let RELAY_SAS = '';
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const FA = ['mon', 'term', 'user', 'shield', 'dash', 'home', 'srv', 'cpu', 'mem'];
+const ico = (n, x = '') => `<svg class="i${FA.includes(n) ? ' fa' : ''}"${x ? ` style="${x}"` : ''}><use href="#${n}"/></svg>`;
+const wsurl = p => { const u = new URL(p, location.href); u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:'; return u.href; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fb = (b, d = 1) => { if (!b && b !== 0) return '—'; if (b >= 1e12) return (b / 1e12).toFixed(d) + ' TB'; if (b >= 1e9) return (b / 1e9).toFixed(b >= 1e10 ? 0 : d) + ' GB'; if (b >= 1e6) return (b / 1e6).toFixed(0) + ' MB'; return Math.round(b / 1e3) + ' KB'; };
+const rate = b => b >= 1e6 ? [(b / 1e6).toFixed(1), 'MB/s'] : [Math.round(b / 1e3), 'KB/s'];
+const fup = s => { s = Math.floor(s || 0); const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return d ? `${d}d ${h}h ${m}m` : h ? `${h}h ${m}m` : `${m}m`; };
+const ago = ts => { const s = Math.max(0, Date.now() / 1000 - ts); if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago'; if (s < 86400) return Math.floor(s / 3600) + ' h ago'; return Math.floor(s / 86400) + ' d ago'; };
+const greet = () => { const h = new Date().getHours(); return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
+
+/* PWA safe-area flags */
+const isStandalone = navigator.standalone || window.matchMedia?.('(display-mode: standalone)')?.matches;
+if (isStandalone) document.documentElement.dataset.pwa = 'standalone';
+if (navigator.standalone) document.documentElement.dataset.iosPwa = '1';
+
+/* E2EE WebSocket adapter for noVNC */
+const NativeWS = window.WebSocket;
+window.WebSocket = function(url, protocols) {
+  if (typeof url === 'string' && url.startsWith('rdx-e2ee://') && RELAY_TX) {
+    return RELAY_TX.createVncSocket();
+  }
+  return protocols !== undefined ? new NativeWS(url, protocols) : new NativeWS(url);
+};
+window.WebSocket.prototype = NativeWS.prototype;
+window.WebSocket.CONNECTING = 0; window.WebSocket.OPEN = 1; window.WebSocket.CLOSING = 2; window.WebSocket.CLOSED = 3;
+
+/* Base64url helpers for WebAuthn */
+const b64uToBuf = s => {
+  const pad = '='.repeat((4 - (s.length % 4)) % 4);
+  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/') + pad);
+  return Uint8Array.from(bin, c => c.charCodeAt(0)).buffer;
+};
+const bufToB64u = buf => {
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+
+/* ---------------- Preferences ---------------- */
+const D = {
+  t: 'au', ac: '#4d8dff', atint: 's', sat: 1.6, wp: 0, wpv: 0, dim: 18, bl: 16, gs: 'r', r: 1, den: 1,
+  fs: 13, cur: 'b', sw: 1.7, sb: 'l', ifont: 'g', mot: true, tbg: 'g',
+  rec: true, clip: true, qual: 'balanced', pad: 'direct', dtbPos: 'top',
+};
+let P = { ...D };
+try { P = { ...D, ...JSON.parse(localStorage.getItem('rdx.prefs') || '{}') }; } catch {}
+let saveT;
+function savePrefs() {
+  try { localStorage.setItem('rdx.prefs', JSON.stringify(P)); } catch {}
+  clearTimeout(saveT);
+  saveT = setTimeout(() => { if (S.auth === 'app') api('prefs', { method: 'PUT', body: P }).catch(() => {}); }, 600);
+}
+
+const AC = [
+  ['Cobalt', '#4d8dff'], ['Indigo', '#6e6aff'], ['Emerald', '#30d158'], ['Teal', '#2ec4b6'],
+  ['Rose', '#ff4d6d'], ['Amber', '#ff9f0a'], ['Violet', '#a855f7'], ['Slate', '#64748b'],
+];
+const WPK = [['Peaks', 'p'], ['Dunes', 'd'], ['Coast', 'c'], ['City', 'y'], ['Forest', 'f']];
+const SOL = 5, UPI = 6;
+const FN = {
+  g: "'Geist','Inter',-apple-system,'Segoe UI',sans-serif",
+  i: "'Inter',-apple-system,'Segoe UI',sans-serif",
+  s: "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,sans-serif",
+};
+const GA = { c: 0.14, r: 0.42, f: 0.68 };
+const eff = () => P.t === 'au' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'lt' : 'dk') : P.t;
+const onc = h => { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 165 ? '#10141c' : '#ffffff'; };
+
+/* ---------------- Device / Layout ---------------- */
+let DV = 'dt';
+const coarse = () => matchMedia('(pointer:coarse)').matches;
+function calcDV() {
+  const fr = $('#app');
+  const w = (fr && fr.clientWidth) ? fr.clientWidth : innerWidth;
+  const h = (fr && fr.clientHeight) ? fr.clientHeight : innerHeight;
+  if (w > h && w < 940 && h <= 540) return 'pl';
+  if (w < 700) return 'pp';
+  if (h > w && w < 1050) return 'tp';
+  if (w < 900) return 'tl';
+  return (coarse() && w < 1100) ? 'tl' : 'dt';
+}
+const mob = () => DV === 'pp' || DV === 'tp';
+const touch = () => coarse() || DV !== 'dt';
+const WS = ['rd', 'tm'];
+
+/* ---------------- State ---------------- */
+const S = {
+  auth: 'boot', user: null, view: 'ov', hs: 'o', pfc: 'ap', pfp: '',
+  sys: null, rtt: [], events: [], terms: [], tab: null,
+  sessions: [], trusted: [], history: [], services: [], diag: null, pa: null,
+  mfa: { enabled: false, backup_codes_remaining: 0, setup: null, backupCodes: null },
+  passkeys: [], shortcuts: [], shortcutSuggestions: [], monitors: [],
+  dlg: null, off: false, mfaTicket: '', mods: { ctrl: 0, alt: 0, shift: 0, sup: 0 },
+  msg: '', sc: false, sbOpen: false, tbExp: false,
+};
+
+const NAV_GROUPS = [
+  ['WORKSPACE', [['ov', 'dash', 'Overview'], ['rd', 'mon', 'Remote desktop'], ['tm', 'term', 'Terminal']]],
+  ['SYSTEM', [['mo', 'act', 'Monitoring'], ['pa', 'globe', 'Public access']]],
+  ['ACCOUNT', [['sd', 'devices', 'Sessions & devices'], ['se', 'shield', 'Security'], ['pf', 'set', 'Preferences']]],
+];
+const VIEWS = {
+  ov: 'Overview', rd: 'Remote desktop', tm: 'Terminal', mo: 'Monitoring',
+  pa: 'Public access', sd: 'Sessions & devices', se: 'Security', pf: 'Preferences', pr: 'Profile',
+};
+
+const MOCK = {
+  authed: true,
+  user: { id: 1, username: 'dex', display: 'Dexter', role: 'owner', avatar_v: 0 },
+  pa: { enabled: false, mode: 'relay', active_method: 'Private Only', host_id: 'rdx-7f9a2c', host_fingerprint: 'SHA256:9f4b2c...8a1e', public_url: '', relay_url: 'https://relay.remotelydex.local', relay_connected: false, network_type: 'cgnat', public_ip: '203.0.113.42', local_ip: '192.168.1.18', ddns_provider: 'none', ddns_domain: '', ddns_providers: [{ id: 'none', name: 'None' }, { id: 'duckdns', name: 'DuckDNS' }, { id: 'freedns', name: 'FreeDNS' }], honest_notes: ['Public Access is OFF by default; Tailscale/LAN access works independently.', 'E2EE Relay traffic is encrypted end-to-end with AES-256-GCM; the relay cannot see your screen or passwords.', 'Login + MFA/Passkey is always required even if a public URL is shared.'] },
+  mfa: { enabled: false, backup_codes_remaining: 8, setup: null, backupCodes: null },
+  passkeys: [{ id: 1, name: 'MacBook Pro Touch ID', created: Date.now()/1000 - 86400*5 }],
+  shortcuts: [{ id: 1, name: 'VS Code', cmd: 'code', icon: 'term' }, { id: 2, name: 'Firefox', cmd: 'firefox', icon: 'globe' }],
+  shortcutSuggestions: [{ label: 'Files', cmd: 'nemo', icon: 'hdd' }, { label: 'System Monitor', cmd: 'gnome-system-monitor', icon: 'act' }],
+  sessions: [{ id: 1, current: true, label: 'Chrome on Linux', ip: '192.168.1.18', seen: Date.now()/1000 - 5 }],
+  trusted: [{ id: 1, name: 'iPad Pro Safari', label: 'iPad Pro Safari', ip: '100.88.14.22', created: Date.now()/1000 - 86400*2, seen: Date.now()/1000 - 3600 }],
+  history: [
+    { id: 1, username: 'dex', ip: '192.168.1.18', label: 'Chrome on Linux', method: 'password', conn_type: 'Local / Direct', outcome: 'success', ok: true, ts: Date.now()/1000 - 1800 },
+    { id: 2, username: 'dex', ip: '100.88.14.22', label: 'iPad Pro Safari', method: 'passkey', conn_type: 'Tailscale VPN', outcome: 'success', ok: true, ts: Date.now()/1000 - 86400 },
+  ],
+  events: [
+    { id: 1, kind: 'login', msg: 'Signed in from Chrome on Linux', ts: Date.now()/1000 - 1800 },
+    { id: 2, kind: 'desktop', msg: 'Desktop profile set to balanced', ts: Date.now()/1000 - 5400 },
+    { id: 3, kind: 'security', msg: 'Host Ed25519 identity key verified', ts: Date.now()/1000 - 14400 },
+  ],
+  services: [
+    { name: 'remotelydex', description: 'RemotelyDEX Server', state: 'active', active: true, sub: 'running' },
+    { name: 'x11vnc', description: 'X11 VNC Display', state: 'active', active: true, sub: 'running' },
+    { name: 'tailscaled', description: 'Tailscale VPN', state: 'active', active: true, sub: 'running' },
+    { name: 'ssh', description: 'OpenSSH Daemon', state: 'active', active: true, sub: 'running' },
+  ],
+  procs: [
+    { pid: 1420, name: 'python3 (remotelydex)', cpu: 3.4, mem: 288e6, user: 'dex' },
+    { pid: 2104, name: 'x11vnc', cpu: 5.2, mem: 336e6, user: 'dex' },
+    { pid: 3318, name: 'firefox', cpu: 7.8, mem: 2.32e9, user: 'dex' },
+    { pid: 4012, name: 'code', cpu: 2.6, mem: 1.47e9, user: 'dex' },
+  ],
+  terms: [{ id: 't1', name: 'bash — ~' }],
+  cpuH: [16, 18, 22, 19, 17, 21, 18, 20, 19, 17, 22, 19],
+  rxH: [310e3, 390e3, 410e3, 380e3, 440e3, 420e3, 405e3, 420e3],
+  txH: [95e3, 110e3, 128e3, 104e3, 118e3, 115e3, 108e3, 115e3],
+};
+async function api(path, { method = 'GET', body, raw } = {}) {
+  const p = String(path).split('?')[0];
+  if (p === 'state') return { authed: MOCK.authed, setup: false, user: { ...MOCK.user, prefs: P }, public_access: MOCK.pa };
+  if (p === 'login') { MOCK.authed = true; return { ok: true }; }
+  if (p === 'logout') { MOCK.authed = false; return { ok: true }; }
+  if (p === 'ping') return { ok: true, ts: Date.now() };
+  if (p === 'prefs') { if (method === 'PUT' && body) Object.assign(P, body); return P; }
+  if (p === 'system') {
+    const c = Math.max(8, Math.min(48, Math.round(18 + Math.sin(Date.now()/3000) * 6)));
+    MOCK.cpuH = [...MOCK.cpuH.slice(1), c];
+    return {
+      x_ok: true, hostname: 'mint-workstation', os: 'Linux Mint 22', kernel: '6.8.0-45-generic', arch: 'x86_64',
+      uptime: 194280, ip: '192.168.1.18', cores: 4, temp: 49,
+      cpu_now: c, cpu: MOCK.cpuH, per_core: [c - 2, c + 4, Math.max(4, c - 5), c + 1],
+      load: [0.64, 0.58, 0.49],
+      mem: { total: 16e9, used: 6.4e9, cached: 3.1e9, swap_total: 4e9, swap_used: 200e6 },
+      rx_now: 420e3, tx_now: 115e3, rx: MOCK.rxH, tx: MOCK.txH,
+      disks: [
+        { mount: '/', fs: 'ext4', total: 512e9, used: 184e9 },
+        { mount: '/home', fs: 'ext4', total: 1000e9, used: 410e9 },
+      ],
+      procs: MOCK.procs,
+      vpn: { active: true, vpn_detected: true, interfaces: ['tailscale0'], iface: 'tailscale0', ip: '100.88.14.9' },
+      audio: { available: true, muted: false, vol: 68 },
+      desktop: { running: true, clients: 1, profile: P.qual || 'balanced' },
+      terminals: MOCK.terms.length,
+      terms: MOCK.terms.length,
+    };
+  }
+  if (p === 'events') return MOCK.events;
+  if (p === 'services') return { services: MOCK.services };
+  if (p === 'processes') return { processes: MOCK.procs };
+  if (p === 'diagnostics') return { x11_available: true, x11vnc_installed: true, python_version: '3.11.9 / FastAPI', vpn: { interfaces: ['tailscale0'] }, public_access_enabled: MOCK.pa.enabled };
+  if (p === 'sessions') return MOCK.sessions;
+  if (p === 'trusted' || p === 'trusted-devices') return MOCK.trusted;
+  if (p === 'history' || p === 'login-history') return MOCK.history;
+  if (p === 'mfa' || p === 'mfa/status') return { enabled: MOCK.mfa.enabled, backup_codes_remaining: MOCK.mfa.backup_codes_remaining };
+  if (p === 'mfa/setup') return { secret: 'JBSWY3DPEHPK3PXP', otpauth_uri: 'otpauth://totp/RemotelyDEX:dex?secret=JBSWY3DPEHPK3PXP&issuer=RemotelyDEX' };
+  if (p === 'mfa/enable') { MOCK.mfa.enabled = true; MOCK.mfa.backup_codes_remaining = 6; return { backup_codes: ['RDX4-8291', 'RDX7-1042', 'RDX9-5518', 'RDX2-3390', 'RDX6-7412', 'RDX1-9904'] }; }
+  if (p === 'mfa/disable') { MOCK.mfa.enabled = false; MOCK.mfa.backup_codes_remaining = 0; return { ok: true }; }
+  if (p === 'passkeys' || p === 'webauthn/credentials') return MOCK.passkeys;
+  if (p === 'shortcuts') return { shortcuts: MOCK.shortcuts, suggestions: MOCK.shortcutSuggestions };
+  if (p === 'public_access' || p === 'public-access') {
+    if (method === 'PUT' && body) Object.assign(MOCK.pa, body, { public_url: body.enabled ? 'https://relay.remotelydex.local/r/' + MOCK.pa.host_id : '' });
+    return MOCK.pa;
+  }
+  if (p === 'public-access/diagnose') return { recommended_strategy: 'Relay (CGNAT)', summary: 'CGNAT detected on carrier link; E2EE Relay is recommended for zero-port-forwarding access.', local_ipv4: '192.168.1.18', public_ipv4: '203.0.113.42', cgnat_likely: true };
+  if (p === 'desktop/monitors') return { monitors: [{ id: 0, name: 'eDP-1', width: 1920, height: 1080, primary: true }], profile: P.qual || 'balanced' };
+  if (p === 'desktop/profile') { if (body?.profile) P.qual = body.profile; return { ok: true, profile: P.qual }; }
+  if (p === 'terminals') return MOCK.terms;
+  if (p === 'profile' && method === 'PUT' && body) { Object.assign(MOCK.user, { display: body.display || MOCK.user.display, username: body.username || MOCK.user.username }); return { ok: true, user: MOCK.user }; }
+  if (p === 'power/token') return { token: 'preview-token' };
+  if (p === 'power' || p === 'lock' || p === 'audio' || p === 'logout') return { ok: true };
+  return { ok: true };
+}
+
+/* ---------------- Toast & Modals ---------------- */
+let toastT;
+function toast(msg, bad = false) {
+  let t = $('.toast');
+  if (!t) { t = document.createElement('div'); $('.fr')?.appendChild(t); }
+  t.className = 'gp toast' + (bad ? ' bad' : '');
+  t.textContent = msg;
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t?.remove(), 3200);
+}
+
+function openDlg(d) { S.dlg = d; renderModal(); }
+function closeDlg() { S.dlg = null; $('#rdx-mod')?.remove(); }
+
+/* ---------------- Wallpaper & Theme ---------------- */
+const WC = {}, WPP = {};
+const wk = i => i + (eff() === 'dk' ? 'd' : 'l');
+function needWp(i, cb) {
+  const k = wk(i);
+  if (WC[k]) { cb && cb(); return; }
+  if (WPP[k]) return;
+  WPP[k] = 1;
+  gen(WPK[i][1], eff() === 'dk', u => {
+    WC[k] = u;
+    $$(`[data-wk="${k}"]`).forEach(e => e.style.setProperty('--c', `url(${u})`));
+    cb && cb();
+  });
+}
+
+const BRAND_DARK_URI = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20width%3D%2264%22%20height%3D%2264%22%20fill%3D%22none%22%3E%0A%20%20%3C%21--%20Monitor%20Frame%20--%3E%0A%20%20%3Cpath%20d%3D%22M38%2011H14C11.2386%2011%209%2013.2386%209%2016V38C9%2040.7614%2011.2386%2043%2014%2043H50C52.7614%2043%2055%2040.7614%2055%2038V28%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%223.25%22%20stroke-linecap%3D%22round%22/%3E%0A%0A%20%20%3C%21--%20Concentric%20Top-Right%20Broadcast%20Waves%20--%3E%0A%20%20%3Ccircle%20cx%3D%2244%22%20cy%3D%2223%22%20r%3D%222%22%20fill%3D%22%23FFFFFF%22/%3E%0A%20%20%3Cpath%20d%3D%22M44%2017.5C47.0376%2017.5%2049.5%2019.9624%2049.5%2023%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22/%3E%0A%20%20%3Cpath%20d%3D%22M44%2011.5C50.3513%2011.5%2055.5%2016.6487%2055.5%2023%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22/%3E%0A%0A%20%20%3C%21--%20Pedestal%20Stand%20--%3E%0A%20%20%3Cpath%20d%3D%22M32%2043V52M21%2052H43%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%223.25%22%20stroke-linecap%3D%22round%22/%3E%0A%0A%20%20%3C%21--%20Terminal%20Prompt%20%28%3E_%29%20--%3E%0A%20%20%3Cpath%20d%3D%22M18%2021.5L24.5%2027L18%2032.5%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%223.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%0A%20%20%3Cline%20x1%3D%2229.5%22%20y1%3D%2232.5%22%20x2%3D%2238%22%20y2%3D%2232.5%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%223.25%22%20stroke-linecap%3D%22round%22/%3E%0A%3C/svg%3E';
+const BRAND_LIGHT_URI = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20width%3D%2264%22%20height%3D%2264%22%20fill%3D%22none%22%3E%0A%20%20%3C%21--%20Monitor%20Frame%20--%3E%0A%20%20%3Cpath%20d%3D%22M38%2011H14C11.2386%2011%209%2013.2386%209%2016V38C9%2040.7614%2011.2386%2043%2014%2043H50C52.7614%2043%2055%2040.7614%2055%2038V28%22%20stroke%3D%22%23000000%22%20stroke-width%3D%223.25%22%20stroke-linecap%3D%22round%22/%3E%0A%0A%20%20%3C%21--%20Concentric%20Top-Right%20Broadcast%20Waves%20--%3E%0A%20%20%3Ccircle%20cx%3D%2244%22%20cy%3D%2223%22%20r%3D%222%22%20fill%3D%22%23000000%22/%3E%0A%20%20%3Cpath%20d%3D%22M44%2017.5C47.0376%2017.5%2049.5%2019.9624%2049.5%2023%22%20stroke%3D%22%23000000%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22/%3E%0A%20%20%3Cpath%20d%3D%22M44%2011.5C50.3513%2011.5%2055.5%2016.6487%2055.5%2023%22%20stroke%3D%22%23000000%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22/%3E%0A%0A%20%20%3C%21--%20Pedestal%20Stand%20--%3E%0A%20%20%3Cpath%20d%3D%22M32%2043V52M21%2052H43%22%20stroke%3D%22%23000000%22%20stroke-width%3D%223.25%22%20stroke-linecap%3D%22round%22/%3E%0A%0A%20%20%3C%21--%20Terminal%20Prompt%20%28%3E_%29%20--%3E%0A%20%20%3Cpath%20d%3D%22M18%2021.5L24.5%2027L18%2032.5%22%20stroke%3D%22%23000000%22%20stroke-width%3D%223.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%0A%20%20%3Cline%20x1%3D%2229.5%22%20y1%3D%2232.5%22%20x2%3D%2238%22%20y2%3D%2232.5%22%20stroke%3D%22%23000000%22%20stroke-width%3D%223.25%22%20stroke-linecap%3D%22round%22/%3E%0A%3C/svg%3E';
+const brandSrc = () => eff() === 'lt' ? BRAND_LIGHT_URI : BRAND_DARK_URI;
+const brandImg = (cls = 'brand') => `<img class="${cls}" src="${brandSrc()}" alt="RemotelyDEX" width="64" height="64" decoding="async">`;
+
+function applyTheme() {
+  const light = eff() === 'lt';
+  const fr = $('#app');
+  document.body.classList.toggle('lt', light);
+  document.body.classList.toggle('dk', !light);
+  if (fr) {
+    fr.classList.toggle('lt', light);
+    fr.classList.toggle('dk', !light);
+    const isMob = mob();
+    const isNarrow = !isMob && DV !== 'pl' && fr.clientWidth > 0 && fr.clientWidth <= 899;
+    const isRail = !isMob && (DV === 'pl' ? true : (isNarrow ? !S.tbExp : P.sb === 'i'));
+    fr.classList.toggle('rail', isRail);
+    fr.classList.toggle('sb-open', isMob && !!S.sbOpen);
+    const appEl = $('.app', fr);
+    if (appEl) appEl.classList.toggle('sb-exp', isNarrow && !!S.tbExp);
+    const tog = $('.sb-tog', fr);
+    if (tog) {
+      tog.setAttribute('aria-expanded', String(isMob ? !!S.sbOpen : !isRail));
+      tog.setAttribute('aria-label', isMob ? 'Close navigation menu' : (isRail ? 'Expand sidebar' : 'Collapse sidebar'));
+      tog.setAttribute('title', isMob ? 'Close menu' : (isRail ? 'Expand sidebar' : 'Collapse sidebar'));
+    }
+    $$('.mob-nav-btn', fr).forEach(b => b.setAttribute('aria-expanded', String(!!S.sbOpen)));
+    fr.classList.toggle('nm', !P.mot);
+    const s = fr.style;
+    s.setProperty('--ac', P.ac);
+    s.setProperty('--on', onc(P.ac));
+    s.setProperty('--bl', P.bl + 'px');
+    s.setProperty('--r', P.r);
+    s.setProperty('--pd', P.den);
+    s.setProperty('--sw', P.sw);
+    s.setProperty('--fs', P.fs + 'px');
+    s.setProperty('--ga', GA[P.gs] ?? 0.42);
+    s.setProperty('--satf', P.sat ?? 1.6);
+    fr.classList.toggle('tint-s', P.atint === 's');
+    fr.classList.toggle('tint-v', P.atint === 'v');
+    if (RD_INST) RD_INST.syncPos();
+    s.setProperty('--ui', FN[P.ifont] || FN.g);
+    s.setProperty('--dim', (P.dim || 0) / 100);
+    if (P.wp === SOL) {
+      s.setProperty('--wp', 'none');
+      s.setProperty('--dim', '1');
+    } else if (P.wp === UPI && P.wpv) {
+      s.setProperty('--wp', `url(api/wallpaper?v=${P.wpv})`);
+    } else {
+      const idx = clamp(P.wp, 0, WPK.length - 1);
+      const k = wk(idx);
+      if (WC[k]) s.setProperty('--wp', `url(${WC[k]})`);
+      else needWp(idx, () => { const f = $('#app'); if (f && WC[k]) f.style.setProperty('--wp', `url(${WC[k]})`); });
+    }
+  }
+  const bsrc = brandSrc();
+  $$('img.brand').forEach(img => {
+    if (img.getAttribute('src') !== bsrc) img.setAttribute('src', bsrc);
+  });
+  const meta = $('meta[name="theme-color"]');
+  if (meta) meta.content = light ? '#dfe5ef' : '#07090e';
+}
+
+/* ---------------- Shared Builders ---------------- */
+let cid = 0;
+function area(a, h = 56, o = {}) {
+  a = a && a.length > 1 ? a : [0, 0];
+  const id = 'ga' + (cid++), n = a.length;
+  const p = a.map((v, i) => (i * 300 / (n - 1)).toFixed(1) + ',' + (h - clamp(v, 0, 100) * h / 100).toFixed(1)).join(' ');
+  return `<svg class="chart${o.fx ? ' fx' : ''}"${o.fx ? '' : ` style="height:${h}px"`} viewBox="0 0 300 ${h}" preserveAspectRatio="none">
+    <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--ac);stop-opacity:${o.op || .34}"/><stop offset="1" style="stop-color:var(--ac);stop-opacity:0"/></linearGradient></defs>
+    <g stroke="var(--sep)" vector-effect="non-scaling-stroke"><path d="M0 ${h * .25}H300M0 ${h * .5}H300M0 ${h * .75}H300"/></g>
+    <polygon points="0,${h} ${p} 300,${h}" fill="url(#${id})"/>
+    <polyline points="${p}" fill="none" stroke="var(--ac)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+  </svg>`;
+}
+const norm = a => { const m = Math.max(1, ...a) * 1.25; return a.map(v => v * 100 / m); };
+const donut = pct => `<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="var(--fill)" stroke-width="4.5"/><circle cx="18" cy="18" r="14" fill="none" stroke="var(--ac)" stroke-width="4.5" stroke-linecap="round" pathLength="100" stroke-dasharray="${pct} 100"/></svg>`;
+const cores = a => `<div class="cores">${(a && a.length ? a : [0, 0, 0, 0]).map(h => `<i style="--h:${clamp(h, 2, 100)}%"></i>`).join('')}</div>`;
+const card = (t, ic, meta, body, cls = '') => `<div class="gc cd ${cls}"><div class="ch">${ico(ic)}<b>${t}</b><em>${meta || ''}</em></div>${body}</div>`;
+const A = (a, v = '', k = '') => `data-a="${a}"${v !== '' ? ` data-v="${esc(v)}"` : ''}${k ? ` data-k="${k}"` : ''}`;
+const hdr = (t, sub, r = '') => `<div class="hd"><div><h2>${t}</h2>${sub ? `<p>${sub}</p>` : ''}</div><div class="hd-act">${r}</div></div>`;
+const seg = (k, o) => `<div class="sg">${o.map(([v, l]) => `<button class="${P[k] == v ? 'on' : ''}" ${A('pref', v, k)}>${l}</button>`).join('')}</div>`;
+const tgl = k => `<div class="s2${P[k] ? ' on' : ''}" ${A('tog', '', k)}><i></i></div>`;
+const prow = (t, d, c, h) => `<div class="pr${h ? ' h' : ''}"><div><b>${t}</b>${d ? `<em>${d}</em>` : ''}</div>${h ? `<div>${c}</div>` : c}</div>`;
+const rng = (k, mx) => `<input type="range" min="0" max="${mx}" value="${P[k]}" data-i="rng" data-k="${k}">`;
+const kc = a => `<span class="kc">${a.map(k => `<i>${k}</i>`).join('')}</span>`;
+const sws = () => `<div class="sw">${AC.map(([n, c]) => `<i class="${P.ac === c ? 'on' : ''}" style="--c:${c}" title="${n}" ${A('pref', c, 'ac')}>${P.ac === c ? ico('chk', 'color:' + onc(c)) : ''}</i>`).join('')}</div><div class="cust"><input type="color" value="${P.ac}" data-i="acc"><span>Custom color</span><code>${P.ac.toUpperCase()}</code></div>`;
+const wps = () => {
+  WPK.forEach((_, i) => needWp(i));
+  return `<div class="wp">${WPK.map((w, i) => {
+    const k = wk(i);
+    return `<div class="${P.wp === i ? 'on' : ''}" data-wk="${k}" style="--c:${WC[k] ? `url(${WC[k]})` : '#3a3f4a'}" ${A('pref', i, 'wp')}><small>${w[0]}</small></div>`;
+  }).join('')}<div class="sol${P.wp === SOL ? ' on' : ''}" ${A('pref', SOL, 'wp')}><small>Solid</small></div>${P.wpv ? `<div class="${P.wp === UPI ? 'on' : ''}" style="--c:url(api/wallpaper?v=${P.wpv})" ${A('pref', UPI, 'wp')}><small>Yours</small></div>` : ''}<div class="up" title="Upload wallpaper" ${A('wpup')}>${ico('up')}</div></div>${P.wpv ? `<span class="rm" ${A('wprm')}>Remove uploaded wallpaper</span>` : ''}`;
+};
+const avatarImg = u => u && u.avatar ? `<img src="api/profile/avatar?v=${u.avatar}" alt="">` : esc((u?.display || '?').trim().charAt(0).toUpperCase());
+const rtt = () => { const a = S.rtt.slice(-5).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : 0; };
+const statusPill = () => `<span class="gp st">${ico('wifi')}${S.off ? 'Offline' : 'Connected'} <em>${S.off ? '' : rtt() + ' ms'}</em></span>`;
+const AUD = () => S.sys?.audio || { available: false, muted: null };
+const mutLbl = () => AUD().available && AUD().muted ? 'Unmute' : 'Mute';
+const qa = () => `<div class="qg">${[['lock', 'Lock', 'lock'], ['vol', mutLbl(), 'mute'], ['moon', 'Sleep', 'sleep'], ['rst', 'Restart', 'restart'], ['pow', 'Shut down', 'shutdown'], ['log', 'Sign out', 'logout']].map(([i, l, a]) => `<div class="qb${a === 'mute' && !AUD().available ? ' na' : ''}" ${A('qa', a)}>${ico(i)}${l}</div>`).join('')}</div>`;
+const EVI = { login: 'log', terminal: 'term', power: 'pow', security: 'shield', action: 'lock', account: 'user', desktop: 'mon' };
+const evList = (n = 4) => S.events.length ? `<div class="tl2">${S.events.slice(0, n).map(e => `<div class="ar">${ico(EVI[e.kind] || 'clk')}<div><b>${esc(e.msg)}</b><em>${ago(e.ts)}</em></div></div>`).join('')}</div>` : `<div class="empty">No activity yet</div>`;
+const procs = n => {
+  const p = (S.sys?.procs || []).slice(0, n);
+  return `<div class="pt"><div class="th"><span>Process</span><span>CPU</span><span>Memory</span><span>PID</span></div>${p.map(x => `<div class="tr"><b>${esc(x.name)}</b><span style="display:flex;gap:9px;align-items:center"><u style="text-decoration:none;width:38px;color:var(--tx)">${x.cpu}%</u><div class="pb" style="flex:1"><i style="--w:${clamp(x.cpu * 3, 1, 100)}%"></i></div></span><span>${fb(x.mem)}</span><span>${x.pid}</span></div>`).join('') || '<div class="empty">Collecting data…</div>'}</div>`;
+};
+const sessRows = () => {
+  const s = S.sys, d = s?.desktop;
+  const dlab = d?.running ? `Active${d.clients ? ' · ' + d.clients + ' viewing' : ''}` : (d?.crashed ? 'Ended unexpectedly' : 'Not running');
+  return [['mon', 'Remote desktop', dlab, 'rd'], ['term', 'Terminals', `${s?.terminals || 0} running`, 'tm']];
+};
+const loader = `<div class="empty"><div class="spin" style="border-color:var(--sep);border-top-color:var(--tx)"></div>Loading…</div>`;
+const meter = pw => {
+  let s = 0;
+  if (pw.length >= 8) s++;
+  if (pw.length >= 12) s++;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) s++;
+  if (/\d/.test(pw) && /[^A-Za-z0-9]/.test(pw)) s++;
+  const c = ['#ff5a52', '#ff9f43', '#f2b740', '#34d27b'][Math.max(0, s - 1)];
+  return `<div class="meter">${[1, 2, 3, 4].map(i => `<i class="${i <= s && pw ? 'on' : ''}" style="--c:${c}"></i>`).join('')}</div>`;
+};
+const pwInp = (id, ph = '', ac = 'current-password', extra = '') =>
+  `<div class="pw-wrap"><input class="inp" id="${id}" type="password" placeholder="${esc(ph)}" autocomplete="${ac}" ${extra}><button type="button" class="pw-eye" tabindex="-1" title="Show or hide password" ${A('pwvis', id)}>${ico('eye')}</button></div>`;
+
+/* ---------------- Auth & Setup Views ---------------- */
+function authView(isSetup) {
+  return `<div class="auth"><div class="gl acard">
+    <div class="lgo">${brandImg()}</div>
+    <div><h2>${isSetup ? 'Set up RemotelyDEX' : (RELAY_HOST ? 'Connect via E2EE Relay' : 'Sign in to RemotelyDEX')}</h2>
+    <p>${isSetup ? 'Enter the one-time setup code shown by the installer (or run <code>--show-setup-secret</code> on the host).' : (RELAY_HOST ? `Authenticate to establish an end-to-end encrypted session with host <code>${esc(RELAY_HOST)}</code>.` : 'Access your computer’s desktop, terminal, and controls.')}</p></div>
+    <div class="form">
+      ${isSetup ? `<label class="fld2"><span>One-time setup code</span><input class="inp" id="au-sec" autocomplete="off" placeholder="Paste setup code"></label>` : ''}
+      ${isSetup ? `<label class="fld2"><span>Display name</span><input class="inp" id="au-dn" maxlength="40" placeholder="Your name"></label>` : ''}
+      <label class="fld2"><span>Username</span><input class="inp" id="au-un" maxlength="32" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="username"></label>
+      <label class="fld2"><span>Password</span>${pwInp('au-pw', '', isSetup ? 'new-password' : 'current-password')}</label>
+      ${!isSetup && S.mfaTicket ? `<label class="fld2"><span>Authenticator or backup code</span><input class="inp" id="au-totp" inputmode="numeric" maxlength="12" placeholder="6-digit code"></label>` : ''}
+      <div class="er" id="au-er"></div>
+      <button class="btn big" ${A(isSetup ? 'dosetup' : 'dologin')}>${isSetup ? 'Create account & sign in' : (S.mfaTicket ? 'Verify & sign in' : 'Sign in')}</button>
+      ${!isSetup && !RELAY_HOST && window.PublicKeyCredential ? `<button class="btn big sec" ${A('walogin')}>${ico('key')}Sign in with Passkey</button>` : ''}
+    </div>
+    ${!isSetup ? `<div class="nt">${RELAY_HOST ? 'Protected by Ed25519 host identity verification + AES-256-GCM end-to-end encryption.' : 'Your session uses HttpOnly SameSite cookies and origin validation.'}</div>` : ''}
+  </div></div>`;
+}
+
+/* ---------------- Desktop / Tablet Pages ---------------- */
+function ovD() {
+  const s = S.sys;
+  if (!s) return hdr('Overview', 'Connecting to host…', '') + loader;
+  const m = s.mem, usedP = Math.round(100 * m.used / Math.max(1, m.total)), d0 = s.disks[0];
+  const [rx, rxu] = rate(s.rx_now), [tx, txu] = rate(s.tx_now);
+  const dpct = d0 ? Math.round(100 * d0.used / d0.total) : 0;
+  const connBadge = RELAY_TX
+    ? `<span class="tag ok">Relay E2EE · SAS ${esc(RELAY_SAS)}</span>`
+    : (s.vpn?.vpn_detected ? `<span class="tag ok">Private VPN (${esc(s.vpn.interfaces.join(', ') || 'Tailscale')})</span>` : `<span class="tag ac">Local / Direct</span>`);
+  const paBadge = S.pa?.enabled ? `<span class="tag warn" ${A('go', 'pa')} style="cursor:pointer">Public ON</span>` : `<span class="tag" ${A('go', 'pa')} style="cursor:pointer">Public OFF</span>`;
+
+  return hdr('Overview', `${esc(s.hostname)} · ${esc(s.os)}`, `<div class="gp srch" ${A('cp')}>${ico('srch')}<span>Search or jump to…</span><kbd>⌘K</kbd></div>${connBadge}${paBadge}${statusPill()}<span class="btn" ${A('go', 'rd')}>${ico('mon')}Open desktop</span><div class="gp ib" title="Power options" ${A('power', 'shutdown')}>${ico('pow')}</div>`) +
+    `<div class="gd">` +
+    card('Computer', 'srv', s.x_ok ? 'X11 Ready' : 'Headless', `<div class="host">${esc(s.hostname)}</div><div class="dl"><div><span>Distribution</span><b>${esc(s.os)}</b></div><div><span>Kernel</span><b>${esc(s.kernel)}</b></div><div><span>Uptime</span><b>${fup(s.uptime)}</b></div><div><span>Address</span><b>${esc(s.ip || '—')}</b></div></div>`, 'g-cp') +
+    card('CPU', 'cpu', `${s.cores} core${s.cores === 1 ? '' : 's'}${s.temp ? ' · ' + s.temp + '°C' : ''}`, `<div style="display:flex;align-items:flex-end;justify-content:space-between"><div class="bn">${Math.round(s.cpu_now)}<i>%</i></div><small>Load ${s.load.map(x => x.toFixed(2)).join(' ')}</small></div>${area(s.cpu, 56, { fx: 1 })}${cores(s.per_core)}`, 'g-cu') +
+    card('Memory', 'mem', fb(m.total), `<div class="mm"><div class="dn1">${donut(usedP)}<b>${usedP}<i>%</i></b></div><div class="mt2"><div class="bn" style="font-size:25px">${(m.used / 1e9).toFixed(1)}<i>GB</i></div><small>used of ${fb(m.total)}</small></div></div><div class="lgd1"><div><i style="--c:var(--ac)"></i>Used<b>${fb(m.used)}</b></div><div><i style="--c:var(--t3)"></i>Cached<b>${fb(m.cached)}</b></div><div><i style="--c:var(--fill)"></i>Swap<b>${m.swap_total ? fb(m.swap_used) : '—'}</b></div></div>`, 'g-mm') +
+    card('Network', 'wifi', esc(s.ip || ''), `<div class="nr">${ico('adn')}<div class="nm2"><small>Download</small><b>${rx}<i>${rxu}</i></b></div>${area(norm(s.rx), 30, { op: .25 })}</div><div class="nr">${ico('aup')}<div class="nm2"><small>Upload</small><b>${tx}<i>${txu}</i></b></div>${area(norm(s.tx), 30, { op: .25 })}</div><div class="nr">${ico('act')}<div class="nm2"><small>Latency</small><b>${rtt()}<i>ms</i></b></div>${area(norm(S.rtt), 30, { op: .25 })}</div>`, 'g-nw') +
+    card('Storage', 'hdd', d0 ? `${esc(d0.mount)} · ${esc(d0.fs)}` : '', d0 ? `<div class="bn">${fb(d0.used, 0).replace(' ', '')}<i>of ${fb(d0.total, 0)}</i></div><div class="seg3"><i style="--c:var(--ac);width:${dpct}%"></i><i style="--c:var(--fill);flex:1"></i></div><div class="lgd1">${s.disks.map(x => `<div><i style="--c:var(--t3)"></i>${esc(x.mount)}<b>${Math.round(100 * x.used / x.total)}% · ${fb(x.total - x.used, 0)} free</b></div>`).join('')}</div>` : '<div class="empty">No disks found</div>', 'g-so') +
+    card('Quick actions', 'cmd', 'Host controls', `${qa()}`, 'g-qa') +
+    card('Sessions & Shortcuts', 'mon', `${sessRows().filter(r => !/Not running|^0 /.test(r[2])).length} running`, `<div class="rows">${sessRows().map(([i, t, st, g]) => `<div class="sr">${ico(i)}<div><b>${t}</b><em>${st}</em></div><span class="gp bt" ${A('go', g)}>Open</span></div>`).join('')}</div>${S.shortcuts.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:6px;border-top:1px solid var(--sep)">${S.shortcuts.map(x => `<span class="gp bt" style="height:28px;font-size:11.5px" ${A('launchsc', x.id)}>${ico('cmd')}${esc(x.name)}</span>`).join('')}</div>` : ''}`, 'g-se') +
+    card('Recent activity', 'clk', '', evList(4), 'g-ac') +
+    card('Top processes', 'act', 'Sorted by CPU', procs(6), 'g-pr') + `</div>`;
+}
+
+function moView() {
+  const s = S.sys;
+  if (!s) return hdr('Monitoring', 'Loading…') + loader;
+  const [rx, rxu] = rate(s.rx_now), [tx, txu] = rate(s.tx_now);
+  return hdr('Monitoring', 'Live host metrics, processes, services & diagnostics', `<span class="gp bt" ${A('rundiag')}>${ico('info')}Run diagnostics</span>`) +
+    `<div class="gd">` +
+    card('Network Activity', 'wifi', esc(s.ip || ''), `<div class="dl"><div><span>Download</span><b>${rx} ${rxu}</b></div><div><span>Upload</span><b>${tx} ${txu}</b></div><div><span>Latency</span><b>${rtt()} ms</b></div></div>${area(norm(s.rx), 48)}`, 'col-6') +
+    card('Storage Volumes', 'hdd', `${s.disks.length} mounted`, s.disks.map(d => {
+      const p = Math.round(100 * d.used / Math.max(1, d.total));
+      return `<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:12px"><b>${esc(d.mount)} (${esc(d.fs)})</b><span>${p}% · ${fb(d.total - d.used, 0)} free</span></div><div class="pb" style="margin-top:4px"><i style="--w:${p}%"></i></div></div>`;
+    }).join(''), 'col-6') +
+    card('Top Processes', 'act', 'Sorted by CPU', procs(8), 'col-6') +
+    card('System Services', 'srv', 'Read-only status', (S.services || []).map(sv => `<div class="sess">${ico('srv')}<div><b>${esc(sv.name)}</b><em>${esc(sv.description)}</em></div><span class="tag ${sv.state === 'active' ? 'ok' : ''}">${esc(sv.state)}</span></div>`).join('') || loader, 'col-6') +
+    card('System & Network Diagnostics', 'info', S.diag ? 'Updated' : 'Click Run diagnostics', S.diag
+      ? `<div class="dl">
+          <div><span>X11 Display</span><b>${S.diag.x11_available ? 'Available' : 'Not detected'}</b></div>
+          <div><span>x11vnc Binary</span><b>${S.diag.x11vnc_installed ? 'Installed' : 'Missing'}</b></div>
+          <div><span>Python / FastAPI</span><b>${esc(S.diag.python_version || '—')}</b></div>
+          <div><span>VPN Interfaces</span><b>${esc((S.diag.vpn?.interfaces || []).join(', ') || 'None')}</b></div>
+          <div><span>Public Access</span><b>${S.diag.public_access_enabled ? 'Enabled' : 'Disabled (Default)'}</b></div>
+        </div>`
+      : `<div class="empty">${ico('info')}<span>Run diagnostics to inspect X11, x11vnc, VPN interfaces, and host readiness.</span></div>`, 'col-12') +
+    `</div>`;
+}
+
+function paView() {
+  const pa = S.pa || { enabled: false, mode: 'auto', ddns_providers: [], honest_notes: [] };
+  const diag = pa.diagnostics || {};
+  return hdr('Public access', 'Optional browser access without VPN (OFF by default)', `<span class="gp bt" ${A('padiag')}>${ico('wifi')}Run network check</span>`) +
+    `<div class="gd">` +
+    card('Status & Public URL', 'globe', pa.enabled ? 'Enabled' : 'Disabled (Default)', `
+      <div class="row2 sp">
+        <div><b style="font-size:13.5px">Public Access is ${pa.enabled ? 'ON' : 'OFF'}</b><small>Private VPN (Tailscale) remains completely independent.</small></div>
+        <span class="tag ${pa.enabled ? 'warn' : 'ok'}">${pa.enabled ? esc(pa.active_method) : 'Private Only'}</span>
+      </div>
+      ${pa.public_url ? `<div class="dl"><div><span>Public URL</span><b><code>${esc(pa.public_url)}</code></b></div><div><span>Host E2EE Fingerprint</span><b><code>${esc(pa.host_fingerprint || '—')}</code></b></div></div>
+      <div class="row2"><span class="gp bt" ${A('copyurl', pa.public_url)}>${ico('clip')}Copy URL</span><a class="gp bt" href="${esc(pa.public_url)}" target="_blank" rel="noopener" style="text-decoration:none">${ico('globe')}Open portal</a></div>` : ''}
+      <small>URL alone never grants access — full login + MFA/Passkey is always required.</small>`, 'col-6') +
+    card('Network & CGNAT Diagnostics', 'act', diag.recommended_strategy || 'Not checked', `
+      ${diag.summary ? `<p style="margin:0;font-size:12.5px;line-height:1.5">${esc(diag.summary)}</p>` : '<div class="empty"><span>Click "Run network check" to inspect IPv4/IPv6, CGNAT, and Direct vs. Relay suitability.</span></div>'}
+      ${diag.local_ipv4 !== undefined ? `<div class="dl"><div><span>Local IPv4</span><b>${esc(diag.local_ipv4 || '—')}</b></div><div><span>Public IPv4</span><b>${esc(diag.public_ipv4 || 'Not detected')}</b></div><div><span>CGNAT Detected</span><b>${diag.cgnat_likely ? 'Yes (Relay recommended)' : 'No'}</b></div></div>` : ''}`, 'col-6') +
+    card('Guided Configuration', 'set', 'Requires password to save', `<div class="form">
+      <div class="pr h"><div><b>Enable Public Access</b><em>Off by default; turn on only if needed</em></div><div class="s2${pa.enabled ? ' on' : ''}" id="pa-en" ${A('patog')}><i></i></div></div>
+      <label class="fld2"><span>Connection strategy</span><select class="inp" id="pa-mode">
+        <option value="auto"${pa.mode === 'auto' ? ' selected' : ''}>Auto (Direct HTTPS first, E2EE Relay fallback)</option>
+        <option value="direct"${pa.mode === 'direct' ? ' selected' : ''}>Direct HTTPS (Reverse proxy + DDNS/Domain)</option>
+        <option value="relay"${pa.mode === 'relay' ? ' selected' : ''}>E2EE Relay (No router port forwarding needed)</option>
+      </select></label>
+      <label class="fld2"><span>Custom Domain or Dynamic DNS Hostname</span><input class="inp" id="pa-dom" value="${esc(pa.custom_domain || pa.ddns_domain || '')}" placeholder="myhost.duckdns.org"></label>
+      <label class="fld2"><span>Free Dynamic DNS Provider</span><select class="inp" id="pa-ddns">
+        ${(pa.ddns_providers || []).map(p => `<option value="${esc(p.id)}"${pa.ddns_provider === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}
+      </select></label>
+      <label class="fld2"><span>DDNS Update Token (optional)</span>${pwInp('pa-tok', pa.ddns_has_token ? 'Saved (leave blank to keep)' : 'Provider token', 'off')}</label>
+      <label class="fld2"><span>E2EE Relay Server URL</span><input class="inp" id="pa-rel" value="${esc(pa.relay_url || '')}" placeholder="https://relay.example.com"></label>
+      <label class="fld2"><span>Confirm your password to apply</span>${pwInp('pa-pw', '', 'current-password')}</label>
+      <div class="er" id="pa-er"></div>
+      <div class="row2"><button class="btn big" style="flex:1" ${A('pasave')}>Save Public Access</button>${pa.ddns_provider && pa.ddns_provider !== 'none' ? `<span class="gp bt" style="height:44px" ${A('paddns')}>Update DDNS</span>` : ''}</div>
+    </div>`, 'col-6') +
+    card('Infrastructure & Security Notes', 'info', 'Honest limitations', `
+      <ul style="margin:0;padding-left:18px;font-size:12.5px;color:var(--t2);display:flex;flex-direction:column;gap:8px;line-height:1.5">
+        ${(pa.honest_notes || []).map(n => `<li>${esc(n)}</li>`).join('')}
+      </ul>`, 'col-6') +
+    `</div>`;
+}
+
+function sdView() {
+  const dev = l => /iPhone|Android|iPad/.test(l) ? 'phone' : 'laptop';
+  return hdr('Sessions & devices', 'Active connections, trusted devices & login history', `<span class="gp bt" ${A('trustthis')}>${ico('shield')}Trust this browser</span>${S.sessions.length > 1 ? `<button class="btn r" ${A('revokeall')}>Sign out other devices</button>` : ''}`) +
+    `<div class="gd">` +
+    card('Active Login Sessions', 'laptop', `${S.sessions.length} active`, S.sessions.map(x => `<div class="sess">${ico(dev(x.label))}<div><b>${esc(x.label)}${x.current ? ' <span class="tag ac">This device</span>' : ''}</b><em>${esc(x.ip)} · active ${ago(x.seen)}</em></div>${x.current ? '' : `<span class="gp bt" ${A('revokesess', x.id)}>Sign out</span>`}</div>`).join('') || loader, 'col-6') +
+    card('Trusted Devices', 'shield', `${S.trusted.length} trusted`, S.trusted.length ? S.trusted.map(t => `<div class="sess">${ico('devices')}<div><b>${esc(t.name)}</b><em>${esc(t.ip)} · added ${ago(t.created)}</em></div><span class="gp bt" ${A('revoketrust', t.id)}>Revoke</span></div>`).join('') : '<div class="empty"><span>No trusted devices saved yet.</span></div>', 'col-6') +
+    card('Login History', 'clk', 'Recent attempts', S.history.length ? S.history.slice(0, 12).map(h => `<div class="sess">${ico('log')}<div><b>${esc(h.username)} · ${esc(h.label)} (${esc(h.method)})</b><em>${esc(h.ip)} · ${esc(h.conn_type)} · ${ago(h.ts)}</em></div><span class="tag ${h.outcome === 'success' ? 'ok' : 'bad'}">${esc(h.outcome)}</span></div>`).join('') : '<div class="empty"><span>No login records yet.</span></div>', 'col-12') +
+    `</div>`;
+}
+
+function seView() {
+  return hdr('Security', 'Password, Two-Factor Authentication (TOTP) & Passkeys') +
+    `<div class="gd">` +
+    card('Password', 'key', 'scrypt N=32768', `<div class="form">
+      <label class="fld2"><span>Current password</span>${pwInp('se-cur', '', 'current-password')}</label>
+      <label class="fld2"><span>New password</span>${pwInp('se-new', 'Minimum 8 characters', 'new-password', 'data-i="meter"')}</label>
+      <div id="se-meter">${meter('')}</div>
+      <label class="fld2"><span>Confirm new password</span>${pwInp('se-cf', '', 'new-password')}</label>
+      <div class="er" id="se-er"></div>
+      <button class="btn big" ${A('savepw')}>Update password</button>
+      <small>Changing your password signs out every other device.</small>
+    </div>`, 'col-4') +
+    card('Two-Factor Authentication', 'shield', S.mfa.enabled ? 'Enabled' : 'Disabled', `
+      ${S.mfa.enabled
+        ? `<p style="margin:0;font-size:12.5px">Authenticator app protection is active. Backup codes remaining: <b>${S.mfa.backup_codes_remaining}</b>.</p>
+           ${S.mfa.backupCodes ? `<div class="gc" style="padding:10px;font-family:var(--mono);font-size:12px">Save these one-time recovery codes:<br>${S.mfa.backupCodes.join('  ')}</div>` : ''}
+           <label class="fld2"><span>Password to disable MFA</span>${pwInp('mfa-dpw', '', 'current-password')}</label>
+           <button class="btn r" ${A('mfadisable')}>Disable MFA</button>`
+        : (S.mfa.setup?.secret
+            ? `<p style="margin:0;font-size:12.5px;color:var(--t2)">Add this secret to your authenticator app:</p>
+               <code style="display:block;font-size:12.5px;letter-spacing:.04em;word-break:break-all;background:var(--fill);padding:10px 12px;border-radius:10px;user-select:all">${esc(S.mfa.setup.secret)}</code>
+               <label class="fld2"><span>Enter 6-digit code to verify</span><input class="inp" id="mfa-code" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code"></label>
+               <div class="row2"><button class="btn" style="flex:1" ${A('mfaenable')}>Verify & Enable MFA</button><span class="gp bt" ${A('mfacancel')}>Cancel</span></div>`
+            : `<p style="margin:0;font-size:12.5px;color:var(--t2)">Protect your account with an authenticator app (RFC 6238 TOTP) and one-time recovery codes.</p>
+               <button class="btn" ${A('mfasetup')}>Set up Authenticator App</button>`)}`, 'col-4') +
+    card('Passkeys (WebAuthn)', 'key', `${S.passkeys.length} registered`, `
+      <p style="margin:0;font-size:12.5px;color:var(--t2)">Use Touch ID, Face ID, Windows Hello, or a hardware security key over HTTPS or localhost.</p>
+      ${S.passkeys.map(k => `<div class="sess">${ico('key')}<div><b>${esc(k.name)}</b><em>Added ${ago(k.created)}</em></div><span class="gp bt" ${A('delpk', k.id)}>Remove</span></div>`).join('')}
+      ${window.PublicKeyCredential ? `<button class="btn sec" ${A('addpk')}>${ico('plus')}Register new Passkey</button>` : '<small>WebAuthn requires HTTPS or localhost.</small>'}`, 'col-4') +
+    `</div>`;
+}
+
+function prView() {
+  const u = S.user;
+  return hdr('Profile', 'Your name, photo and username') +
+    `<div style="max-width:560px"><div class="gc cd"><div class="ch">${ico('user')}<b>Profile</b></div>
+      <div class="row2" style="gap:18px">
+        <div class="avb" ${A('avatar')}>${avatarImg(u)}<div class="ed">Change photo</div></div>
+        <div><div class="host">${esc(u.display)}</div><small style="margin-top:3px">@${esc(u.username)}</small>${u.avatar ? `<span class="rm" style="display:inline-block;margin-top:8px" ${A('avrm')}>Remove photo</span>` : ''}</div>
+      </div>
+      <div class="form">
+        <label class="fld2"><span>Display name</span><input class="inp" id="pf-dn" maxlength="40" value="${esc(u.display)}" autocomplete="off"></label>
+        <label class="fld2"><span>Username</span><input class="inp" id="pf-un" maxlength="32" value="${esc(u.username)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" data-i="un"></label>
+        <label class="fld2" id="pf-pwr" style="display:none"><span>Current password (needed to change username)</span>${pwInp('pf-pw', '', 'current-password')}</label>
+        <div class="er" id="pf-er"></div>
+        <button class="btn big" ${A('saveprof')}>Save changes</button>
+      </div>
+    </div></div>`;
+}
+
+const PC = [
+  ['ap', 'img', 'Appearance'], ['ui', 'set', 'Interface'], ['rm', 'mon', 'Remote'],
+  ['tm', 'term', 'Terminal'], ['sc', 'kbd', 'Shortcuts'], ['ab', 'info', 'About'],
+];
+function pfC(c) {
+  const T = [['dk', 'Dark'], ['lt', 'Light'], ['au', 'Auto']];
+  if (c === 'ap') return prow('Theme', 'Dark, light, or follow the system', seg('t', T)) + prow('Accent color', 'Used for selection and primary actions', sws()) + prow('Glass tint', 'Subtle accent wash across glass surfaces', seg('atint', [['n', 'None'], ['s', 'Subtle'], ['v', 'Vivid']])) + prow('Wallpaper', 'Pick a scene, solid surface, or upload a photo', wps()) + prow('Wallpaper dim', '', rng('dim', 70));
+  if (c === 'ui') return prow('Glass', 'Clear shows more of the wallpaper', seg('gs', [['c', 'Clear'], ['r', 'Regular'], ['f', 'Frosted']])) + prow('Blur', '', rng('bl', 44)) + prow('Vibrancy', 'Color saturation behind frosted glass', seg('sat', [[1.2, 'Natural'], [1.6, 'Rich'], [2.1, 'Vivid']])) + prow('Corners', '', seg('r', [[.5, 'Sharp'], [1, 'Soft'], [1.3, 'Round']])) + prow('Density', '', seg('den', [[.85, 'Compact'], [1, 'Comfy']])) + prow('Icon weight', '', seg('sw', [[1.4, 'Light'], [1.7, 'Regular'], [2.1, 'Bold']])) + prow('Interface font', '', seg('ifont', [['g', 'Geist'], ['i', 'Inter'], ['s', 'System']])) + prow('Animations', 'Subtle, short transitions', tgl('mot'), 1);
+  if (c === 'rm') return prow('Quality', 'Lower is faster on slow connections', seg('qual', [['low', 'Low Bandwidth'], ['balanced', 'Balanced'], ['high', 'High Quality']])) + prow('Touch control', 'How a touchscreen moves the mouse', seg('pad', [['direct', 'Direct touch'], ['pad', 'Touchpad']])) + prow('Toolbar dock', 'Edge where the floating desktop toolbar sits', seg('dtbPos', [['top', 'Top'], ['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right']])) + prow('Auto-reconnect', 'Retry when the connection drops', tgl('rec'), 1) + prow('Sync clipboard', 'Copy from the computer to this device', tgl('clip'), 1);
+  if (c === 'tm') return prow('Font size', '', seg('fs', [[11.5, 'Small'], [13, 'Medium'], [15, 'Large']])) + prow('Cursor', '', seg('cur', [['b', 'Block'], ['l', 'Bar']])) + prow('Background', '', seg('tbg', [['g', 'Glass'], ['s', 'Solid']]));
+  if (c === 'sc') return [['Command palette', ['⌘', 'K']], ['New terminal', ['Alt', 'T']], ['Close terminal', ['Alt', 'W']], ['Fullscreen', ['F11']]].map(x => prow(x[0], '', kc(x[1]), 1)).join('') +
+    `<div class="pr"><div><b>App Launch Shortcuts</b><em>Quick-launch apps on host desktop</em></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${S.shortcutSuggestions.map(sg => `<span class="gp bt" style="height:28px;font-size:11.5px" ${A('addsc', sg.cmd, sg.name)}>+ ${esc(sg.name)}</span>`).join('')}</div>
+    <div class="row2"><input class="inp" id="sc-name" placeholder="Label (e.g. Nemo)"><input class="inp" id="sc-cmd" placeholder="Command (e.g. nemo)"><button class="btn" ${A('createsc')}>Add</button></div>
+    ${S.shortcuts.map(x => `<div class="sess">${ico('cmd')}<div><b>${esc(x.name)}</b><em>${esc(x.cmd)}</em></div><span class="gp bt" ${A('delsc', x.id)}>Remove</span></div>`).join('')}</div>`;
+  return `<div class="dl"><div><span>Version</span><b>1.0.4</b></div><div><span>License</span><b>MIT · open source</b></div><div><span>Computer</span><b>${esc(S.sys?.hostname || '—')}</b></div></div><div style="display:flex;gap:8px;margin-top:8px"><span class="gp bt" ${A('resetp')}>${ico('rst')}Reset appearance</span></div>`;
+}
+function pfD() {
+  const t = PC.find(x => x[0] === S.pfc) || PC[0];
+  return hdr('Preferences', 'Changes apply instantly and sync to your account', `<span class="gp bt" ${A('resetp')}>${ico('rst')}Reset</span>`) +
+    `<div class="pgl"><div class="gc cats">${PC.map(x => `<div class="${x[0] === S.pfc ? 'on' : ''}" ${A('pfc', x[0])}>${ico(x[1])}${x[2]}</div>`).join('')}</div><div class="gc cd"><div class="ch"><b style="font-size:14px">${t[2]}</b></div><div>${pfC(S.pfc)}</div></div></div>`;
+}
+
+/* ---------------- Mobile Portrait Pages ---------------- */
+const lr = (ic, t, s, a, v = '', d = 0) => `<div class="lr${d ? ' d' : ''}" ${A(a, v)}>${ico(ic)}<div><b>${t}</b><em>${s}</em></div>${ico('chev')}</div>`;
+const mobNavBtn = () => `<button type="button" class="gp ib mob-nav-btn" ${A('mob-sb')} aria-label="Open navigation menu" aria-expanded="${!!S.sbOpen}" title="Navigation menu">${ico('sbar')}</button>`;
+const mtop = () => `<div class="mtop">${mobNavBtn()}<span class="lgo">${brandImg()}</span><div class="mtt"><b>${esc(S.sys?.hostname || 'RemotelyDEX')}</b><small>${S.off ? 'Offline' : 'Connected · ' + rtt() + ' ms'}</small></div><div class="gp ib" ${A('cp')}>${ico('srch')}</div><div class="gp ib" ${A('power', 'shutdown')}>${ico('pow')}</div></div>`;
+const ms = (ic, l, v, u, w) => `<div class="gc ms"><div class="ch">${ico(ic)}<b>${l}</b></div><div class="bn">${v}<i>${u}</i></div><div class="pb"><i style="--w:${clamp(w, 1, 100)}%"></i></div></div>`;
+
+function mOv() {
+  const s = S.sys;
+  if (!s) return mtop() + loader;
+  const m = s.mem, usedP = Math.round(100 * m.used / Math.max(1, m.total)), d0 = s.disks[0], [rx, rxu] = rate(s.rx_now), [tx, txu] = rate(s.tx_now);
+  const connTag = RELAY_TX ? `<span class="tag ok">Relay E2EE</span>` : (s.vpn?.vpn_detected ? `<span class="tag ok">VPN (${esc(s.vpn.interfaces[0] || 'Tailscale')})</span>` : `<span class="tag ac">Local / Direct</span>`);
+  const paTag = S.pa?.enabled ? `<span class="tag warn" ${A('go', 'pa')}>Public ON</span>` : `<span class="tag" ${A('go', 'pa')}>Public OFF</span>`;
+  let b = '';
+  if (S.hs === 'o') {
+    b = `<div class="gc ph">
+      <div class="row2" style="gap:6px;flex-wrap:wrap">${connTag}${paTag}</div>
+      <div class="up"><div><div class="big">${esc(s.os.replace(/ LTS$/, ''))}</div><small>Linux ${esc(s.kernel.split('-')[0])} · ${esc(s.arch)}</small></div><div style="text-align:right"><small>Uptime</small><div class="big">${fup(s.uptime).split(' ').slice(0, 2).join(' ')}</div></div></div>
+      <div class="mbtn p" ${A('go', 'rd')}>${ico('mon')}Open remote desktop</div>
+      <div class="two"><div class="gp mbtn s" ${A('go', 'tm')}>${ico('term')}Terminal</div><div class="gp mbtn s" ${A('go', 'mo')}>${ico('act')}Monitor</div></div>
+    </div>
+    <div class="two">
+      <div class="gc ms"><div class="ch">${ico('cpu')}<b>CPU</b><em>${s.cores}c</em></div><div class="bn">${Math.round(s.cpu_now)}<i>%</i></div>${area(s.cpu, 30, { op: .28 })}</div>
+      ${ms('mem', 'Memory', (m.used / 1e9).toFixed(1), `GB · ${usedP}%`, usedP)}
+      ${ms('hdd', 'Storage', d0 ? fb(d0.used, 0).replace(' GB', '') : '—', d0 ? 'GB' : '', d0 ? 100 * d0.used / d0.total : 0)}
+      <div class="gc ms"><div class="ch">${ico('wifi')}<b>Network</b></div><div class="bn" style="font-size:21px">${rx}<i>${rxu}</i></div><small>↑ ${tx} ${txu}</small></div>
+    </div>
+    <div class="qs">${[['lock', 'Lock', 'lock'], ['vol', mutLbl(), 'mute'], ['moon', 'Sleep', 'sleep'], ['rst', 'Restart', 'restart'], ['pow', 'Shut down', 'shutdown']].map(([i, l, a]) => `<div class="gc qb${a === 'mute' && !AUD().available ? ' na' : ''}" ${A('qa', a)}>${ico(i)}${l}</div>`).join('')}</div>
+    ${S.shortcuts.length ? `<div class="sec">App shortcuts</div><div class="qs-wrap">${S.shortcuts.map(x => `<div class="gc qb" ${A('launchsc', x.id)}>${ico('cmd')}${esc(x.name)}</div>`).join('')}</div>` : ''}`;
+  } else if (S.hs === 's') {
+    b = sessRows().map(([i, t, st, g]) => `<div class="gc mcard">${ico(i)}<div><b>${t}</b><em>${st}</em></div><span class="btn" ${A('go', g)}>Open</span></div>`).join('') + `<div class="sec">Recent activity</div><div class="gc cd">${evList(5)}</div>`;
+  } else {
+    b = `<div class="gc lst">${[['Hostname', s.hostname], ['Distribution', s.os], ['Kernel', s.kernel], ['Uptime', fup(s.uptime)], ['Memory', `${fb(m.used)} / ${fb(m.total)}`], ['Storage', d0 ? `${fb(d0.used, 0)} / ${fb(d0.total, 0)}` : '—'], ['Address', s.ip || '—']].map(x => `<div class="lr" style="min-height:44px"><div style="flex:1"><b style="font-weight:500">${x[0]}</b></div><span style="color:var(--t2);font-size:12.5px">${esc(x[1])}</span></div>`).join('')}</div><div class="sec">Top processes</div><div class="gc cd" style="padding:8px 14px">${procs(4)}</div>`;
+  }
+  return mtop() + seg('hs', [['o', 'Overview'], ['s', 'Sessions'], ['y', 'System']]).replace(/data-a="pref"/g, 'data-a="hs"') + b;
+}
+
+function mPf() {
+  if (S.pfp) {
+    const t = PC.find(x => x[0] === S.pfp);
+    return `<div class="mhd"><div class="gp ib" ${A('pfp', '')}>${ico('back')}</div><b>${t[2]}</b>${mobNavBtn()}</div><div class="mt"><h1>${t[2]}</h1></div><div class="gc cd">${pfC(S.pfp)}</div>`;
+  }
+  return `<div class="mhd">${mobNavBtn()}<b>Settings</b><span style="width:40px"></span></div><div class="mt"><h1>Settings</h1></div>
+    <div class="gc lst" style="padding:4px 14px"><div class="lr" style="min-height:70px" ${A('go', 'pr')}><div class="av" style="width:46px;height:46px;font-size:16px">${avatarImg(S.user)}</div><div><b>${esc(S.user.display)}</b><em>@${esc(S.user.username)} · Profile</em></div>${ico('chev')}</div></div>
+    <div class="gc lst">${PC.map(x => lr(x[1], x[2], '', 'pfp', x[0])).join('')}${lr('act', 'Monitoring', 'Processes, services & diagnostics', 'go', 'mo')}${lr('globe', 'Public access', S.pa?.enabled ? 'Enabled' : 'Off by default', 'go', 'pa')}${lr('devices', 'Sessions & devices', 'Active logins & trusted browsers', 'go', 'sd')}${lr('shield', 'Security', 'Password, MFA & Passkeys', 'go', 'se')}</div>
+    <div class="gc lst">${lr('log', 'Sign out', 'This device', 'logout', '', 1)}</div>`;
+}
+
+function pageHTML() {
+  const v = S.view;
+  if (mob()) {
+    if (v === 'ov') return mOv();
+    if (v === 'pf') return mPf();
+    if (v === 'pr') return `<div class="mhd"><div class="gp ib" ${A('go', 'pf')}>${ico('back')}</div><b>Profile</b>${mobNavBtn()}</div>` + prView();
+    if (v === 'se') return `<div class="mhd"><div class="gp ib" ${A('go', 'pf')}>${ico('back')}</div><b>Security</b>${mobNavBtn()}</div>` + seView();
+    if (v === 'sd') return `<div class="mhd"><div class="gp ib" ${A('go', 'pf')}>${ico('back')}</div><b>Sessions & devices</b>${mobNavBtn()}</div>` + sdView();
+    if (v === 'mo') return `<div class="mhd"><div class="gp ib" ${A('go', 'pf')}>${ico('back')}</div><b>Monitoring</b>${mobNavBtn()}</div>` + moView();
+    if (v === 'pa') return `<div class="mhd"><div class="gp ib" ${A('go', 'pf')}>${ico('back')}</div><b>Public access</b>${mobNavBtn()}</div>` + paView();
+    return '';
+  }
+  if (v === 'ov') return ovD();
+  if (v === 'mo') return moView();
+  if (v === 'pa') return paView();
+  if (v === 'sd') return sdView();
+  if (v === 'se') return seView();
+  if (v === 'pr') return prView();
+  if (v === 'pf') return pfD();
+  return '';
+}
+
+/* ---------------- Keys & Remote Desktop Controller ---------------- */
+const KS = { Esc: 0xFF1B, Tab: 0xFF09, Enter: 0xFF0D, Back: 0xFF08, Del: 0xFFFF, Left: 0xFF51, Up: 0xFF52, Right: 0xFF53, Down: 0xFF54, Home: 0xFF50, End: 0xFF57, PgUp: 0xFF55, PgDn: 0xFF56, Ctrl: 0xFFE3, Alt: 0xFFE9, Shift: 0xFFE1, Super: 0xFFEB };
+const KMAP = { Backspace: 'Back', Tab: 'Tab', Enter: 'Enter', Escape: 'Esc', Delete: 'Del', ArrowLeft: 'Left', ArrowUp: 'Up', ArrowRight: 'Right', ArrowDown: 'Down', Home: 'Home', End: 'End', PageUp: 'PgUp', PageDown: 'PgDn' };
+const MODS = { Ctrl: 'ctrl', Alt: 'alt', Shift: 'shift', Super: 'sup' };
+let kbTarget = null;
+const QUAL_MAP = { low: [3, 7], balanced: [6, 3], high: [9, 0] };
+
+class Pad {
+  constructor(r) {
+    this.r = r; this.el = $('.tpad', r.root); this.ring = $('.tap-ring', r.root);
+    this.x = 160; this.y = 120; this.lastUp = 0; this.drag = false;
+    this.bind();
+  }
+  canvas() { return this.r.mount.querySelector('canvas'); }
+  rect() { return this.canvas()?.getBoundingClientRect(); }
+  on() { return touch() && P.pad === 'pad' && this.r.state === 'connected' && S.view === 'rd'; }
+  sync() {
+    const on = this.on();
+    this.el.classList.toggle('on', on);
+    this.r.mount.style.cursor = on ? 'none' : '';
+    if (on) this.place();
+  }
+  off() { this.el.classList.remove('on'); this.r.mount.style.cursor = ''; }
+  ripple() {
+    if (!this.ring) return;
+    const s = this.r.stage.getBoundingClientRect(), c = this.rect(); if (!c) return;
+    this.ring.style.left = (c.left - s.left + this.x) + 'px';
+    this.ring.style.top = (c.top - s.top + this.y) + 'px';
+    this.ring.classList.add('on');
+    clearTimeout(this.ringT);
+    this.ringT = setTimeout(() => this.ring.classList.remove('on'), 280);
+  }
+  place() {
+    const s = this.r.stage.getBoundingClientRect(); let c = this.rect(); if (!c) return;
+    this.x = clamp(this.x, 0, c.width); this.y = clamp(this.y, 0, c.height);
+    const cx = c.left - s.left + this.x, cy = c.top - s.top + this.y;
+    if (this.r.z > 1) {
+      const M = 60, mx = (this.r.z - 1) * s.width, my = (this.r.z - 1) * s.height;
+      let dx = 0, dy = 0;
+      if (cx > s.width - M) dx = cx - (s.width - M); else if (cx < M) dx = cx - M;
+      if (cy > s.height - M) dy = cy - (s.height - M); else if (cy < M) dy = cy - M;
+      if (dx || dy) {
+        const p = this.r.pan; p.x = clamp(p.x + dx, 0, mx); p.y = clamp(p.y + dy, 0, my);
+        this.r.mount.style.transform = `translate(${-p.x}px,${-p.y}px)`;
+      }
+    }
+  }
+  fire(type, buttons = 0, button = 0) {
+    const c = this.canvas(), r = this.rect();
+    if (c && r) c.dispatchEvent(new MouseEvent(type, { clientX: r.left + this.x, clientY: r.top + this.y, button, buttons, bubbles: true, cancelable: true, view: window }));
+  }
+  click(btn) { const b = btn === 2 ? 2 : 1; this.fire('mousemove'); this.fire('mousedown', b, btn === 2 ? 2 : 0); this.fire('mouseup', 0, btn === 2 ? 2 : 0); }
+  wheel(dy, dx = 0) { const c = this.canvas(), r = this.rect(); if (c && r) c.dispatchEvent(new WheelEvent('wheel', { clientX: r.left + this.x, clientY: r.top + this.y, deltaX: dx, deltaY: dy, deltaMode: 0, bubbles: true, cancelable: true })); }
+  bind() {
+    const el = this.el; let st = null, lp = null;
+    const lpCancel = () => { if (lp) { clearTimeout(lp); lp = null; } };
+    el.addEventListener('touchstart', e => {
+      e.preventDefault(); const n = e.touches.length, now = Date.now();
+      if (n === 1) {
+        const t = e.touches[0];
+        st = { n: 1, x: t.clientX, y: t.clientY, t0: now, moved: 0, two: false, lp: false };
+        if (now - this.lastUp < 280) { this.drag = true; this.fire('mousedown', 1, 0); }
+        lp = setTimeout(() => { if (st && st.n === 1 && !st.two && st.moved < 12) { st.lp = true; this.ripple(); this.click(2); } }, 440);
+      } else if (n === 2) {
+        lpCancel();
+        st = { n: 2, x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2, t0: now, moved: 0, two: true };
+      }
+    }, { passive: false });
+    el.addEventListener('touchmove', e => {
+      e.preventDefault(); if (!st) return;
+      if (e.touches.length === 1 && !st.two) {
+        const t = e.touches[0], rawDx = t.clientX - st.x, rawDy = t.clientY - st.y;
+        const gain = Math.hypot(rawDx, rawDy) > 10 ? 2.1 : 1.35;
+        const dx = rawDx * gain, dy = rawDy * gain;
+        st.x = t.clientX; st.y = t.clientY; st.moved += Math.abs(rawDx) + Math.abs(rawDy);
+        if (st.moved > 10) lpCancel();
+        const c = this.rect(); if (!c) return;
+        this.x = clamp(this.x + dx, 0, c.width - 1); this.y = clamp(this.y + dy, 0, c.height - 1);
+        this.place(); this.fire('mousemove', this.drag ? 1 : 0);
+      } else if (e.touches.length === 2) {
+        const dx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - st.x;
+        const dy = (e.touches[0].clientY + e.touches[1].clientY) / 2 - st.y;
+        st.x += dx; st.y += dy; st.moved += Math.abs(dy) + Math.abs(dx); st.two = true;
+        if (dx || dy) this.wheel(-dy * 3, dx * 3);
+      }
+    }, { passive: false });
+    el.addEventListener('touchend', e => {
+      e.preventDefault(); if (!st) return; const now = Date.now();
+      if (this.drag) { this.fire('mouseup', 0, 0); this.drag = false; st = null; lpCancel(); return; }
+      if (st.moved < 8 && now - st.t0 < 260 && !st.lp) { if (st.two) { this.ripple(); this.click(2); } else { this.click(0); this.lastUp = now; } }
+      lpCancel(); if (e.touches.length === 0) st = null;
+    }, { passive: false });
+  }
+}
+
+class RemoteDesk {
+  constructor(root) {
+    this.root = root; this.rfb = null; this.state = 'idle'; this.tries = 0; this.manual = false; this.gen = 0; this.z = 1; this.pan = { x: 0, y: 0 };
+    root.innerHTML = `<div class="stage"><div class="mount"></div><div class="tpad"></div><div class="tap-ring"></div><div class="ovl on"></div></div>
+      <div class="dtb-nub pos-${P.dtbPos || 'top'}" id="dtb-nub" title="Show remote tools" ${A('rdbar')}>${ico('set')}<span>Tools</span></div>
+      <div class="dtb pos-${P.dtbPos || 'top'}" id="dtb">
+        <div class="dtb-l">
+          <div class="dtb-grip" id="dtb-grip" title="Drag to move toolbar to top, bottom, left, or right">${ico('grip')}</div>
+          <div class="gp ib" title="Back to Overview" ${A('go', 'ov')}>${ico('back')}</div>
+          <span class="gp st rs"></span>
+        </div>
+        <div class="dtb-c">
+          <span class="gp bt" style="height:30px;padding:0 10px;font-size:11.5px" ${A('rdqual')} title="Cycle quality">${esc(P.qual)}</span>
+          <span class="gp bt" style="height:30px;padding:0 10px;font-size:11.5px" ${A('rdpad')} title="Toggle touch mode">${P.pad === 'pad' ? 'Touchpad' : 'Direct'}</span>
+          <span class="gp bt" style="height:30px;padding:0 10px;font-size:11.5px" ${A('rdzoom')} title="Zoom">${this.z}×</span>
+        </div>
+        <div class="dtb-r">
+          <div class="gp ib" title="Virtual keys" ${A('rdkeys')}>${ico('kbd')}</div>
+          <div class="gp ib" title="Paste clipboard" ${A('rdpaste')}>${ico('paste')}</div>
+          <div class="gp ib" title="Send Ctrl+Alt+Del" ${A('rdcad')}>${ico('key')}</div>
+          <div class="gp ib" title="Move toolbar edge" ${A('rdpos')}>${ico('dock')}</div>
+          <div class="gp ib" title="Fullscreen" ${A('rdfull')}>${ico('full')}</div>
+          <div class="gp ib" title="Hide toolbar" ${A('rdhide')}>${ico('x')}</div>
+          <button class="btn r" ${A('rddisc')}>Disconnect</button>
+        </div>
+      </div>
+      <div class="dtb-keys" id="dtb-keys"><div class="chp">${['Esc', 'Tab', 'Ctrl', 'Alt', 'Super', 'Del'].map(k => `<i ${A('rk', k)}>${k}</i>`).join('')}<i ${A('rkb')}>Keyboard</i></div></div>`;
+    this.mount = $('.mount', root); this.ovl = $('.ovl', root); this.stage = $('.stage', root);
+    this.dtb = $('#dtb', root); this.nub = $('#dtb-nub', root); this.dtbKeys = $('#dtb-keys', root);
+    this.pad = new Pad(this);
+    new ResizeObserver(() => { if (this.state === 'connected') this.pad.sync(); }).observe(this.stage);
+    this.stage.addEventListener('mousemove', e => {
+      if (this.state !== 'connected' && this.state !== 'connecting') return;
+      const r = this.stage.getBoundingClientRect(), pos = P.dtbPos || 'top';
+      if ((pos === 'top' && e.clientY - r.top < 28) || (pos === 'bottom' && r.bottom - e.clientY < 28) ||
+          (pos === 'left' && e.clientX - r.left < 28) || (pos === 'right' && r.right - e.clientX < 28)) this.showToolbar();
+    });
+    this.dtb.addEventListener('mouseleave', () => { if (!this.dtb.classList.contains('dragging')) this.hideToolbarDelayed(); });
+    this._bindDrag();
+    this.setState('idle');
+  }
+  syncPos() {
+    const pos = P.dtbPos || 'top';
+    for (const el of [this.dtb, this.nub]) {
+      if (!el) continue;
+      el.classList.remove('pos-top', 'pos-bottom', 'pos-left', 'pos-right');
+      el.classList.add('pos-' + pos);
+    }
+  }
+  _bindDrag() {
+    const grip = $('#dtb-grip', this.root);
+    if (!grip) return;
+    let dragging = false;
+    grip.addEventListener('pointerdown', e => {
+      e.preventDefault(); dragging = true;
+      this.dtb.classList.add('dragging');
+      clearTimeout(this.tbT);
+      grip.setPointerCapture?.(e.pointerId);
+    });
+    const finish = e => {
+      if (!dragging) return;
+      dragging = false;
+      this.dtb.classList.remove('dragging');
+      const r = this.root.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / Math.max(1, r.width);
+      const ny = (e.clientY - r.top) / Math.max(1, r.height);
+      const d = { top: ny, bottom: 1 - ny, left: nx, right: 1 - nx };
+      const best = Object.entries(d).sort((a, b) => a[1] - b[1])[0][0];
+      if (best !== P.dtbPos) { P.dtbPos = best; savePrefs(); this.syncPos(); toast('Toolbar docked ' + best); }
+    };
+    grip.addEventListener('pointerup', finish);
+    grip.addEventListener('pointercancel', finish);
+  }
+  showToolbar() { this.dtb.classList.add('on'); this.nub.classList.add('hidden'); clearTimeout(this.tbT); }
+  hideToolbar() { clearTimeout(this.tbT); this.dtb.classList.remove('on'); this.nub.classList.remove('hidden'); }
+  hideToolbarDelayed() { clearTimeout(this.tbT); this.tbT = setTimeout(() => { if (!this.dtb.matches(':hover')) this.hideToolbar(); }, 2500); }
+  setState(st, msg = '') {
+    this.state = st;
+    const host = S.sys?.hostname || RELAY_HOST || 'computer';
+    const rs = $('.rs', this.root);
+    if (rs) rs.innerHTML = (st === 'connected' ? ico('wifi') : '') + (st === 'connected' ? `${esc(host)}${RELAY_TX ? ' · E2EE' : ''}` : st);
+    this.ovl.classList.toggle('on', st !== 'connected');
+    if (st === 'connecting') this.ovl.innerHTML = `<div class="box"><div class="spin"></div><b>Connecting to your desktop…</b></div>`;
+    else if (st === 'error') this.ovl.innerHTML = `<div class="box">${ico('mon')}<b>Desktop unavailable</b><p>${esc(msg)}</p><button class="btn" ${A('rdconn')}>Try again</button></div>`;
+    else if (st === 'idle' || st === 'closed') this.ovl.innerHTML = `<div class="box">${ico('mon')}<b>${st === 'closed' ? 'Session ended' : 'Remote desktop'}</b><p>Control the computer’s real desktop with adaptive quality, clipboard sync, and touch/trackpad controls.</p><button class="btn" ${A('rdconn')}>${st === 'closed' ? 'Reconnect' : 'Connect'}</button></div>`;
+    $$('.chp i', this.root).forEach(i => i.classList.toggle('on', !!S.mods[MODS[i.dataset.v]]));
+  }
+  async connect() {
+    if (this.rfb || this.state === 'connecting') return;
+    this.manual = false; const g = ++this.gen; this.setState('connecting');
+    try {
+      this.mount.innerHTML = '';
+      if (RELAY_TX) {
+        this.rfb = new RFB(this.mount, 'rdx-e2ee://desktop');
+        this.rfb.addEventListener('credentialsrequired', () => {
+          if (RELAY_TX._vncSock?._vncPassword) this.rfb.sendCredentials({ password: RELAY_TX._vncSock._vncPassword });
+        });
+      } else {
+        const r = await api('vnc/desktop/start', { method: 'POST', body: {} });
+        if (g !== this.gen) return;
+        this.rfb = new RFB(this.mount, wsurl('ws/vnc/desktop'), { credentials: { password: r.password || '' }, wsProtocols: ['binary'] });
+      }
+      const q = QUAL_MAP[P.qual] || QUAL_MAP.balanced;
+      this.rfb.scaleViewport = true; this.rfb.clipViewport = false; this.rfb.showDotCursor = false;
+      this.rfb.focusOnClick = true; this.rfb.background = '#050709';
+      this.rfb.qualityLevel = q[0]; this.rfb.compressionLevel = q[1];
+      this.rfb.addEventListener('connect', () => { this.tries = 0; this.setState('connected'); this.pad.sync(); if (!touch()) this.rfb.focus(); });
+      this.rfb.addEventListener('clipboard', e => { if (P.clip && e.detail?.text) navigator.clipboard?.writeText(e.detail.text).catch(() => {}); });
+      this.rfb.addEventListener('disconnect', e => {
+        this.rfb = null; if (g !== this.gen) return;
+        if (this.manual) return this.setState('closed');
+        if (P.rec && this.tries < 5 && S.view === 'rd') { this.tries++; this.setState('connecting'); setTimeout(() => this.connect(), 900 * this.tries); }
+        else this.setState(e.detail?.clean ? 'closed' : 'error', e.detail?.clean ? '' : 'The connection was lost.');
+      });
+      this.rfb.addEventListener('securityfailure', e => this.setState('error', 'Security check failed: ' + (e.detail?.reason || '')));
+    } catch (ex) {
+      this.setState('error', ex.message);
+    }
+  }
+  disconnect() {
+    this.manual = true; this.gen++;
+    if (this.rfb) { try { this.rfb.disconnect(); } catch {} this.rfb = null; }
+    this.pad.off(); this.setState('closed');
+    if (!RELAY_TX) api('vnc/desktop/stop', { method: 'POST', body: {} }).catch(() => {});
+  }
+  keyDown(name, down) { const ks = KS[name]; if (this.rfb && ks) this.rfb.sendKey(ks, null, down); }
+  modWrap(fn) {
+    const active = Object.entries(MODS).filter(([, k]) => S.mods[k]);
+    active.forEach(([n]) => this.keyDown(n, true));
+    fn();
+    active.reverse().forEach(([n]) => this.keyDown(n, false));
+    if (active.length) { Object.keys(S.mods).forEach(k => { S.mods[k] = 0; }); syncMods(); }
+  }
+  key(name) { if (this.rfb) this.modWrap(() => { this.keyDown(name, true); this.keyDown(name, false); }); }
+  char(ch) {
+    if (!this.rfb) return;
+    const cp = ch.codePointAt(0);
+    const ks = ch === '\n' ? KS.Enter : cp < 0x100 ? cp : 0x01000000 + cp;
+    this.modWrap(() => { this.rfb.sendKey(ks, null, true); this.rfb.sendKey(ks, null, false); });
+  }
+  text(s) { for (const ch of s) this.char(ch); }
+  zoom() {
+    this.z = this.z >= 3 ? 1 : this.z + 1;
+    if (this.z > 1 && P.pad !== 'pad' && touch()) { P.pad = 'pad'; savePrefs(); }
+    this.pan = { x: 0, y: 0 };
+    this.mount.style.cssText = this.z === 1 ? '' : `inset:auto;left:0;top:0;width:${this.z * 100}%;height:${this.z * 100}%;transform:translate(0,0);transform-origin:0 0`;
+    toast(this.z === 1 ? 'Fit to screen' : `Zoom ${this.z}×`);
+    setTimeout(() => this.pad.sync(), 120);
+  }
+}
+
+const kbin = $('#kbin') || document.body.appendChild(Object.assign(document.createElement('textarea'), { id: 'kbin' }));
+kbin.addEventListener('beforeinput', e => {
+  const t = kbTarget; if (!t) return; e.preventDefault();
+  if (e.inputType === 'insertText' && e.data) t.text(e.data);
+  else if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') t.key('Enter');
+  else if (e.inputType.startsWith('deleteContent')) t.key('Back');
+});
+kbin.addEventListener('keydown', e => {
+  const t = kbTarget; if (!t) return;
+  const n = KMAP[e.key];
+  if (n && !['Backspace', 'Enter'].includes(e.key)) { e.preventDefault(); t.key(n); }
+});
+function syncMods() { $$('.chp i[data-v]').forEach(i => i.classList.toggle('on', !!S.mods[MODS[i.dataset.v]])); }
+
+/* ---------------- Terminal Controller ---------------- */
+const TERM_INST = {};
+async function renderTerminal(root) {
+  if (!S.terms.length) {
+    try { S.terms = await api('terminals'); } catch { S.terms = []; }
+    if (!S.terms.length) {
+      try { const t = await api('terminals', { method: 'POST', body: {} }); S.terms = [t]; S.tab = t.id; } catch {}
+    } else if (!S.tab) S.tab = S.terms[0].id;
+  }
+  root.innerHTML = `<div class="tmtop">
+    ${mob() ? `<div class="gp ib" title="Back to Overview" ${A('go', 'ov')}>${ico('back')}</div>` : ''}
+    <div class="tabsw">
+      ${S.terms.map(t => `<div class="tb${t.id === S.tab ? ' on' : ''}" ${A('tmtab', t.id)}><span>${esc(t.name || t.title || 'Terminal')}</span><u title="Close" ${A('tmdel', t.id)}>${ico('x')}</u></div>`).join('')}
+      <span class="gp bt" style="height:32px;padding:0 12px" ${A('tmnew')}>${ico('plus')}New</span>
+    </div>
+  </div>
+  <div class="tm-stage"><div class="tmw on${P.tbg === 's' ? ' sol' : ''}" id="tm-mount"></div></div>
+  <div class="tkeys"><div class="chp">${['Esc', 'Tab', 'Ctrl', 'Alt', 'Up', 'Down', 'Left', 'Right'].map(k => `<i ${A('tkey', k)}>${k}</i>`).join('')}</div></div>`;
+  const st = $('#tm-mount', root);
+  if (!S.tab) return;
+  let inst = TERM_INST[S.tab];
+  if (!inst) {
+    const light = eff() === 'lt' && P.tbg === 's';
+    const term = new Terminal({
+      fontSize: P.fs, cursorStyle: P.cur === 'l' ? 'bar' : 'block',
+      theme: { background: 'rgba(0,0,0,0)', foreground: light ? '#1c2430' : '#e6ebf2', cursor: P.ac },
+      allowTransparency: true,
+    });
+    const fit = new FitAddon();
+    term.loadAddon(fit);
+    term.open(st);
+    fit.fit();
+    new ResizeObserver(() => { try { fit.fit(); } catch {} }).observe(st);
+    const ws = new WebSocket(wsurl(`ws/term/${S.tab}?cols=${term.cols}&rows=${term.rows}`));
+    ws.binaryType = 'arraybuffer';
+    ws.onmessage = ev => { if (ev.data instanceof ArrayBuffer) term.write(new Uint8Array(ev.data)); };
+    term.onData(d => { if (ws.readyState === 1) ws.send(new TextEncoder().encode(d)); });
+    term.onResize(({ cols, rows }) => { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'resize', cols, rows })); });
+    inst = { term, fit, ws };
+    TERM_INST[S.tab] = inst;
+  } else {
+    st.innerHTML = '';
+    inst.term.open(st);
+    inst.fit.fit();
+  }
+}
+
+/* ---------------- Main Render & Modals ---------------- */
+function syncHeaderLayer() {
+  const mainIn = $('#main-in'), mainHd = $('#main-hd'), ct = $('.ct');
+  if (!mainIn || !mainHd || !ct) return;
+  if (mob()) {
+    const existing = mainHd.querySelector('.hd');
+    if (existing) mainIn.prepend(existing);
+    mainHd.innerHTML = '';
+    mainHd.style.display = 'none';
+    ct.style.removeProperty('--hdh');
+    return;
+  }
+  const hd = mainIn.querySelector('.hd') || mainHd.querySelector('.hd');
+  if (hd) {
+    if (hd.parentElement !== mainHd) {
+      mainHd.innerHTML = '';
+      mainHd.appendChild(hd);
+    }
+    mainHd.style.display = '';
+    const hdh = (mainHd.offsetHeight || 84) + 'px';
+    if (ct.style.getPropertyValue('--hdh') !== hdh) ct.style.setProperty('--hdh', hdh);
+  } else {
+    mainHd.innerHTML = '';
+    mainHd.style.display = 'none';
+    ct.style.removeProperty('--hdh');
+  }
+}
+
+let RD_INST = null;
+let _renderedView = null;
+function render() {
+  DV = calcDV();
+  const root = $('#app');
+  root.classList.toggle('mob', mob());
+  root.classList.toggle('touch', touch());
+  root.classList.toggle('pl', DV === 'pl');
+
+  if (S.auth === 'boot') { _renderedView = null; root.innerHTML = `<div class="bgs wpi"></div><div class="bgs dimv"></div><div class="boot"><div class="spin"></div></div>`; applyTheme(); return; }
+  if (S.auth === 'setup' || S.auth === 'login') { _renderedView = null; root.innerHTML = `<div class="bgs wpi"></div><div class="bgs dimv"></div>` + authView(S.auth === 'setup'); applyTheme(); return; }
+
+  const isWs = WS.includes(S.view);
+  const prevMainIn = $('#main-in');
+  const preserveScroll = (_renderedView === S.view && !isWs && prevMainIn) ? prevMainIn.scrollTop : 0;
+  _renderedView = S.view;
+  root.classList.toggle('wsv', isWs);
+  root.innerHTML = `<div class="bgs wpi"></div><div class="bgs dimv"></div>
+    <div class="bd"><div class="sb-scrim" ${A('mob-sb-close')}></div><div class="app">
+      <aside class="gl sb" aria-label="Primary navigation">
+        <div class="logo"><span class="lgo">${brandImg()}</span><span class="lab">RemotelyDEX</span><button type="button" class="sb-tog" ${A('sb-tog')} aria-label="${mob() ? 'Close navigation menu' : (P.sb === 'i' ? 'Expand sidebar' : 'Collapse sidebar')}" aria-expanded="${mob() ? !!S.sbOpen : P.sb !== 'i'}" title="${mob() ? 'Close menu' : (P.sb === 'i' ? 'Expand sidebar' : 'Collapse sidebar')}">${ico(mob() ? 'x' : 'sbar')}</button></div>
+        ${NAV_GROUPS.map(([grp, items]) => `<div class="grl">${grp}</div>${items.map(([id, ic, lbl]) => `<div class="ni${S.view === id ? ' on' : ''}" ${A('go', id)} tabindex="0" role="button" aria-label="${esc(lbl)}" title="${esc(lbl)}" data-tip="${esc(lbl)}"${S.view === id ? ' aria-current="page"' : ''}>${ico(ic)}<span class="lab">${lbl}</span></div>`).join('')}`).join('')}
+        <div class="gap"></div>
+        <div class="usr" ${A('go', 'pr')} tabindex="0" role="button" aria-label="Profile" title="Profile" data-tip="Profile">
+          <div class="av">${avatarImg(S.user)}</div>
+          <div><b>${esc(S.user?.display || '')}</b><em>@${esc(S.user?.username || '')}</em></div>
+        </div>
+      </aside>
+      <main class="gl ct">
+        <div id="main-hd"></div>
+        <div class="in${isWs ? ' hide' : ''}" id="main-in">${isWs ? '' : pageHTML()}</div>
+        <div class="wk${S.view === 'rd' ? ' on' : ''}" id="w-rd"></div>
+        <div class="wk${S.view === 'tm' ? ' on' : ''}" id="w-tm"></div>
+      </main>
+    </div>
+    <nav class="gl mtb">
+      ${[['ov', 'dash', 'Home'], ['rd', 'mon', 'Desktop'], ['tm', 'term', 'Terminal'], ['pa', 'globe', 'Public'], ['pf', 'set', 'Settings']].map(([id, ic, lbl]) => `<div class="${S.view === id ? ' on' : ''}" ${A('go', id)}>${ico(ic)}<span>${lbl}</span></div>`).join('')}
+    </nav><div id="sb-tip" class="gl" role="tooltip" aria-hidden="true"></div></div>`;
+  syncHeaderLayer();
+  const mhd = $('#main-hd'), mct = $('.ct');
+  if (mhd && mct && typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => {
+      if (mhd.style.display !== 'none') mct.style.setProperty('--hdh', (mhd.offsetHeight || 84) + 'px');
+    }).observe(mhd);
+  }
+  applyTheme();
+
+  const mainIn = $('#main-in');
+  if (mainIn && preserveScroll > 0) {
+    mainIn.scrollTop = preserveScroll;
+    S.sc = preserveScroll > 12;
+    root.classList.toggle('sc', S.sc);
+  } else {
+    S.sc = false;
+    root.classList.remove('sc');
+  }
+  if (mainIn) {
+    let scRaf = 0;
+    mainIn.addEventListener('scroll', () => {
+      scrollQuiet = Date.now() + 2500;
+      if (scRaf) return;
+      scRaf = requestAnimationFrame(() => {
+        scRaf = 0;
+        const top = mainIn.scrollTop;
+        const next = S.sc ? top > 2 : top > 12;
+        if (next !== S.sc) { S.sc = next; root.classList.toggle('sc', next); }
+      });
+    }, { passive: true });
+  }
+  if (S.view === 'rd') {
+    const wrd = $('#w-rd');
+    if (!RD_INST || !wrd.hasChildNodes()) RD_INST = new RemoteDesk(wrd);
+  } else if (S.view === 'tm') {
+    renderTerminal($('#w-tm'));
+  }
+  if (S.dlg) renderModal();
+}
+
+function renderModal() {
+  $('#rdx-mod')?.remove();
+  if (!S.dlg) return;
+  const d = S.dlg;
+  const m = document.createElement('div');
+  m.id = 'rdx-mod';
+  if (d.type === 'cp') {
+    m.className = 'mod tp';
+    const items = [
+      ['mon', 'Open remote desktop', 'go', 'rd'],
+      ['term', 'Open terminal', 'go', 'tm'],
+      ['act', 'System monitoring', 'go', 'mo'],
+      ['globe', 'Public access settings', 'go', 'pa'],
+      ['devices', 'Sessions & trusted devices', 'go', 'sd'],
+      ['shield', 'Security, MFA & Passkeys', 'go', 'se'],
+      ['set', 'Preferences & appearance', 'go', 'pf'],
+      ['user', 'Edit profile', 'go', 'pr'],
+      ['lock', 'Lock computer', 'qa', 'lock'],
+    ];
+    m.innerHTML = `<div class="gl cpl"><div class="in2">${ico('srch')}<input id="cp-q" placeholder="Jump to view or action…" autofocus><kbd>ESC</kbd></div>
+      <div class="ct2">COMMANDS</div>
+      <div id="cp-list">${items.map(([ic, lbl, a, v]) => `<div class="ri" ${A(a, v)}>${ico(ic)}<span>${lbl}</span></div>`).join('')}</div>
+    </div>`;
+    m.addEventListener('click', e => { if (e.target === m) closeDlg(); });
+    const inp = $('#cp-q', m);
+    inp?.addEventListener('input', () => {
+      const q = inp.value.toLowerCase();
+      $$('.ri', m).forEach(r => { r.style.display = r.textContent.toLowerCase().includes(q) ? '' : 'none'; });
+    });
+    setTimeout(() => inp?.focus(), 20);
+  } else if (d.type === 'power') {
+    m.className = 'mod';
+    m.innerHTML = `<div class="gl dlg">
+      <div class="ico">${ico(d.action === 'restart' ? 'rst' : d.action === 'sleep' ? 'moon' : 'pow')}</div>
+      <h5>Confirm ${esc(d.action)}</h5>
+      <p>Enter your password to ${esc(d.action)} the host computer.</p>
+      <div class="form">${pwInp('pw-conf', 'Current password', 'current-password')}
+      <div class="er" id="pw-er"></div>
+      <div class="rw"><button class="btn r" ${A('confpower', d.action)}>Confirm ${esc(d.action)}</button><span class="gp bt" ${A('closedlg')}>Cancel</span></div></div>
+    </div>`;
+    m.addEventListener('click', e => { if (e.target === m) closeDlg(); });
+  }
+  $('#app')?.appendChild(m);
+}
+
+/* ---------------- Data Fetching ---------------- */
+let scrollQuiet = 0;
+async function refreshData() {
+  if (RELAY_HOST) return;
+  try {
+    const t0 = performance.now();
+    S.sys = await api('system');
+    S.rtt.push(Math.round(performance.now() - t0));
+    if (S.rtt.length > 20) S.rtt.shift();
+    S.off = false;
+  } catch { S.off = true; }
+  try { S.events = await api('events'); } catch {}
+  try { S.pa = await api('public-access'); } catch {}
+  if ((S.view === 'ov' || S.view === 'mo') && !S.dlg) {
+    const mainIn = $('#main-in');
+    if (!mainIn) { render(); return; }
+    const mainHd = $('#main-hd');
+    const stPill = mainHd?.querySelector('.st em');
+    if (stPill && !S.off) stPill.textContent = rtt() + ' ms';
+    if (Date.now() < scrollQuiet || mainIn.scrollTop > 0) return;
+    if (!mainIn.querySelector('.empty,.boot,.spin') && mainIn.children.length > 0) return;
+    if (mainIn.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+    mainIn.innerHTML = pageHTML();
+    syncHeaderLayer();
+  }
+}
+
+async function loadViewData(v) {
+  if (RELAY_HOST) return;
+  if (v === 'mo') {
+    S.services = (await api('services')).services || [];
+    S.diag = await api('diagnostics').catch(() => S.diag);
+  }
+  if (v === 'sd') {
+    S.sessions = await api('sessions');
+    S.trusted = await api('trusted-devices');
+    S.history = await api('login-history');
+  }
+  if (v === 'pa') { S.pa = await api('public-access'); }
+  if (v === 'se') {
+    const m = await api('mfa/status');
+    S.mfa = { ...S.mfa, ...m };
+    S.passkeys = await api('webauthn/credentials');
+  }
+  if (v === 'ov' || v === 'pf') {
+    const sc = await api('shortcuts');
+    S.shortcuts = sc.shortcuts || [];
+    S.shortcutSuggestions = sc.suggestions || [];
+  }
+}
+
+/* ---------------- Event Listeners ---------------- */
+function showSbTip(el) {
+  const tip = $('#sb-tip');
+  const app = $('#app');
+  if (!tip || !app || !app.classList.contains('rail') || mob()) return;
+  const txt = el?.dataset?.tip;
+  if (!txt) return;
+  const r = el.getBoundingClientRect();
+  tip.textContent = txt;
+  tip.style.left = (r.right + 10) + 'px';
+  tip.style.top = (r.top + r.height / 2) + 'px';
+  tip.setAttribute('aria-hidden', 'false');
+  tip.classList.add('on');
+}
+function hideSbTip() {
+  const tip = $('#sb-tip');
+  if (!tip) return;
+  tip.classList.remove('on');
+  tip.setAttribute('aria-hidden', 'true');
+}
+
+document.addEventListener('mouseover', e => {
+  const t = e.target.closest('.sb [data-tip]');
+  if (t) showSbTip(t);
+});
+document.addEventListener('mouseout', e => {
+  const t = e.target.closest('.sb [data-tip]');
+  if (t && !t.contains(e.relatedTarget)) hideSbTip();
+});
+document.addEventListener('focusin', e => {
+  const t = e.target.closest('.sb [data-tip]');
+  if (t) showSbTip(t);
+});
+document.addEventListener('focusout', e => {
+  const t = e.target.closest('.sb [data-tip]');
+  if (t) hideSbTip();
+});
+
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && S.auth === 'app') {
+    e.preventDefault();
+    if (S.dlg?.type === 'cp') closeDlg(); else openDlg({ type: 'cp' });
+  } else if (e.key === 'Escape') {
+    if (S.dlg) closeDlg();
+    else if (S.sbOpen) { S.sbOpen = false; applyTheme(); }
+  } else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-a][role="button"]')) {
+    e.preventDefault();
+    e.target.click();
+  }
+});
+
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset.i === 'rng') { P[el.dataset.k] = Number(el.value); savePrefs(); applyTheme(); }
+  if (el.dataset.i === 'acc') { P.ac = el.value; savePrefs(); applyTheme(); const c = el.parentElement?.querySelector('code'); if (c) c.textContent = el.value.toUpperCase(); }
+  if (el.dataset.i === 'meter') { const m = $('#se-meter'); if (m) m.innerHTML = meter(el.value); }
+  if (el.dataset.i === 'un') { const r = $('#pf-pwr'); if (r) r.style.display = el.value.trim() !== S.user?.username ? '' : 'none'; }
+});
+
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-a]');
+  if (!el) return;
+  const a = el.dataset.a, v = el.dataset.v, k = el.dataset.k;
+
+  if (a === 'closedlg') { closeDlg(); return; }
+  if (a === 'cp') { openDlg({ type: 'cp' }); return; }
+  if (a === 'sb-tog') {
+    const fr = $('#app');
+    if (mob()) { S.sbOpen = !S.sbOpen; applyTheme(); }
+    else if (fr && fr.clientWidth > 0 && fr.clientWidth <= 899) { S.tbExp = !S.tbExp; applyTheme(); hideSbTip(); setTimeout(syncHeaderLayer, 230); }
+    else { P.sb = P.sb === 'i' ? 'l' : 'i'; savePrefs(); applyTheme(); hideSbTip(); setTimeout(syncHeaderLayer, 230); }
+    return;
+  }
+  if (a === 'mob-sb') {
+    S.sbOpen = !S.sbOpen;
+    applyTheme();
+    if (S.sbOpen) setTimeout(() => $('.sb .sb-tog')?.focus(), 40);
+    return;
+  }
+  if (a === 'mob-sb-close') { S.sbOpen = false; applyTheme(); return; }
+  if (a === 'go') { _renderedView = null; if (v !== 'rd' && document.documentElement.classList.contains('fs')) { document.documentElement.classList.remove('fs'); try { if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {}); } catch {} } closeDlg(); S.sbOpen = false; hideSbTip(); S.view = v; S.pfp = ''; await loadViewData(v).catch(() => {}); render(); return; }
+  if (a === 'hs') { S.hs = v; render(); return; }
+  if (a === 'pfc') { S.pfc = v; render(); return; }
+  if (a === 'pfp') { _renderedView = null; S.pfp = v; render(); return; }
+  if (a === 'pref') { P[k] = isNaN(v) || String(v).startsWith('#') ? v : Number(v); savePrefs(); applyTheme(); render(); return; }
+  if (a === 'tog') { P[k] = !P[k]; savePrefs(); applyTheme(); render(); return; }
+  if (a === 'resetp') { P = { ...D }; savePrefs(); applyTheme(); render(); toast('Appearance reset'); return; }
+
+  if (a === 'wpup') {
+    const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
+    inp.onchange = async () => {
+      const f = inp.files?.[0]; if (!f) return;
+      try { const r = await api('wallpaper', { method: 'PUT', raw: f }); P.wpv = r.v; P.wp = UPI; savePrefs(); applyTheme(); render(); toast('Wallpaper updated'); }
+      catch (ex) { toast(ex.message, true); }
+    };
+    inp.click(); return;
+  }
+  if (a === 'wprm') { await api('wallpaper', { method: 'DELETE' }); P.wpv = 0; P.wp = 0; savePrefs(); applyTheme(); render(); return; }
+
+  if (a === 'avatar') {
+    const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
+    inp.onchange = async () => {
+      const f = inp.files?.[0]; if (!f) return;
+      try { const r = await api('profile/avatar', { method: 'PUT', raw: f }); S.user.avatar = r.avatar; render(); toast('Profile photo updated'); }
+      catch (ex) { toast(ex.message, true); }
+    };
+    inp.click(); return;
+  }
+  if (a === 'avrm') { await api('profile/avatar', { method: 'DELETE' }); S.user.avatar = 0; render(); toast('Profile photo removed'); return; }
+  if (a === 'saveprof') {
+    try {
+      const r = await api('profile', { method: 'PATCH', body: { display: $('#pf-dn').value, username: $('#pf-un').value, password: $('#pf-pw')?.value || '' } });
+      S.user = r.user; render(); toast('Profile saved');
+    } catch (ex) { const er = $('#pf-er'); if (er) er.textContent = ex.message; }
+    return;
+  }
+
+  if (a === 'dosetup') {
+    try {
+      await api('setup', { method: 'POST', body: { setup_secret: $('#au-sec').value, display: $('#au-dn').value, username: $('#au-un').value, password: $('#au-pw').value } });
+      await boot();
+    } catch (ex) { $('#au-er').textContent = ex.message; }
+    return;
+  }
+  if (a === 'dologin') {
+    try {
+      if (RELAY_HOST) {
+        if (!RELAY_TX) { RELAY_TX = new E2EERelayTransport(); RELAY_SAS = await RELAY_TX.connect(RELAY_HOST); }
+        const r = await RELAY_TX.authenticate($('#au-un').value, $('#au-pw').value, $('#au-totp')?.value || '');
+        if (r.mfa_required) { S.mfaTicket = 'relay-mfa'; render(); return; }
+        if (!r.ok) throw new Error(r.error || 'Authentication failed');
+        S.auth = 'app'; S.user = r.user; S.view = 'rd'; S.mfaTicket = ''; render(); return;
+      }
+      const body = { username: $('#au-un').value, password: $('#au-pw').value };
+      if (S.mfaTicket && $('#au-totp')) { body.mfa_ticket = S.mfaTicket; body.totp_code = $('#au-totp').value; }
+      const r = await api('login', { method: 'POST', body });
+      if (r.mfa_required) { S.mfaTicket = r.mfa_ticket; render(); return; }
+      S.mfaTicket = ''; await boot();
+    } catch (ex) { $('#au-er').textContent = ex.message; }
+    return;
+  }
+  if (a === 'walogin') {
+    try {
+      const opts = await api('webauthn/login/options', { method: 'POST', body: { username: $('#au-un')?.value || '' } });
+      opts.challenge = b64uToBuf(opts.challenge);
+      if (opts.allowCredentials) opts.allowCredentials = opts.allowCredentials.map(c => ({ ...c, id: b64uToBuf(c.id) }));
+      const cred = await navigator.credentials.get({ publicKey: opts });
+      await api('webauthn/login/verify', { method: 'POST', body: {
+        id: cred.id, rawId: bufToB64u(cred.rawId), type: cred.type,
+        response: { authenticatorData: bufToB64u(cred.response.authenticatorData), clientDataJSON: bufToB64u(cred.response.clientDataJSON), signature: bufToB64u(cred.response.signature), userHandle: cred.response.userHandle ? bufToB64u(cred.response.userHandle) : null },
+      } });
+      await boot();
+    } catch (ex) { $('#au-er').textContent = ex.message || 'Passkey sign-in failed'; }
+    return;
+  }
+  if (a === 'logout') { await api('logout', { method: 'POST' }); S.auth = 'login'; S.user = null; render(); return; }
+
+  if (a === 'qa') {
+    if (v === 'logout') { await api('logout', { method: 'POST' }); S.auth = 'login'; S.user = null; render(); return; }
+    if (v === 'lock' || v === 'mute') {
+      if (v === 'mute' && !AUD().available) return;
+      try { await api('action/' + v, { method: 'POST' }); await refreshData(); toast(v === 'lock' ? 'Computer locked' : 'Audio toggled'); }
+      catch (ex) { toast(ex.message, true); }
+      return;
+    }
+    openDlg({ type: 'power', action: v }); return;
+  }
+  if (a === 'power') { openDlg({ type: 'power', action: v || 'shutdown' }); return; }
+  if (a === 'confpower') {
+    try {
+      const pw = $('#pw-conf').value;
+      const tk = await api(`power/${v}/token`, { method: 'POST' });
+      await api(`power/${v}`, { method: 'POST', body: { password: pw, token: tk.token } });
+      closeDlg(); toast(`${v} requested`);
+    } catch (ex) { const er = $('#pw-er'); if (er) er.textContent = ex.message; }
+    return;
+  }
+
+  if (a === 'rundiag') { S.diag = await api('diagnostics'); render(); toast('Diagnostics updated'); return; }
+  if (a === 'padiag') { S.pa.diagnostics = await api('public-access/diagnose', { method: 'POST', body: {} }); render(); toast('Network check complete'); return; }
+  if (a === 'paddns') { try { await api('public-access/ddns-update', { method: 'POST' }); toast('DDNS update triggered'); } catch (ex) { toast(ex.message, true); } return; }
+  if (a === 'copyurl') { navigator.clipboard?.writeText(v).then(() => toast('Public URL copied')); return; }
+  if (a === 'patog') { el.classList.toggle('on'); return; }
+  if (a === 'pasave') {
+    try {
+      const enabled = $('#pa-en').classList.contains('on');
+      const dom = $('#pa-dom').value.trim();
+      const ddns = $('#pa-ddns').value;
+      const body = {
+        enabled, mode: $('#pa-mode').value, ddns_provider: ddns,
+        custom_domain: ddns === 'none' ? dom : '', ddns_domain: ddns !== 'none' ? dom : '',
+        relay_url: $('#pa-rel').value.trim(), password: $('#pa-pw').value,
+      };
+      if ($('#pa-tok').value) body.ddns_token = $('#pa-tok').value;
+      S.pa = await api('public-access', { method: 'PUT', body });
+      render(); toast('Public Access settings saved');
+    } catch (ex) { $('#pa-er').textContent = ex.message; }
+    return;
+  }
+
+  if (a === 'savepw') {
+    if ($('#se-new').value !== $('#se-cf').value) { $('#se-er').textContent = 'Passwords do not match'; return; }
+    try { await api('password', { method: 'POST', body: { current: $('#se-cur').value, new: $('#se-new').value } }); toast('Password updated'); }
+    catch (ex) { $('#se-er').textContent = ex.message; }
+    return;
+  }
+  if (a === 'mfasetup') { S.mfa.setup = await api('mfa/setup', { method: 'POST' }); render(); return; }
+  if (a === 'mfacancel') { S.mfa.setup = null; render(); return; }
+  if (a === 'mfaenable') {
+    try {
+      const r = await api('mfa/enable', { method: 'POST', body: { code: $('#mfa-code').value } });
+      S.mfa = { enabled: true, backup_codes_remaining: r.backup_codes.length, setup: null, backupCodes: r.backup_codes };
+      render(); toast('Two-factor authentication enabled');
+    } catch (ex) { toast(ex.message, true); }
+    return;
+  }
+  if (a === 'mfadisable') {
+    try {
+      await api('mfa/disable', { method: 'POST', body: { password: $('#mfa-dpw').value } });
+      S.mfa = { enabled: false, backup_codes_remaining: 0, setup: null, backupCodes: null };
+      render(); toast('Two-factor authentication disabled');
+    } catch (ex) { toast(ex.message, true); }
+    return;
+  }
+  if (a === 'addpk') {
+    try {
+      const opts = await api('webauthn/register/options', { method: 'POST', body: {} });
+      opts.challenge = b64uToBuf(opts.challenge);
+      opts.user.id = b64uToBuf(opts.user.id);
+      if (opts.excludeCredentials) opts.excludeCredentials = opts.excludeCredentials.map(c => ({ ...c, id: b64uToBuf(c.id) }));
+      const cred = await navigator.credentials.create({ publicKey: opts });
+      await api('webauthn/register/verify', { method: 'POST', body: {
+        name: navigator.platform || 'Passkey',
+        id: cred.id, rawId: bufToB64u(cred.rawId), type: cred.type,
+        response: { attestationObject: bufToB64u(cred.response.attestationObject), clientDataJSON: bufToB64u(cred.response.clientDataJSON) },
+      } });
+      await loadViewData('se'); render(); toast('Passkey registered');
+    } catch (ex) { toast(ex.message || 'Passkey registration cancelled', true); }
+    return;
+  }
+  if (a === 'delpk') { await api('webauthn/credentials/' + v, { method: 'DELETE' }); await loadViewData('se'); render(); toast('Passkey removed'); return; }
+  if (a === 'trustthis') { await api('trusted-devices', { method: 'POST', body: {} }); await loadViewData('sd'); render(); toast('Browser trusted'); return; }
+  if (a === 'revoketrust') { await api('trusted-devices/' + v, { method: 'DELETE' }); await loadViewData('sd'); render(); toast('Trusted device revoked'); return; }
+  if (a === 'revokesess') { await api('sessions/' + v, { method: 'DELETE' }); await loadViewData('sd'); render(); toast('Session signed out'); return; }
+  if (a === 'revokeall') { await api('sessions/revoke-others', { method: 'POST' }); await loadViewData('sd'); render(); toast('Signed out other devices'); return; }
+  if (a === 'addsc') { await api('shortcuts', { method: 'POST', body: { name: k, cmd: v } }); await loadViewData('pf'); render(); toast('Shortcut added'); return; }
+  if (a === 'createsc') { await api('shortcuts', { method: 'POST', body: { name: $('#sc-name').value, cmd: $('#sc-cmd').value } }); await loadViewData('pf'); render(); toast('Shortcut created'); return; }
+  if (a === 'delsc') { await api('shortcuts/' + v, { method: 'DELETE' }); await loadViewData('pf'); render(); return; }
+  if (a === 'launchsc') { try { await api(`shortcuts/${v}/launch`, { method: 'POST' }); toast('Launched'); } catch (ex) { toast(ex.message, true); } return; }
+
+  /* Remote Desktop actions */
+  if (a === 'rdconn' && RD_INST) { RD_INST.connect(); return; }
+  if (a === 'rddisc' && RD_INST) { RD_INST.disconnect(); return; }
+  if (a === 'pwvis') {
+    const inp = $('#' + v);
+    if (inp) {
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      el.innerHTML = ico(show ? 'eye-off' : 'eye');
+    }
+    return;
+  }
+  if (a === 'rdbar' && RD_INST) { if (RD_INST.dtb.classList.contains('on')) RD_INST.hideToolbar(); else RD_INST.showToolbar(); return; }
+  if (a === 'rdhide' && RD_INST) { RD_INST.hideToolbar(); return; }
+  if (a === 'rdpos') {
+    const order = ['top', 'right', 'bottom', 'left'];
+    P.dtbPos = order[(order.indexOf(P.dtbPos || 'top') + 1) % order.length];
+    savePrefs(); RD_INST?.syncPos(); toast('Toolbar docked ' + P.dtbPos); return;
+  }
+  if (a === 'rdkeys' && RD_INST) { RD_INST.dtbKeys.classList.toggle('on'); return; }
+  if (a === 'rdpad' && RD_INST) { P.pad = P.pad === 'pad' ? 'direct' : 'pad'; savePrefs(); RD_INST.pad.sync(); render(); return; }
+  if (a === 'rdzoom' && RD_INST) { RD_INST.zoom(); render(); return; }
+  if (a === 'rdqual') {
+    const order = ['low', 'balanced', 'high'];
+    P.qual = order[(order.indexOf(P.qual) + 1) % order.length];
+    savePrefs();
+    if (!RELAY_TX) api('vnc/desktop/profile', { method: 'POST', body: { profile: P.qual } }).catch(() => {});
+    if (RD_INST?.rfb) {
+      const q = QUAL_MAP[P.qual] || QUAL_MAP.balanced;
+      RD_INST.rfb.qualityLevel = q[0]; RD_INST.rfb.compressionLevel = q[1];
+    }
+    toast(`Quality: ${P.qual}`); render(); return;
+  }
+  if (a === 'rdfull') {
+    const on = document.documentElement.classList.toggle('fs');
+    try {
+      if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.()?.catch?.(() => {});
+      else if (!on && document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {});
+    } catch {}
+    if (RD_INST) { RD_INST.hideToolbar(); setTimeout(() => { RD_INST.pad.sync(); window.dispatchEvent(new Event('resize')); }, 120); setTimeout(() => window.dispatchEvent(new Event('resize')), 280); }
+    return;
+  }
+  if (a === 'rdcad' && RD_INST?.rfb) { RD_INST.rfb.sendCtrlAltDel(); toast('Sent Ctrl+Alt+Del'); return; }
+  if (a === 'rdpaste' && RD_INST?.rfb) { navigator.clipboard?.readText().then(t => { RD_INST.rfb.clipboardPasteFrom(t); toast('Pasted'); }).catch(() => toast('Clipboard unavailable', true)); return; }
+  if (a === 'rk' && RD_INST) {
+    if (MODS[v]) { S.mods[MODS[v]] = S.mods[MODS[v]] ? 0 : 1; syncMods(); } else RD_INST.key(v);
+    return;
+  }
+  if (a === 'rkb' && RD_INST) { kbTarget = RD_INST; kbin.focus({ preventScroll: true }); return; }
+
+  /* Terminal tabs & keys */
+  if (a === 'tmtab') { S.tab = v; render(); return; }
+  if (a === 'tmnew') { const t = await api('terminals', { method: 'POST', body: {} }); S.terms.push(t); S.tab = t.id; render(); return; }
+  if (a === 'tmdel') { e.stopPropagation(); await api('terminals/' + v, { method: 'DELETE' }); S.terms = S.terms.filter(x => x.id !== v); S.tab = S.terms[0]?.id || null; render(); return; }
+  if (a === 'tkey' && S.tab && TERM_INST[S.tab]) {
+    const seq = { Esc: '\x1b', Tab: '\t', Up: '\x1b[A', Down: '\x1b[B', Right: '\x1b[C', Left: '\x1b[D' }[v];
+    if (seq && TERM_INST[S.tab].ws.readyState === 1) TERM_INST[S.tab].ws.send(new TextEncoder().encode(seq));
+    return;
+  }
+});
+
+window.addEventListener('resize', () => { if (S.auth === 'app' && DV !== calcDV()) render(); });
+
+async function boot() {
+  if (RELAY_HOST) { S.auth = 'login'; render(); return; }
+  const st = await api('state');
+  if (st.setup) { S.auth = 'setup'; render(); return; }
+  if (!st.authed) { S.auth = 'login'; render(); return; }
+  S.auth = 'app';
+  S.user = st.user;
+  if (window.__PV_VIEW) S.view = window.__PV_VIEW;
+  try { const pr = await api('prefs'); P = { ...D, ...pr }; } catch {}
+  await loadViewData('ov').catch(() => {});
+  if (S.view !== 'ov') await loadViewData(S.view).catch(() => {});
+  await refreshData();
+  render();
+  if (window.__PV_CHILD && S.view === 'rd' && RD_INST) {
+    setTimeout(() => RD_INST?.connect(), 60);
+  }
+}
+
+boot();
+setInterval(() => { if (S.auth === 'app' && (S.view === 'ov' || S.view === 'mo')) refreshData(); }, 3000);
+
+(function(){
+  if (window.__PV_CHILD) return;
+  const bar = document.createElement('div');
+  bar.id = 'pv-bar';
+  bar.innerHTML = '<button type="button" data-pv="full" class="on">Full</button><button type="button" data-pv="gallery">All devices</button><button type="button" data-pv="tl">Tab Land</button><button type="button" data-pv="tp">Tab Port</button><button type="button" data-pv="pp">Phone</button><button type="button" data-pv="pl">Phone Land</button><button type="button" data-pv="hide" title="Hide preview bar">×</button>';
+  document.body.appendChild(bar);
+
+  let gal = null;
+  let galView = 'ov';
+  const DEVICES = [
+    { id: 'dt', label: 'Desktop · 1440×900', w: 1440, h: 900, maxW: 940, browser: true, row: 0 },
+    { id: 'tp', label: 'Tablet portrait · 820×1180', w: 820, h: 1180, maxW: 440, browser: true, row: 1 },
+    { id: 'pp', label: 'Phone portrait · 390×844', w: 390, h: 844, maxW: 250, browser: false, row: 1 },
+    { id: 'tl', label: 'Tablet landscape · 1180×820', w: 1180, h: 820, maxW: 540, browser: true, row: 2 },
+    { id: 'pl', label: 'Phone landscape · 844×390', w: 844, h: 390, maxW: 440, browser: false, row: 2 },
+  ];
+  const GAL_VIEWS = [
+    ['ov', 'Overview'], ['rd', 'Remote desktop'], ['tm', 'Terminal'],
+    ['mo', 'Monitoring'], ['pa', 'Public access'], ['sd', 'Sessions'], ['se', 'Security'], ['pf', 'Preferences']
+  ];
+
+  function childDoc(view) {
+    const style = document.getElementById('rdx-style')?.outerHTML || '';
+    const icons = document.getElementById('rdx-icons')?.outerHTML || '';
+    const scriptTxt = document.getElementById('rdx-script')?.textContent || '';
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+      style + '</head><body class="live">' + icons + '<div class="fr live" id="app"></div>' +
+      '<script>window.__PV_CHILD=1;window.__PV_VIEW=' + JSON.stringify(view) + ';\n' + scriptTxt + '<\/script></body></html>';
+  }
+
+  function layoutGallery() {
+    if (!gal || !gal.classList.contains('on')) return;
+    const vw = Math.max(320, window.innerWidth - 48);
+    gal.querySelectorAll('.pvg-card').forEach(card => {
+      const w = Number(card.dataset.w), h = Number(card.dataset.h), maxW = Number(card.dataset.maxw);
+      const targetW = Math.min(maxW, vw - 24);
+      const scale = targetW / w;
+      const slot = card.querySelector('.pvg-slot');
+      const ifr = card.querySelector('iframe');
+      if (slot && ifr) {
+        slot.style.width = Math.round(w * scale) + 'px';
+        slot.style.height = Math.round(h * scale) + 'px';
+        ifr.style.width = w + 'px';
+        ifr.style.height = h + 'px';
+        ifr.style.transform = 'scale(' + scale + ')';
+      }
+    });
+  }
+
+  function openGallery() {
+    if (!gal) {
+      gal = document.createElement('div');
+      gal.id = 'pv-gallery';
+      const rows = [0, 1, 2].map(r => {
+        const items = DEVICES.filter(d => d.row === r).map(d =>
+          `<div class="pvg-card" data-w="${d.w}" data-h="${d.h}" data-maxw="${d.maxW}">
+            <div class="pvg-bezel${d.browser ? ' browser' : ''}">
+              ${d.browser ? '<div class="pvg-bbar"><div class="pvg-dots"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div><div class="pvg-url">remotelydex.local</div><span></span></div>' : ''}
+              <div class="pvg-slot"><iframe title="${d.label}"></iframe></div>
+            </div>
+            <div class="pvg-cap">${d.label}</div>
+          </div>`
+        ).join('');
+        return `<div class="pvg-row">${items}</div>`;
+      }).join('');
+      gal.innerHTML = `<div class="pvg-top">
+        <div><b>RemotelyDEX v1.0.4 — All Device Previews</b><small>Live interactive frames at native resolutions · tap any view to inspect all 5 sizes</small></div>
+        <div class="pvg-views">${GAL_VIEWS.map(([id, lbl]) => `<button type="button" data-gv="${id}" class="${id === galView ? 'on' : ''}">${lbl}</button>`).join('')}</div>
+      </div><div class="pvg-grid">${rows}</div>`;
+      document.body.appendChild(gal);
+      gal.addEventListener('click', e => {
+        const vb = e.target.closest('button[data-gv]');
+        if (!vb) return;
+        galView = vb.dataset.gv;
+        gal.querySelectorAll('button[data-gv]').forEach(x => x.classList.toggle('on', x === vb));
+        const doc = childDoc(galView);
+        gal.querySelectorAll('iframe').forEach(f => { f.srcdoc = doc; });
+      });
+      window.addEventListener('resize', layoutGallery);
+    }
+    gal.classList.add('on');
+    const doc = childDoc(galView);
+    gal.querySelectorAll('iframe').forEach(f => { if (!f.srcdoc) f.srcdoc = doc; });
+    layoutGallery();
+  }
+
+  bar.addEventListener('click', e => {
+    const b = e.target.closest('button[data-pv]');
+    if (!b) return;
+    const m = b.dataset.pv;
+    if (m === 'hide') { bar.remove(); if (gal) gal.remove(); return; }
+    bar.querySelectorAll('button[data-pv]').forEach(x => x.classList.toggle('on', x === b));
+    if (m === 'gallery') {
+      document.body.classList.remove('pv-framed', 'pv-tl', 'pv-tp', 'pv-pp', 'pv-pl');
+      openGallery();
+      return;
+    }
+    if (gal) gal.classList.remove('on');
+    document.body.classList.toggle('pv-framed', m !== 'full');
+    for (const k of ['tl', 'tp', 'pp', 'pl']) document.body.classList.toggle('pv-' + k, m === k);
+    requestAnimationFrame(() => { if (typeof render === 'function' && S.auth === 'app') render(); });
+  });
+})();
+</script>
+</body>
+</html>
