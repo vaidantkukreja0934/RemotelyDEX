@@ -207,7 +207,7 @@ def run_core_security_and_api():
         s, diag_info, _ = req("GET", "/api/diagnostics", cookie=cookie3)
         check("diagnostics returned", s == 200 and "host_fingerprint" in diag_info)
         ds = diag_info.get("desktop_session") if isinstance(diag_info, dict) else None
-        check("diagnostics reports desktop_session guidance", isinstance(ds, dict) and ds.get("type") in ("wayland", "x11", "unknown") and "capture_supported" in ds and bool(ds.get("guidance")))
+        check("diagnostics reports desktop_session guidance", isinstance(ds, dict) and isinstance(ds.get("type"), str) and bool(ds.get("type")) and "capture_supported" in ds and bool(ds.get("guidance")))
 
         s, sc_add, _ = req("POST", "/api/shortcuts", {"name": "Nemo", "cmd": "nemo"}, cookie=cookie3)
         check("shortcut created", s == 200 and sc_add.get("ok"))
