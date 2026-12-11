@@ -17,5 +17,5 @@
 | 💻 **Web Terminal** | Session & lockdown enforcement | Active terminal WebSockets close immediately (`4401`) on session revocation or emergency lockdown |
 | 📊 **System & UI** | Live telemetry & diagnostics | Parallel `/api/ping` + `/api/system` polling with non-destructive in-place DOM updates |
 | 📊 **System & UI** | Quick actions & power controls | Instant `Mute/Unmute` cache invalidation, `Lock`, and password + token-confirmed `Sleep`/`Restart`/`Shut down` |
-| 🎨 **PWA & Theming** | Liquid Glass UI & custom wallpapers | Dark/Light/Auto themes, custom accent colors, SVG presets, and uploaded wallpapers (with iPadOS transcoding) |
+| 🎨 **PWA & Theming** | Liquid Glass UI & custom wallpapers | Dark/Light/Auto themes, custom accent colors, SVG presets, and uploaded wallpapers (with automatic photo optimization) |
 | 📦 **Deployment** | Transactional installer & upgrader | Isolated `venv`, SHA-256 verified upgrades, WAL-safe SQLite backups, and automatic rollback on health failure |

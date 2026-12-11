@@ -128,5 +128,5 @@
   <rect x="708" y="460" width="348" height="44" rx="10" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.1"/>
   <text x="724" y="487" fill="#e2e8f0" font-family="Inter,system-ui,sans-serif" font-size="12">✓ Host-Enforced RFB Filter &amp; Approval Gate</text>
   <rect x="708" y="516" width="348" height="44" rx="10" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.1"/>
-  <text x="724" y="543" fill="#e2e8f0" font-family="Inter,system-ui,sans-serif" font-size="12">✓ iPadOS / iOS / Desktop PWA Ready</text>
+  <text x="724" y="543" fill="#e2e8f0" font-family="Inter,system-ui,sans-serif" font-size="12">✓ Desktop, Tablet &amp; Mobile PWA Ready</text>
 </svg>
