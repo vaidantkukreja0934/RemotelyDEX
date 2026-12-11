@@ -3,9 +3,6 @@ name: Deploy preview to GitHub Pages
 on:
   push:
     branches: [main]
-    paths:
-      - "preview/**"
-      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -29,6 +26,5 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: preview
-          overwrite: true
       - id: deployment
         uses: actions/deploy-pages@v4

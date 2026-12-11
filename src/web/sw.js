@@ -1,5 +1,5 @@
 // RemotelyDEX Service Worker — caches static shell assets only, NEVER /api/ or /ws/
-const CACHE = 'rdx-shell-v103';
+const CACHE = 'rdx-shell-v104';
 const SHELL = ['/', '/manifest.webmanifest', '/assets/app.css', '/assets/app.js', '/assets/e2ee.js', '/assets/wall.js'];
 
 self.addEventListener('install', ev => {

@@ -22,7 +22,6 @@ from typing import Optional
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
-from starlette.background import BackgroundTask
 import uvicorn
 
 from . import webauthn as wa
@@ -39,7 +38,6 @@ from .config import (
     RP_ID,
     RP_ORIGIN,
     SESSION_DAYS,
-    SESSION_IDLE_HOURS,
     TRUSTED_PROXIES,
     VERSION,
     WEB_DIR,
@@ -83,7 +81,7 @@ from .security import (
     ua_label,
     verify_totp,
 )
-from .terminal import TCOUNT, TERMS, Term, TermClient
+from .terminal import TCOUNT, TERMS, Term, TermClient, next_term_name
 
 _sampler_task: Optional[asyncio.Task] = None
 _mfa_pending = {}
@@ -162,8 +160,8 @@ async def body(req: Request) -> dict:
         return {}
 
 
-def cur_session(req):
-    c = req.cookies.get("rdx")
+def cur_session(cookies: dict):
+    c = cookies.get("rdx")
     if not c:
         return None
     r = q(
@@ -172,16 +170,8 @@ def cur_session(req):
         tokhash(c),
         now(),
     ).fetchone()
-    if not r:
-        return None
-    t = now()
-    if SESSION_IDLE_HOURS > 0 and t - r["seen"] > SESSION_IDLE_HOURS * 3600:
-        q("DELETE FROM sess WHERE id=?", r["id"])
-        return None
-    if req.headers.get("x-rdx-activity") == "1" and t - r["seen"] > 60:
-        q("UPDATE sess SET seen=? WHERE id=?", t, r["id"])
-        r = dict(r)
-        r["seen"] = t
+    if r and now() - r["seen"] > 60:
+        q("UPDATE sess SET seen=? WHERE id=?", now(), r["id"])
     return r
 
 
@@ -217,7 +207,7 @@ def rotate_session(req: Request, s):
 
 
 def require_auth(req: Request):
-    s = cur_session(req)
+    s = cur_session(req.cookies)
     if not s:
         return None, err("Not signed in", 401)
     return s, None
@@ -232,9 +222,7 @@ _CSP_RELAY_CACHE = {"ts": 0.0, "sources": []}
 
 
 def _max_body_limit(path: str) -> int:
-    if path == "/api/profile/avatar":
-        return 1_600_000
-    if path == "/api/wallpaper":
+    if path in ("/api/wallpaper", "/api/avatar"):
         return 6_500_000
     if path.startswith("/api/"):
         return 1_048_576
@@ -367,8 +355,21 @@ async def _send_alert(title: str, body_txt: str, kind: str = "general") -> None:
 # ---------------------------------------------------------------- state / setup / login
 @app.get("/api/health")
 async def h_health():
-    # Pre-auth endpoint: reveal liveness and version only.
-    return js({"ok": True, "version": VERSION})
+    try:
+        du = shutil.disk_usage(DATA_DIR)
+        disk_free_gb = round(du.free / (1024 ** 3), 2)
+    except OSError:
+        disk_free_gb = 0.0
+    return js({
+        "ok": True,
+        "version": VERSION,
+        "platform": PLATFORM_NAME,
+        "x11_found": x_available(),
+        "x11vnc_found": bool(shutil.which("x11vnc")) if IS_LINUX else x_available(),
+        "disk_free_gb": disk_free_gb,
+        "relay_connected": RELAY_TUNNEL.status().get("connected", False),
+        "self_test": _startup_checks,
+    })
 
 
 @app.get("/api/ping")
@@ -387,18 +388,18 @@ async def h_state(req: Request):
             ensure_setup_secret()
         except OSError:
             pass
-    s = cur_session(req)
+    s = cur_session(req.cookies)
+    pa = q("SELECT enabled FROM public_access WHERE id=1").fetchone()
     out = {
         "setup": n == 0,
         "authed": bool(s),
         "base": BASE,
         "version": VERSION,
+        "public_access_enabled": bool(pa["enabled"]) if pa else False,
+        "vpn": vpn_status(),
+        "webrtc_available": webrtc_available(),
     }
     if s:
-        pa = q("SELECT enabled FROM public_access WHERE id=1").fetchone()
-        out["public_access_enabled"] = bool(pa["enabled"]) if pa else False
-        out["vpn"] = vpn_status()
-        out["webrtc_available"] = webrtc_available()
         out["user"] = {
             "id": s["uid"],
             "username": s["username"],
@@ -624,7 +625,6 @@ async def h_logout(req: Request):
         return e
     q("DELETE FROM sess WHERE id=?", s["id"])
     revoke_ws_tickets(session_id=s["id"])
-    await RELAY_TUNNEL.revoke_uid(s["uid"], "Signed out")
     resp = js({"ok": True})
     resp.delete_cookie("rdx", path="/")
     return resp
@@ -818,11 +818,7 @@ async def h_sess_del(req: Request, sid: str):
     s, e = require_auth(req)
     if e:
         return e
-    row = q("SELECT id FROM sess WHERE id=? AND uid=? AND id<>?", sid, s["uid"], s["id"]).fetchone()
-    if not row:
-        return err("Session not found", 404)
-    q("DELETE FROM sess WHERE id=?", sid)
-    await RELAY_TUNNEL.revoke_uid(s["uid"], "Session deleted")
+    q("DELETE FROM sess WHERE id=? AND uid=? AND id<>?", sid, s["uid"], s["id"])
     return js({"ok": True})
 
 
@@ -1049,7 +1045,7 @@ async def h_wa_reg_opts(req: Request):
         "user": {"id": wa.b64u(str(s["uid"]).encode()), "name": s["username"], "displayName": s["display"]},
         "pubKeyCredParams": [{"type": "public-key", "alg": -7}, {"type": "public-key", "alg": -8}, {"type": "public-key", "alg": -257}],
         "timeout": 60000,
-        "authenticatorSelection": {"residentKey": "preferred", "userVerification": "required"},
+        "authenticatorSelection": {"residentKey": "preferred", "userVerification": "preferred"},
         "excludeCredentials": [{"type": "public-key", "id": r["id"]} for r in creds],
     })
 
@@ -1073,8 +1069,8 @@ async def h_wa_reg_verify(req: Request):
         expected_rp_hash = hashlib.sha256(rec["rp_id"].encode("utf-8")).digest()
         if not hmac.compare_digest(ad["rp_id_hash"], expected_rp_hash):
             return err("RP ID hash mismatch", 400)
-        if not ad["up"] or not ad["at"] or not ad["uv"]:
-            return err("User presence, verification and attested credential are required", 400)
+        if not ad["up"] or not ad["at"]:
+            return err("User presence or attested credential missing", 400)
         cid = wa.b64u(ad["cred_id"])
         if q("SELECT 1 FROM webauthn_creds WHERE id=?", cid).fetchone():
             return err("Passkey already registered", 409)
@@ -1113,7 +1109,7 @@ async def h_wa_login_opts(req: Request):
         "challenge": ch,
         "rpId": rp_id,
         "timeout": 60000,
-        "userVerification": "required",
+        "userVerification": "preferred",
         "allowCredentials": [{"type": "public-key", "id": r["id"]} for r in creds],
     })
 
@@ -1142,8 +1138,8 @@ async def h_wa_login_verify(req: Request):
         ad = wa.parse_auth_data(ad_bytes)
         if not hmac.compare_digest(ad["rp_id_hash"], hashlib.sha256(rec["rp_id"].encode("utf-8")).digest()):
             return err("RP ID mismatch", 400)
-        if not ad["up"] or not ad["uv"]:
-            return err("Passkey user verification required", 400)
+        if not ad["up"]:
+            return err("User presence required", 400)
         if ad["sign_count"] and cred["sign_count"] and ad["sign_count"] <= cred["sign_count"]:
             return err("Passkey counter anomaly detected", 403)
         if not wa.verify_signature(cred["public_key_pem"], ad_bytes, cd_bytes, sig_bytes):
@@ -1269,7 +1265,7 @@ async def h_system(req: Request):
     if e:
         return e
     SAMP.mark_demand(monitoring_view=(req.query_params.get("view") == "mo"))
-    hm = await system_host_metrics()
+    hm, aud = await asyncio.gather(system_host_metrics(), audio_state())
     o = hm["os"]
     return js({
         "hostname": socket.gethostname(),
@@ -1297,7 +1293,7 @@ async def h_system(req: Request):
         "desktop": DESK.status(),
         "terminals": len([t for t in TERMS.values() if t.alive]),
         "x_ok": hm["x_ok"],
-        "audio": await audio_state(),
+        "audio": aud,
         "vpn": hm["vpn"],
     })
 
@@ -1320,13 +1316,8 @@ async def h_diagnostics(req: Request):
     s, e = require_auth(req)
     if e:
         return e
-    try:
-        disk_free_gb = round(shutil.disk_usage(DATA_DIR).free / (1024 ** 3), 2)
-    except OSError:
-        disk_free_gb = 0.0
     return js({
         "version": VERSION,
-        "disk_free_gb": disk_free_gb,
         "hostname": socket.gethostname(),
         "python": sys.version.split()[0],
         "host_fingerprint": host_fingerprint(),
@@ -1489,11 +1480,10 @@ async def h_term_new(req: Request):
     d = await body(req)
     if len([t for t in TERMS.values() if t.alive]) >= 12:
         return err("Too many open terminals (max 12)")
-    TCOUNT[0] += 1
     tid = secrets.token_hex(3)
     t = Term(
         tid,
-        str(d.get("name") or f"bash {TCOUNT[0]}")[:30],
+        str(d.get("name") or next_term_name(s["uid"], "bash"))[:30],
         bounded_int(d.get("cols"), 80, 20, 500),
         bounded_int(d.get("rows"), 24, 5, 300),
         s["uid"],
@@ -1538,7 +1528,7 @@ async def ws_term(ws: WebSocket, tid: str):
     if not same_origin(ws):
         await ws.close(code=4403)
         return
-    s = cur_session(ws)
+    s = cur_session(ws.cookies)
     if not s:
         await ws.close(code=4401)
         return
@@ -1717,7 +1707,7 @@ async def ws_vnc(ws: WebSocket):
     if not same_origin(ws):
         await ws.close(code=4403)
         return
-    s = cur_session(ws)
+    s = cur_session(ws.cookies)
     if not s:
         await ws.close(code=4401)
         return
@@ -1819,7 +1809,8 @@ async def h_action(req: Request, a: str):
     if a == "mute":
         ok_act, msg_act = await get_adapter().toggle_mute()
         if ok_act:
-            audio = await get_adapter().audio_state()
+            invalidate_audio_cache()
+            audio = await audio_state()
             return js({"ok": True, "audio": audio})
         return err(msg_act or "No audio control found", 500)
     return err("Unknown action", 404)
@@ -2047,23 +2038,6 @@ async def h_desktop_approvals(req: Request):
     return js({"approvals": DESK.list_approvals(s["uid"]), "require_approval": DESK.require_approval})
 
 
-async def _approval_step_up(s: dict, d: dict, rk: str):
-    u = q("SELECT * FROM users WHERE id=?", s["uid"]).fetchone()
-    if not await acheck_pw(str(d.get("password", "")), u["pw"]):
-        record_fail(rk)
-        return err("Enter your password to confirm this approval action", 403)
-    if u["totp_enabled"]:
-        code = str(d.get("totp_code", "")).strip()
-        step = verify_totp(u["totp_secret"], code, u["totp_last_step"] or 0)
-        if step is not None:
-            q("UPDATE users SET totp_last_step=? WHERE id=?", step, u["id"])
-        elif not (code and await _consume_backup_code(u["id"], code)):
-            record_fail(rk)
-            return err("Enter a valid 2FA code to confirm this approval action", 403)
-    clear_rate_keys(rk)
-    return None
-
-
 @app.post("/api/desktop/approvals/{rid}/approve")
 async def h_desktop_approve(req: Request, rid: str):
     s, e = require_auth(req)
@@ -2076,9 +2050,19 @@ async def h_desktop_approve(req: Request, rid: str):
     if DESK.require_approval and not DESK.is_connection_approved(s["uid"], s["id"], s["trusted_id"]):
         return err("Untrusted or unapproved session cannot approve desktop requests", 403)
     d = await body(req)
-    e = await _approval_step_up(s, d, rk)
-    if e:
-        return e
+    u = q("SELECT * FROM users WHERE id=?", s["uid"]).fetchone()
+    if not await acheck_pw(str(d.get("password", "")), u["pw"]):
+        record_fail(rk)
+        return err("Enter your password to approve this connection", 403)
+    if u["totp_enabled"]:
+        code = str(d.get("totp_code", "")).strip()
+        step = verify_totp(u["totp_secret"], code, u["totp_last_step"] or 0)
+        if step is not None:
+            q("UPDATE users SET totp_last_step=? WHERE id=?", step, u["id"])
+        elif not (code and await _consume_backup_code(u["id"], code)):
+            record_fail(rk)
+            return err("Enter a valid 2FA code to approve this connection", 403)
+    clear_rate_keys(rk)
     rec = DESK.resolve_approval(
         rid, s["uid"], True, approver_session_key=s["id"], approver_trusted_id=s["trusted_id"]
     )
@@ -2104,17 +2088,7 @@ async def h_desktop_reject(req: Request, rid: str):
     s, e = require_auth(req)
     if e:
         return e
-    rk = f"desk_reject:{s['uid']}"
-    w = check_rate_keys(rk)
-    if w:
-        return err("Too many approval attempts. Try again in %d s." % w, 429, wait=w)
-    if DESK.require_approval and not DESK.is_connection_approved(s["uid"], s["id"], s["trusted_id"]):
-        return err("Untrusted or unapproved session cannot reject desktop requests", 403)
-    d = await body(req)
-    e = await _approval_step_up(s, d, rk)
-    if e:
-        return e
-    rec = DESK.resolve_approval(rid, s["uid"], False, approver_session_key=s["id"], approver_trusted_id=s["trusted_id"])
+    rec = DESK.resolve_approval(rid, s["uid"], False, approver_session_key=s["id"])
     if not rec:
         return err("Approval request not found", 404)
     if rec.get("error") == "already_resolved":
@@ -2122,8 +2096,6 @@ async def h_desktop_reject(req: Request, rid: str):
     if rec.get("error") == "expired":
         event("security", f"Desktop approval request expired ({rid})")
         return err("Approval request expired", 410)
-    if rec.get("error") == "approver_not_trusted":
-        return err("Untrusted or unapproved session cannot reject desktop requests", 403)
     event("security", f"Desktop connection rejected for {rec['device_label']} ({rec['ip']})")
     if rec.get("session_key", "").startswith("relay:"):
         await RELAY_TUNNEL.notify_approval_result(s["uid"], rec["session_key"], rec["id"], False, rec["status"])
@@ -2260,54 +2232,31 @@ async def h_backup_restore(req: Request):
     return js({"ok": True})
 
 
-@app.post("/api/backup/database")
+@app.get("/api/backup/database")
 async def h_backup_db(req: Request):
-    import tempfile
     s, e = require_auth(req)
     if e:
         return e
-    key = f"dbbackup:{s['uid']}"
-    w = check_rate_keys(key)
-    if w:
-        return err("Too many attempts. Try again in %d s." % w, 429, wait=w)
-    d = await body(req)
-    u = q("SELECT * FROM users WHERE id=?", s["uid"]).fetchone()
-    if not await acheck_pw(str(d.get("password", "")), u["pw"]):
-        record_fail(key)
-        return err("Current password is wrong", 403)
-    if u["totp_enabled"]:
-        code = str(d.get("totp_code", "")).strip()
-        step = verify_totp(u["totp_secret"], code, u["totp_last_step"] or 0) if code else None
-        if step is None and not (code and await _consume_backup_code(u["id"], code)):
-            record_fail(key)
-            return err("Authenticator or recovery code is required", 403)
-        if step is not None:
-            q("UPDATE users SET totp_last_step=? WHERE id=?", step, u["id"])
-    clear_rate_keys(key)
-
-    fd, tmp_path = tempfile.mkstemp(prefix=".rdx-db-", suffix=".db", dir=str(DATA_DIR))
-    os.close(fd)
-    os.chmod(tmp_path, 0o600)
+    import tempfile
+    tmp_path = os.path.join(tempfile.gettempdir(), f"rdx-db-backup-{now()}.db")
+    src_conn = get_db()
+    dst_conn = sqlite3.connect(tmp_path)
     try:
-        src_conn = get_db()
-        dst_conn = sqlite3.connect(tmp_path)
-        try:
-            src_conn.backup(dst_conn)
-        finally:
-            dst_conn.close()
-    except Exception:
+        src_conn.backup(dst_conn)
+    finally:
+        dst_conn.close()
+    try:
+        data = open(tmp_path, "rb").read()
+    finally:
         try:
             os.unlink(tmp_path)
         except OSError:
             pass
-        raise
     event("security", "Database backup downloaded")
-    return FileResponse(
-        tmp_path,
+    return Response(
+        content=data,
         media_type="application/x-sqlite3",
-        filename="remotelydex-backup.db",
-        headers={"Cache-Control": "no-store"},
-        background=BackgroundTask(lambda p=tmp_path: os.path.exists(p) and os.unlink(p)),
+        headers={"Content-Disposition": 'attachment; filename="remotelydex-backup.db"', "Cache-Control": "no-store"},
     )
 
 

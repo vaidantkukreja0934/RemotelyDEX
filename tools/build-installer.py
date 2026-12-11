@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build self-extracting transactional fresh installer for RemotelyDEX v1.0.3."""
+"""Build self-extracting transactional fresh installer for RemotelyDEX v1.0.4."""
 import base64
 import hashlib
 import pathlib
@@ -21,7 +21,7 @@ archive_hash = hashlib.sha256(payload).hexdigest()
 b64 = base64.b64encode(payload).decode()
 
 preamble = f'''#!/usr/bin/env bash
-# RemotelyDEX v1.0.3 — Transactional Fresh Installer & Service Setup
+# RemotelyDEX v1.0.4 — Transactional Fresh Installer & Service Setup
 # Preserves existing data/accounts/database if present. Rolls back on failure.
 # Env overrides:
 #   RDX_APP         (default ~/.local/share/remotelydex/app)

@@ -1,5 +1,5 @@
 fastapi==0.139.2
 uvicorn==0.35.0
 wsproto==1.2.0
-cryptography==48.0.1
+cryptography==44.0.1
 pywinpty>=2.0.13; sys_platform == "win32"

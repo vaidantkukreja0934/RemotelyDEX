@@ -1,74 +1,35 @@
-# RemotelyDEX v1.0.3 — Architecture
+# RemotelyDEX v1.0.4 — Architecture Report
 
-## 1. Overview
+## 1. High-Level Architecture
+RemotelyDEX v1.0.4 is a modular, lightweight, browser-first remote computer access platform:
 
-RemotelyDEX is a self-hosted host-management application. A Python service runs on the computer being accessed; a browser provides the user interface. The service exposes authenticated APIs and WebSockets for desktop, terminal, monitoring and guarded host actions.
+- **Backend (`src/server/`)**: Modular **FastAPI + Uvicorn (wsproto)** Python application (`config.py`, `db.py`, `security.py`, `webauthn.py`, `e2ee.py`, `monitor.py`, `desktop.py`, `terminal.py`, `public_access.py`, `relay_client.py`, `main.py`).
+- **Database**: Embedded **SQLite** in WAL mode (`remotelydex.db`, `0700` data dir) with additive schema migrations preserving v1 tables (`users`, `sess`, `events`).
+- **Frontend (`src/web/`)**: Zero-build-step ES module SPA (`index.html`, `app.js`, `app.css`, `e2ee.js`, `wall.js`) with vendored **noVNC** and **xterm.js**, plus canonical dark/light SVG & PNG PWA branding.
+- **Authenticated Zero-Trust Relay (`src/relay/relay_server.py`)**: Standalone WebSocket relay + public access portal (`GET /r/{host_id}`, `POST /r/{host_id}/ticket`, `WS /relay/host/{host_id}`, `WS /relay/client/{host_id}`) pairing outbound host tunnels and browser clients by `host_id`, forwarding only opaque E2EE envelopes.
 
-The architecture is intentionally compact: a Python application, SQLite for local state, browser-native JavaScript/CSS and operating-system adapters. The optional relay is a separate component and is not required for private-network deployments.
+## 2. Two Independent Connection Methods
+1. **Private VPN Access (Unchanged)**: Tailscale / WireGuard / LAN access works independently. `monitor.py` performs read-only interface detection (`tailscale0`, `wg*`, `tun*`) and never modifies VPN configuration.
+2. **Optional Public Access (OFF by Default)**:
+   - Disabled by default (`public_access.enabled = 0`).
+   - Network & CGNAT diagnostics (`public_access.py`) inspect local IPv4, public IPv4/IPv6, RFC 6598 (`100.64.0.0/10`) CGNAT, and incoming port reachability.
+   - **Direct-first, Relay-fallback**: Prefers Direct HTTPS (with optional DuckDNS/Dynu/FreeDNS DDNS + reverse proxy) when reachable; falls back to the **E2EE Relay** when behind CGNAT or closed router NAT.
+   - **Public Relay Portal & Ticket Flow**: Opening `/r/{host_id}` serves the RemotelyDEX relay portal (`e2ee.js` + `app.js`). Submitting valid credentials (`username`, `password`, optional `totp_code`) to `POST /r/{host_id}/ticket` issues a short-lived, single-use, `host_id`-scoped pairing ticket used to open `WS /relay/client/{host_id}`.
+   - A public URL alone never grants access: full authentication is enforced both at ticket issuance and inside the host-side E2EE session (`auth` envelope verified against the host's SQLite user DB).
 
-## 2. Main components
+## 3. End-to-End Encrypted Relay Data Path
+```
+Browser (noVNC RFB)
+  <-> e2ee.js (WebSocket-compatible E2EE adapter: ECDH P-256 + HKDF-SHA256 + AES-256-GCM)
+  <-> Relay (src/relay/relay_server.py: opaque frame forwarding, host/ticket auth, cross-host isolation)
+  <-> Host RelayClient (src/server/relay_client.py: Ed25519 challenge-response auth + E2EE session)
+  <-> Host Desktop / x11vnc (127.0.0.1:5900, RFB bytes decrypted only on host)
+```
+- `relay_client.py` maintains an outbound tunnel to `/relay/host/{host_id}` whenever Public Access Relay mode is active (`public_access.enabled` + `relay_url`), surviving host/relay disconnects with automatic exponential backoff reconnect.
+- Each browser client establishes an independent `E2EESession` identified by `client_id` and bound to the Ed25519 host signature over `(host_id, client_id, host_eph_pub, client_eph_pub)`.
+- After key confirmation, the browser sends an encrypted `auth` message inside the E2EE channel; the host verifies username, password (`scrypt`), and TOTP before bridging the E2EE tunnel to local `x11vnc` (`127.0.0.1`).
 
-| Component | Responsibility |
-|---|---|
-| Host application | ASGI application, authentication, API routes, WebSocket lifecycle and coordination |
-| SQLite database | Owner account, sessions, preferences, MFA state, approvals and persistent application state |
-| Browser application | Responsive UI, remote desktop viewer, terminal, monitoring and PWA shell |
-| Linux adapter | Linux telemetry, system integration and X11/x11vnc desktop path |
-| Windows adapter | Windows telemetry, system integration and native desktop/terminal paths |
-| macOS adapter | macOS telemetry, system integration and native desktop/terminal paths |
-| Optional relay | Authenticated WebSocket rendezvous and forwarding of end-to-end encrypted session envelopes |
-| Installer/upgrader | Platform installation, service setup, staged upgrades, backup and rollback |
-
-## 3. Request and session model
-
-The browser authenticates to the host and receives a session cookie. Mutating requests use CSRF and origin protections. WebSocket connections use the authenticated session/ticket path and are subject to session revocation.
-
-Sensitive operations use additional authorization or step-up verification. Desktop access can be governed by host-enforced view-only/lock state and optional owner approval. Session validity has idle and absolute limits. Revoking a session must invalidate its associated access paths, including relay and active interactive streams.
-
-## 4. Platform adapters
-
-| Host | Monitoring and OS integration | Terminal | Desktop |
-|---|---|---|---|
-| Linux | Linux telemetry and service integration | POSIX PTY | x11vnc with browser noVNC/RFB; active X11 session required |
-| Windows | Win32 telemetry and system integration | Supported ConPTY/PowerShell path | Native capture/input implementation and RFB bridge |
-| macOS | Darwin telemetry and launchd integration | POSIX PTY | CoreGraphics capture and CGEvent input through native RFB bridge |
-
-The host application selects the adapter. The browser does not install or choose it.
-
-## 5. Remote desktop data path
-
-The browser desktop viewer uses noVNC and RFB.
-
-- Linux integrates with a local x11vnc process.
-- Windows and macOS use the native RFB implementation and operating-system capture/input APIs.
-- Host-side filtering enforces view-only and desktop-lock restrictions.
-- Optional owner approval is enforced by the host.
-- Frame updates and connection cleanup are managed per viewer/session. Resource use depends on resolution, screen activity, quality and viewer count.
-
-## 6. Terminal data path
-
-The browser uses xterm.js over an authenticated WebSocket. The host creates a platform terminal session: POSIX PTY on Linux/macOS and the supported ConPTY/PowerShell path on Windows. Session revocation and emergency lockdown close associated interactive sessions.
-
-## 7. Monitoring
-
-Host metrics are sampled by the backend and served to authenticated browser clients. Sampling and cache intervals vary with monitoring demand so expensive collectors do not need to run continuously. Multiple consumers should reuse shared samples rather than independently scanning the host.
-
-Metrics are operational guidance, not a replacement for a dedicated monitoring system or hardware diagnostic tool.
-
-## 8. Optional encrypted relay
-
-Private LAN/VPN access does not require the relay. When enabled, the host establishes an authenticated outbound connection, a browser obtains a short-lived scoped ticket, and the relay pairs the authorized connections. The browser and host establish their end-to-end cryptographic session; the relay forwards encrypted envelopes.
-
-The relay is a transport component, not an authentication replacement. Host/browser identity verification, session authorization, ticket expiry and revocation remain essential.
-
-## 9. Data and upgrade boundaries
-
-Application code and runtime data are separate. The SQLite database and local security material belong to the configured data directory, not the source checkout. Upgrade scripts stage application code, preserve runtime data and provide rollback behaviour.
-
-Never replace a live SQLite database by copying an old main database file without accounting for WAL state. Keep an independent backup before upgrades and recovery operations.
-
-## 10. Product scope
-
-Desktop workspace file browsing belongs inside the Desktop experience. v1.0.3 does not provide a separate Files application or standalone file-sharing service.
-
-The GitHub Pages preview is a static UI demonstration; it does not connect to a host or perform real operating-system actions.
+## 4. Remote Desktop Transport Evaluation
+- **Baseline**: `x11vnc` -> local TCP -> FastAPI WebSocket (`/ws/vnc/desktop`) or E2EE Relay Tunnel -> browser **noVNC** (`RFB`).
+- **Why retained over full WebRTC replacement**: On modest X11 hardware (Intel i3-3217U, no dedicated GPU), `x11vnc` + Tight/JPEG encoding provides crisp text, deterministic memory usage, and zero video-encoder CPU spikes, whereas software H.264/VP8 encoding via `aiortc` + `libx264`/`libvpx` consumes significantly more CPU for static desktop text.
+- **Enhancements added**: Quality profiles (`low`, `balanced`, `high`), `xrandr` multi-monitor geometry query, Direct vs. Touchpad touch mode, pinch-zoom & pan, bidirectional clipboard sync, virtual modifier bar, mobile soft keyboard bridge, and `webrtc_available()` capability detection for future optional media tracks.

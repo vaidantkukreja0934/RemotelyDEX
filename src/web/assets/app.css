@@ -70,7 +70,7 @@ html[data-pwa="standalone"] .fr.live{padding-top:env(safe-area-inset-top,0px);--
 .gl,.gp{-webkit-backdrop-filter:blur(var(--bl)) saturate(var(--satf,1.6));backdrop-filter:blur(var(--bl)) saturate(var(--satf,1.6));box-shadow:var(--ins),var(--shd)}
 .ct .gp{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--fill)}
 .gl{background:var(--glass);border-radius:calc(28px*var(--r))}
-.gc{background:var(--g2);border-radius:calc(20px*var(--r));box-shadow:var(--ins)}
+.gc{background:var(--g2);border-radius:calc(20px*var(--r));box-shadow:var(--ins);contain:layout style}
 .gp{background:var(--g2);border-radius:99px;transition:background .15s ease,transform .12s ease}
 .gl:before,.gc:before,.gp:before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:var(--rim);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;z-index:3}
 .gl:after,.gp:after,.gc:after{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(60% 75% at 0 0,var(--fl1),transparent 70%),radial-gradient(50% 65% at 100% 100%,var(--fl2),transparent 70%);pointer-events:none;z-index:-1}
@@ -85,7 +85,7 @@ code{font-family:var(--mono)}
 @media (max-height:780px){.sb{padding:10px 10px 8px;gap:1px}.logo{padding:0 6px 8px;min-height:38px}.grl{padding:8px 12px 3px}.ni{height:34px}.usr{padding:8px 8px 4px;margin-top:4px}}
 .sb::-webkit-scrollbar{display:none}
 .ct{position:relative;min-width:0;min-height:0;overflow:hidden}
-.in{position:absolute;inset:0;z-index:1;padding:var(--hdh,0px) calc(20px*var(--pd)) calc(22px*var(--pd));overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--sbc) transparent;display:flex;flex-direction:column;gap:calc(14px*var(--pd));border-radius:inherit;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.in{position:absolute;inset:0;z-index:1;padding:var(--hdh,0px) calc(20px*var(--pd)) calc(22px*var(--pd));overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--sbc) transparent;display:flex;flex-direction:column;gap:calc(14px*var(--pd));border-radius:inherit;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;transform:translateZ(0)}
 .in.hide{display:none}
 
 /* Brand & Sidebar */

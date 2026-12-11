@@ -1,4 +1,4 @@
-"""Host-side Zero-Trust E2EE Relay Tunnel Manager (v1.0.3).
+"""Host-side Zero-Trust E2EE Relay Tunnel Manager (v1.0.4).
 
 Connects outbound from the RemotelyDEX host to the configured relay server
 when Public Access is enabled in relay/auto mode, authenticates the host via
@@ -26,10 +26,7 @@ from .desktop import DESK, RfbClientFilter
 from .e2ee import E2EESession, _b64u, _unb64u, host_public_key_b64u, load_or_create_host_identity
 from .monitor import SAMP, meminfo
 from .security import DUMMY_PW, acheck_pw, check_rate_keys, clear_rate_keys, record_fail, verify_totp
-from .terminal import TCOUNT, TERMS, Term, TermClient
-
-# Must match the relay's frame cap; a 64 KiB terminal chunk fits after encoding.
-MAX_FRAME_BYTES = 131072
+from .terminal import TCOUNT, TERMS, Term, TermClient, next_term_name
 
 
 def wrap_e2ee_frame(sess: E2EESession, payload: dict, client_id: str = "") -> str:
@@ -70,14 +67,6 @@ async def _relay_consume_backup_code(uid: int, code: str) -> bool:
     return False
 
 
-def _bounded_int(v, default: int, lo: int, hi: int) -> int:
-    try:
-        n = int(v)
-    except (TypeError, ValueError):
-        return default
-    return max(lo, min(hi, n))
-
-
 class _RelayClientSession:
     def __init__(self, cid: str):
         self.cid = cid
@@ -96,9 +85,8 @@ class _RelayClientSession:
         self.approval_watch_task: Optional[asyncio.Task] = None
         self.term_id: Optional[str] = None
         self.term_client: Optional[TermClient] = None
-        self.queue: asyncio.Queue = asyncio.Queue(maxsize=64)
+        self.queue: asyncio.Queue = asyncio.Queue(maxsize=256)
         self.worker_task: Optional[asyncio.Task] = None
-        self.vnc_lock = asyncio.Lock()
 
     def is_session_valid(self) -> bool:
         if self.uid is None:
@@ -228,37 +216,12 @@ class RelayTunnelManager:
             await cs.close()
             self._clients.pop(cid, None)
 
-    async def revoke_uid(self, uid: int, reason: str = "Session revoked"):
-        """Revoke every relay stream authorized by this account.
-
-        Relay login is username/password based, so the account is the finest
-        association available between a browser session and a relay tunnel.
-        """
-        revoked = False
-        for cid, cs in list(self._clients.items()):
-            if cs.uid != uid:
-                continue
-            revoked = True
-            if self._connected:
-                await self._send_json({"t": "client_kick", "client_id": cid, "reason": reason})
-            await cs.close()
-            self._clients.pop(cid, None)
-        if revoked and self._connected:
-            try:
-                await self._send_json({"t": "revoke_tickets"})
-            except Exception:
-                pass
-
     async def _send_json(self, obj: dict):
         if not self._ws_conn or not self._ws_writer:
             return
-        text = json.dumps(obj, separators=(",", ":"))
-        if len(text.encode("utf-8", "ignore")) > MAX_FRAME_BYTES:
-            event("error", "Outbound relay frame exceeded the size limit and was dropped")
-            return
         async with self._send_lock:
             try:
-                data = self._ws_conn.send(Message(data=text))
+                data = self._ws_conn.send(Message(data=json.dumps(obj, separators=(",", ":"))))
                 self._ws_writer.write(data)
                 await self._ws_writer.drain()
             except Exception:
@@ -317,8 +280,6 @@ class RelayTunnelManager:
                         return
                     elif isinstance(ev, TextMessage):
                         buf += ev.data
-                        if len(buf.encode("utf-8", "ignore")) > MAX_FRAME_BYTES:
-                            raise ValueError("Relay sent an oversized frame")
                         if ev.message_finished:
                             raw = buf
                             buf = ""
@@ -433,11 +394,6 @@ class RelayTunnelManager:
             await self._send_json(json.loads(frame_str))
 
     async def _start_vnc_for_client(self, cs: _RelayClientSession):
-        # Approval notifications and vnc_request messages can race on the same client.
-        async with cs.vnc_lock:
-            await self._start_vnc_for_client_locked(cs)
-
-    async def _start_vnc_for_client_locked(self, cs: _RelayClientSession):
         if cs.vnc_writer:
             await self._send_enc(cs, {"t": "vnc_ready", "password": DESK.pw or ""})
             return
@@ -669,11 +625,13 @@ class RelayTunnelManager:
             if len([t for t in TERMS.values() if t.alive]) >= 12:
                 await self._send_enc(cs, {"t": "error", "code": 429, "error": "Too many open terminals (max 12)"})
                 return
-            cols = _bounded_int(inner.get("cols"), 80, 20, 500)
-            rows = _bounded_int(inner.get("rows"), 24, 5, 300)
-            TCOUNT[0] += 1
+            try:
+                cols = max(20, min(500, int(inner.get("cols", 80))))
+                rows = max(5, min(300, int(inner.get("rows", 24))))
+            except (TypeError, ValueError):
+                cols, rows = 80, 24
             tid = secrets.token_hex(3)
-            t = Term(tid, f"relay-{TCOUNT[0]}", cols, rows, cs.uid)
+            t = Term(tid, next_term_name(cs.uid, "relay"), cols, rows, cs.uid)
             TERMS[tid] = t
             cs.term_id = tid
 
@@ -691,18 +649,12 @@ class RelayTunnelManager:
 
         if it == "term_data":
             if cs.term_id and cs.term_id in TERMS:
-                try:
-                    TERMS[cs.term_id].write(base64.b64decode(inner.get("b64", ""), validate=True))
-                except (ValueError, TypeError):
-                    await self._send_enc(cs, {"t": "error", "code": 400, "error": "Invalid terminal data"})
+                TERMS[cs.term_id].write(base64.b64decode(inner["b64"]))
             return
 
         if it == "term_resize":
             if cs.term_id and cs.term_id in TERMS:
-                TERMS[cs.term_id].resize(
-                    _bounded_int(inner.get("cols"), 80, 20, 500),
-                    _bounded_int(inner.get("rows"), 24, 5, 300),
-                )
+                TERMS[cs.term_id].resize(int(inner.get("cols", 80)), int(inner.get("rows", 24)))
 
 
 RELAY_TUNNEL = RelayTunnelManager()

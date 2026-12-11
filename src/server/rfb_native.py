@@ -412,26 +412,14 @@ class NativeRfbServer:
                 struct.pack_into(pack_fmt, out, off, val)
             return bytes(out)
         if bpp == 16:
-            # Per-channel 256-byte translate tables expand each channel to
-            # uint16 contributions in C; combine with one bigint OR per
-            # channel. ~9x faster than a Python per-pixel loop at 1080p,
-            # no numpy dependency (measured 2.1s -> 0.22s on i3-3217U).
-            bufs = []
-            for chan, mx, sh in ((raw[2::4], r_max, r_shift), (raw[1::4], g_max, g_shift), (raw[0::4], b_max, b_shift)):
-                lo = bytes((((v * mx) // 255 & mx) << sh) & 0xFF for v in range(256))
-                hi = bytes((((v * mx) // 255 & mx) << sh) >> 8 for v in range(256))
-                buf = bytearray(2 * n)
-                buf[0::2] = chan.translate(lo)
-                buf[1::2] = chan.translate(hi)
-                bufs.append(buf)
-            val = int.from_bytes(bufs[0], "little") | int.from_bytes(bufs[1], "little") | int.from_bytes(bufs[2], "little")
-            out = bytearray(val.to_bytes(2 * n, "little"))
+            import array
+            r_lut = [((v * r_max) // 255 & r_max) << r_shift for v in range(256)]
+            g_lut = [((v * g_max) // 255 & g_max) << g_shift for v in range(256)]
+            b_lut = [((v * b_max) // 255 & b_max) << b_shift for v in range(256)]
+            arr = array.array("H", (r_lut[r] | g_lut[g] | b_lut[b] for r, g, b in zip(raw[2::4], raw[1::4], raw[0::4])))
             if (sys.byteorder == "little") == bool(big_endian):
-                lo_b = bytes(out[0::2])
-                hi_b = bytes(out[1::2])
-                out[0::2] = hi_b
-                out[1::2] = lo_b
-            return bytes(out)
+                arr.byteswap()
+            return arr.tobytes()
         return raw
 
     async def start(self) -> int:
@@ -500,8 +488,6 @@ class NativeRfbServer:
             # 5. Message loop
             cur_pf = (32, 24, 0, 1, 255, 255, 255, 16, 8, 0)
             last_frame_t = 0.0
-            prev_px = b""
-            prev_pf = None
             while True:
                 hdr = await reader.read(1)
                 if not hdr:
@@ -514,8 +500,6 @@ class NativeRfbServer:
                 elif mtype == 2:  # SetEncodings
                     await reader.readexactly(1)
                     n_enc = struct.unpack(">H", await reader.readexactly(2))[0]
-                    if n_enc > 256:
-                        break
                     encs = struct.unpack(f">{n_enc}i", await reader.readexactly(4 * n_enc))
                     use_zlib = 6 in encs
                 elif mtype == 3:  # FramebufferUpdateRequest
@@ -530,44 +514,21 @@ class NativeRfbServer:
                         await asyncio.sleep(0.015)
                         continue
 
-                    def _capture_convert_encode(pf_snap=cur_pf, zlib_on=use_zlib, incremental=bool(inc)):
-                        nonlocal prev_px, prev_pf
+                    def _capture_convert_encode(pf_snap=cur_pf, zlib_on=use_zlib):
                         fw, fh, raw = self.backend.capture()
                         px = self._convert_bgra(raw, pf_snap)
-                        if len(px) != fw * fh * (4 if pf_snap[0] == 32 else pf_snap[0] // 8):
-                            incremental = False
-                        # Row-level dirty rectangle: unchanged rows are not resent.
-                        full = not incremental or prev_pf != pf_snap or len(prev_px) != len(px)
-                        if full:
-                            x0, y0, rw, rh, payload = 0, 0, fw, fh, px
-                        else:
-                            stride = len(px) // max(1, fh)
-                            first = None
-                            last = None
-                            for y in range(fh):
-                                off = y * stride
-                                if px[off:off + stride] != prev_px[off:off + stride]:
-                                    if first is None:
-                                        first = y
-                                    last = y
-                            if first is None:
-                                return struct.pack(">BBH", 0, 0, 0)
-                            x0, y0, rw, rh = 0, first, fw, last - first + 1
-                            payload = px[y0 * stride:(y0 + rh) * stride]
-                        prev_px = px
-                        prev_pf = pf_snap
                         if zlib_on:
-                            comp = zstream.compress(payload) + zstream.flush(zlib.Z_SYNC_FLUSH)
+                            comp = zstream.compress(px) + zstream.flush(zlib.Z_SYNC_FLUSH)
                             return (
                                 struct.pack(">BBH", 0, 0, 1)
-                                + struct.pack(">HHHHi", x0, y0, rw, rh, 6)
+                                + struct.pack(">HHHHi", 0, 0, fw, fh, 6)
                                 + struct.pack(">I", len(comp))
                                 + comp
                             )
                         return (
                             struct.pack(">BBH", 0, 0, 1)
-                            + struct.pack(">HHHHi", x0, y0, rw, rh, 0)
-                            + payload
+                            + struct.pack(">HHHHi", 0, 0, fw, fh, 0)
+                            + px
                         )
 
                     pkt = await asyncio.to_thread(_capture_convert_encode)
@@ -581,16 +542,7 @@ class NativeRfbServer:
                     self.backend.pointer(mask, px, py)
                 elif mtype == 6:  # ClientCutText
                     tlen = struct.unpack(">xxxI", await reader.readexactly(7))[0]
-                    if tlen > 1_048_576:
-                        break
                     await reader.readexactly(tlen)
-                elif mtype == 150:  # EnableContinuousUpdates: consume and ignore
-                    await reader.readexactly(9)
-                elif mtype == 251:  # SetDesktopSize: consume and ignore
-                    pad, _w, _h, n_screens = struct.unpack(">BHHB", await reader.readexactly(6))
-                    if n_screens > 16:
-                        break
-                    await reader.readexactly(16 * n_screens)
                 else:
                     break
         except (asyncio.IncompleteReadError, asyncio.TimeoutError, ConnectionResetError, BrokenPipeError):

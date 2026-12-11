@@ -129,11 +129,6 @@ class LinuxAdapter(PlatformAdapter):
                 fd = d.split()
                 if n == "lo" or n.startswith(("docker", "br-", "veth", "virbr", "tailscale", "wg", "tun", "zt")):
                     continue
-                sysdir = f"/sys/class/net/{n}"
-                # Count bond masters once (skip slaves); skip bridge masters because
-                # their physical ports are already counted.
-                if os.path.exists(f"{sysdir}/bonding_slave") or os.path.exists(f"{sysdir}/bridge"):
-                    continue
                 rx += int(fd[0])
                 tx += int(fd[8])
         return rx, tx

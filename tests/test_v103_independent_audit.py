@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent audit verification tests for RemotelyDEX v1.0.3."""
+"""Independent audit verification tests for RemotelyDEX v1.0.4."""
 import asyncio
 import json
 import os
@@ -300,11 +300,11 @@ console.log(s.dump());
         shutil.rmtree(_TMP_DATA_DIR, ignore_errors=True)
 
     # 7. Installer/Upgrader version consistency & rollback DB integrity (IN-2, IN-3)
-    print("== 7. Installer/Upgrader v1.0.3 & Rollback DB Safety (IN-2, IN-3) ==")
+    print("== 7. Installer/Upgrader v1.0.4 & Rollback DB Safety (IN-2, IN-3) ==")
     inst_sh = (ROOT / "install.sh").read_text()
     dist_inst = (ROOT / "dist" / "install-remotelydex.sh").read_text()
     dist_upg = (ROOT / "dist" / "remotelydex-upgrade.sh").read_text()
-    check("install.sh & dist installers reference v1.0.3", "v1.0.3" in inst_sh and "v1.0.3" in dist_inst and "1.0.3" in dist_upg)
+    check("install.sh & dist installers reference v1.0.4", "v1.0.4" in inst_sh and "v1.0.4" in dist_inst and "1.0.4" in dist_upg)
     check("upgrader rollback cleans -wal/-shm and runs PRAGMA integrity_check", 'rm -f "$DATA_DIR_CUR/remotelydex.db-wal" "$DATA_DIR_CUR/remotelydex.db-shm"' in dist_upg and "PRAGMA integrity_check" in dist_upg)
 
     print(f"\nSUMMARY: {PASS}/{PASS + FAIL} passed")

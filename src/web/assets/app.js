@@ -123,13 +123,8 @@ const VIEWS = {
   pa: 'Public access', sd: 'Sessions & devices', se: 'Security', pf: 'Preferences', pr: 'Profile',
 };
 
-let rdxActivity = false;
-for (const evName of ['pointerdown', 'keydown']) {
-  addEventListener(evName, () => { rdxActivity = true; }, { passive: true, capture: true });
-}
 async function api(path, { method = 'GET', body, raw } = {}) {
   const h = { 'X-RDX': '1' };
-  if (rdxActivity) { h['X-RDX-Activity'] = '1'; rdxActivity = false; }
   if (body !== undefined && !raw) h['Content-Type'] = 'application/json';
   const r = await fetch('api/' + path, {
     method, credentials: 'same-origin', headers: h,
@@ -160,7 +155,8 @@ function closeDlg() { S.dlg = null; $('#rdx-mod')?.remove(); }
 
 /* ---------------- Wallpaper & Theme ---------------- */
 const WC = {}, WPP = {};
-let _wpTok = 0, _wpLoadedUrl = '';
+let _wpTok = 0, _wpLoadedUrl = '', _wpLoadingUrl = '';
+const wpApiUrl = v => new URL('api/wallpaper?v=' + encodeURIComponent(v), document.baseURI).href;
 const wk = i => i + (eff() === 'dk' ? 'd' : 'l');
 function needWp(i, cb) {
   const k = wk(i);
@@ -218,33 +214,37 @@ function applyTheme() {
     const wpi = $('.wpi', fr);
     if (P.wp === SOL) {
       ++_wpTok;
+      _wpLoadingUrl = '';
       s.setProperty('--wp', 'none');
       s.setProperty('--dim', '1');
       wpi?.classList.add('ready');
     } else if (P.wp === UPI && P.wpv) {
-      const wpUrl = `api/wallpaper?v=${P.wpv}`;
+      const wpUrl = wpApiUrl(P.wpv);
       if (_wpLoadedUrl === wpUrl) {
-        s.setProperty('--wp', `url(${wpUrl})`);
+        s.setProperty('--wp', `url("${wpUrl}")`);
         wpi?.classList.add('ready');
-      } else {
+      } else if (_wpLoadingUrl !== wpUrl) {
+        _wpLoadingUrl = wpUrl;
         const tok = ++_wpTok;
         const im = new Image();
         const done = () => {
           if (tok !== _wpTok) return;
           _wpLoadedUrl = wpUrl;
+          _wpLoadingUrl = '';
           const f = $('#app');
           if (f) {
-            f.style.setProperty('--wp', `url(${wpUrl})`);
+            f.style.setProperty('--wp', `url("${wpUrl}")`);
             $('.wpi', f)?.classList.add('ready');
           }
         };
         im.onload = () => { if (im.decode) im.decode().then(done, done); else done(); };
-        im.onerror = () => { if (tok === _wpTok) $('.wpi', $('#app'))?.classList.add('ready'); };
+        im.onerror = () => { if (tok === _wpTok) { _wpLoadingUrl = ''; $('.wpi', $('#app'))?.classList.add('ready'); } };
         im.src = wpUrl;
       }
     } else {
       const idx = clamp(P.wp, 0, WPK.length - 1);
       const k = wk(idx);
+      _wpLoadingUrl = '';
       if (WC[k]) {
         ++_wpTok;
         s.setProperty('--wp', `url(${WC[k]})`);
@@ -300,7 +300,7 @@ const wps = () => {
   return `<div class="wp">${WPK.map((w, i) => {
     const k = wk(i);
     return `<div class="${P.wp === i ? 'on' : ''}" data-wk="${k}" style="--c:${WC[k] ? `url(${WC[k]})` : '#3a3f4a'}" ${A('pref', i, 'wp')}><small>${w[0]}</small></div>`;
-  }).join('')}<div class="sol${P.wp === SOL ? ' on' : ''}" ${A('pref', SOL, 'wp')}><small>Solid</small></div>${P.wpv ? `<div class="${P.wp === UPI ? 'on' : ''}" style="--c:url(api/wallpaper?v=${P.wpv})" ${A('pref', UPI, 'wp')}><small>Yours</small></div>` : ''}<div class="up" title="Upload wallpaper" ${A('wpup')}>${ico('up')}</div></div>${P.wpv ? `<span class="rm" ${A('wprm')}>Remove uploaded wallpaper</span>` : ''}`;
+  }).join('')}<div class="sol${P.wp === SOL ? ' on' : ''}" ${A('pref', SOL, 'wp')}><small>Solid</small></div>${P.wpv ? `<div class="${P.wp === UPI ? 'on' : ''}" style="--c:url(&quot;${wpApiUrl(P.wpv)}&quot;)" ${A('pref', UPI, 'wp')}><small>Yours</small></div>` : ''}<div class="up" title="Upload wallpaper" ${A('wpup')}>${ico('up')}</div></div>${P.wpv ? `<span class="rm" ${A('wprm')}>Remove uploaded wallpaper</span>` : ''}`;
 };
 const avatarImg = u => u && u.avatar ? `<img src="api/profile/avatar?v=${u.avatar}" alt="">` : esc((u?.display || '?').trim().charAt(0).toUpperCase());
 const rtt = () => { const a = S.rtt.slice(-5).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : 0; };
@@ -543,14 +543,14 @@ function pfC(c) {
   if (c === 'ui') return prow('Glass', 'Clear shows more of the wallpaper', seg('gs', [['c', 'Clear'], ['r', 'Regular'], ['f', 'Frosted']])) + prow('Blur', '', rng('bl', 44)) + prow('Vibrancy', 'Color saturation behind frosted glass', seg('sat', [[1.2, 'Natural'], [1.6, 'Rich'], [2.1, 'Vivid']])) + prow('Corners', '', seg('r', [[.5, 'Sharp'], [1, 'Soft'], [1.3, 'Round']])) + prow('Density', '', seg('den', [[.85, 'Compact'], [1, 'Comfy']])) + prow('Icon weight', '', seg('sw', [[1.4, 'Light'], [1.7, 'Regular'], [2.1, 'Bold']])) + prow('Interface font', '', seg('ifont', [['g', 'Geist'], ['i', 'Inter'], ['s', 'System']])) + prow('Animations', 'Subtle, short transitions', tgl('mot'), 1);
   if (c === 'rm') return prow('Quality', 'Lower is faster on slow connections', seg('qual', [['low', 'Low Bandwidth'], ['balanced', 'Balanced'], ['high', 'High Quality']])) + prow('Touch control', 'How a touchscreen moves the mouse', seg('pad', [['direct', 'Direct touch'], ['pad', 'Touchpad']])) + prow('Toolbar dock', 'Edge where the floating desktop toolbar sits', seg('dtbPos', [['top', 'Top'], ['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right']])) + prow('Auto-reconnect', 'Retry when the connection drops', tgl('rec'), 1) + prow('Sync clipboard', 'Copy from the computer to this device', tgl('clip'), 1) + prow('Idle auto sign-out', 'Minutes before locking inactive session (0 = off)', seg('idleMin', [[0, 'Off'], [15, '15m'], [30, '30m'], [60, '60m']])) + prow('Reduce motion', 'Disable glass & panel animations', tgl('rmot'), 1) + prow('High contrast', 'Increase border and label contrast', tgl('hc'), 1) + prow('Cursor rendering', 'Prevent double cursors in touchpad or direct mode', seg('cursorMode', [['most', 'Host'], ['arrow', 'Arrow'], ['none', 'Hidden']]))
     + `<div class="pr"><div><b>Host desktop protection</b><em>Enforced server-side for direct & relay connections</em></div><div class="row2" style="flex-wrap:wrap;gap:6px"><span class="gp bt" ${A('deskset', 'view_only')}>View-only: ${S.sys?.desktop?.view_only ? 'ON' : 'OFF'}</span><span class="gp bt" ${A('deskset', 'require_approval')}>Ask before connect: ${S.sys?.desktop?.require_approval ? 'ON' : 'OFF'}</span><span class="gp bt" ${A('deskset', 'idle_lock')}>Idle lock: ${(S.sys?.desktop?.idle_lock_min ?? 15)}m</span></div></div>`
-    + `<div class="pr"><div><b>Settings & database backup</b><em>Export preferences JSON or full SQLite database</em></div><div class="row2" style="flex-wrap:wrap"><span class="gp bt" ${A('bkexport')}>Export JSON</span><span class="gp bt" ${A('bkimport')}>Restore JSON</span><span class="gp bt" ${A('bkdb')}>Download DB</span></div></div>`;
+    + `<div class="pr"><div><b>Settings & database backup</b><em>Export preferences JSON or full SQLite database</em></div><div class="row2" style="flex-wrap:wrap"><span class="gp bt" ${A('bkexport')}>Export JSON</span><span class="gp bt" ${A('bkimport')}>Restore JSON</span><a class="gp bt" href="/api/backup/database" download="remotelydex-backup.db" style="text-decoration:none">Download DB</a></div></div>`;
   if (c === 'tm') return prow('Font size', '', seg('fs', [[11.5, 'Small'], [13, 'Medium'], [15, 'Large']])) + prow('Cursor', '', seg('cur', [['b', 'Block'], ['l', 'Bar']])) + prow('Background', '', seg('tbg', [['g', 'Glass'], ['s', 'Solid']]));
   if (c === 'sc') return [['Command palette', ['⌘', 'K']], ['New terminal', ['Alt', 'T']], ['Close terminal', ['Alt', 'W']], ['Fullscreen', ['F11']]].map(x => prow(x[0], '', kc(x[1]), 1)).join('') +
     `<div class="pr"><div><b>App Launch Shortcuts</b><em>Quick-launch apps on host desktop</em></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap">${S.shortcutSuggestions.map(sg => `<span class="gp bt" style="height:28px;font-size:11.5px" ${A('addsc', sg.cmd, sg.name)}>+ ${esc(sg.name)}</span>`).join('')}</div>
     <div class="row2"><input class="inp" id="sc-name" placeholder="Label (e.g. Nemo)"><input class="inp" id="sc-cmd" placeholder="Command (e.g. nemo)"><button class="btn" ${A('createsc')}>Add</button></div>
     ${S.shortcuts.map(x => `<div class="sess">${ico('cmd')}<div><b>${esc(x.name)}</b><em>${esc(x.cmd)}</em></div><span class="gp bt" ${A('delsc', x.id)}>Remove</span></div>`).join('')}</div>`;
-  return `<div class="dl"><div><span>Version</span><b>1.0.3</b></div><div><span>License</span><b>MIT · open source</b></div><div><span>Computer</span><b>${esc(S.sys?.hostname || '—')}</b></div></div><div style="display:flex;gap:8px;margin-top:8px"><span class="gp bt" ${A('resetp')}>${ico('rst')}Reset appearance</span></div>`;
+  return `<div class="dl"><div><span>Version</span><b>1.0.4</b></div><div><span>License</span><b>MIT · open source</b></div><div><span>Computer</span><b>${esc(S.sys?.hostname || '—')}</b></div></div><div style="display:flex;gap:8px;margin-top:8px"><span class="gp bt" ${A('resetp')}>${ico('rst')}Reset appearance</span></div>`;
 }
 function pfD() {
   const t = PC.find(x => x[0] === S.pfc) || PC[0];
@@ -1041,26 +1041,68 @@ function syncMods() { $$('.chp i[data-v]').forEach(i => i.classList.toggle('on',
 
 /* ---------------- Terminal Controller ---------------- */
 const TERM_INST = {};
+let _termRenderSeq = 0;
+function disposeTermInst(tid) {
+  const inst = TERM_INST[tid];
+  if (!inst) return;
+  try { inst.ro?.disconnect?.(); } catch {}
+  try { inst.ws?.close?.(); } catch {}
+  try { inst.term?.dispose?.(); } catch {}
+  try { inst.el?.remove?.(); } catch {}
+  delete TERM_INST[tid];
+}
 async function renderTerminal(root) {
+  const seq = ++_termRenderSeq;
   if (!S.terms.length) {
     try { S.terms = await api('terminals'); } catch { S.terms = []; }
+    if (seq !== _termRenderSeq) return;
     if (!S.terms.length) {
       try { const t = await api('terminals', { method: 'POST', body: {} }); S.terms = [t]; S.tab = t.id; } catch {}
-    } else if (!S.tab) S.tab = S.terms[0].id;
+      if (seq !== _termRenderSeq) return;
+    } else if (!S.tab || !S.terms.some(t => t.id === S.tab)) S.tab = S.terms[0].id;
+  } else if (!S.tab || !S.terms.some(t => t.id === S.tab)) {
+    S.tab = S.terms[0].id;
   }
-  root.innerHTML = `<div class="tmtop">
-    ${mob() ? `<div class="gp ib" title="Back to Overview" ${A('go', 'ov')}>${ico('back')}</div>` : ''}
-    <div class="tabsw">
-      ${S.terms.map(t => `<div class="tb${t.id === S.tab ? ' on' : ''}" ${A('tmtab', t.id)}><span>${esc(t.name || t.title || 'Terminal')}</span><u title="Close" ${A('tmdel', t.id)}>${ico('x')}</u></div>`).join('')}
-      <span class="gp bt" style="height:32px;padding:0 12px" ${A('tmnew')}>${ico('plus')}New</span>
+
+  if (!$('.tm-stage', root)) {
+    root.innerHTML = `<div class="tmtop">
+      ${mob() ? `<div class="gp ib" title="Back to Overview" ${A('go', 'ov')}>${ico('back')}</div>` : ''}
+      <div class="tabsw"></div>
     </div>
-  </div>
-  <div class="tm-stage"><div class="tmw on${P.tbg === 's' ? ' sol' : ''}" id="tm-mount"></div></div>
-  <div class="tkeys"><div class="chp">${['Esc', 'Tab', 'Ctrl', 'Alt', 'Up', 'Down', 'Left', 'Right'].map(k => `<i ${A('tkey', k)}>${k}</i>`).join('')}</div></div>`;
-  const st = $('#tm-mount', root);
+    <div class="tm-stage"></div>
+    <div class="tkeys"><div class="chp">${['Esc', 'Tab', 'Ctrl', 'Alt', 'Up', 'Down', 'Left', 'Right'].map(k => `<i ${A('tkey', k)}>${k}</i>`).join('')}</div></div>`;
+  } else {
+    const backBtn = $('.tmtop [data-a="go"]', root);
+    if (mob() && !backBtn) $('.tmtop', root)?.insertAdjacentHTML('afterbegin', `<div class="gp ib" title="Back to Overview" ${A('go', 'ov')}>${ico('back')}</div>`);
+    if (!mob() && backBtn) backBtn.remove();
+  }
+
+  const tabsw = $('.tabsw', root);
+  if (tabsw) {
+    tabsw.innerHTML = `${S.terms.map(t => `<div class="tb${t.id === S.tab ? ' on' : ''}" ${A('tmtab', t.id)}><span>${esc(t.name || t.title || 'Terminal')}</span><u title="Close" ${A('tmdel', t.id)}>${ico('x')}</u></div>`).join('')}
+      <span class="gp bt" style="height:32px;padding:0 12px" ${A('tmnew')}>${ico('plus')}New</span>`;
+  }
+
+  const stage = $('.tm-stage', root);
+  if (!stage) return;
+  const openIds = new Set(S.terms.map(t => t.id));
+  for (const tid of Object.keys(TERM_INST)) {
+    if (!openIds.has(tid)) disposeTermInst(tid);
+  }
+  $$('.tmw[data-tid]', stage).forEach(el => {
+    const active = el.dataset.tid === S.tab;
+    el.classList.toggle('on', active);
+    el.classList.toggle('sol', P.tbg === 's');
+  });
+
   if (!S.tab) return;
-  let inst = TERM_INST[S.tab];
+  const targetTid = S.tab;
+  let inst = TERM_INST[targetTid];
   if (!inst) {
+    const st = document.createElement('div');
+    st.className = `tmw on${P.tbg === 's' ? ' sol' : ''}`;
+    st.dataset.tid = targetTid;
+    stage.appendChild(st);
     const light = eff() === 'lt' && P.tbg === 's';
     const term = new Terminal({
       fontSize: P.fs, cursorStyle: P.cur === 'l' ? 'bar' : 'block',
@@ -1070,21 +1112,32 @@ async function renderTerminal(root) {
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(st);
-    fit.fit();
-    new ResizeObserver(() => { try { fit.fit(); } catch {} }).observe(st);
-    const tk = await api('ws-ticket?scope=term');
-    const ws = new WebSocket(wsurl(`ws/term/${S.tab}?cols=${term.cols}&rows=${term.rows}&ticket=${encodeURIComponent(tk.ticket)}`));
-    ws.binaryType = 'arraybuffer';
-    ws.onmessage = ev => { if (ev.data instanceof ArrayBuffer) term.write(new Uint8Array(ev.data)); };
-    term.onData(d => { if (ws.readyState === 1) ws.send(new TextEncoder().encode(d)); });
-    term.onResize(({ cols, rows }) => { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'resize', cols, rows })); });
-    inst = { term, fit, ws };
-    TERM_INST[S.tab] = inst;
+    try { fit.fit(); } catch {}
+    const ro = new ResizeObserver(() => { if (st.classList.contains('on')) { try { fit.fit(); } catch {} } });
+    ro.observe(st);
+    inst = { term, fit, ws: null, el: st, ro };
+    TERM_INST[targetTid] = inst;
+    try {
+      const tk = await api('ws-ticket?scope=term');
+      if (!TERM_INST[targetTid] || TERM_INST[targetTid] !== inst) return;
+      const ws = new WebSocket(wsurl(`ws/term/${targetTid}?cols=${term.cols}&rows=${term.rows}&ticket=${encodeURIComponent(tk.ticket)}`));
+      ws.binaryType = 'arraybuffer';
+      ws.onmessage = ev => { if (ev.data instanceof ArrayBuffer) term.write(new Uint8Array(ev.data)); };
+      term.onData(d => { if (ws.readyState === 1) ws.send(new TextEncoder().encode(d)); });
+      term.onResize(({ cols, rows }) => { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'resize', cols, rows })); });
+      inst.ws = ws;
+    } catch {}
   } else {
-    st.innerHTML = '';
-    inst.term.open(st);
-    inst.fit.fit();
+    if (inst.el.parentElement !== stage) stage.appendChild(inst.el);
+    inst.el.classList.add('on');
+    inst.el.classList.toggle('sol', P.tbg === 's');
   }
+  requestAnimationFrame(() => {
+    const cur = TERM_INST[S.tab];
+    if (cur && cur.el.classList.contains('on')) {
+      try { cur.fit.fit(); cur.term.focus(); } catch {}
+    }
+  });
 }
 
 /* ---------------- Main Render & Modals ---------------- */
@@ -1120,8 +1173,7 @@ let _renderedView = null;
 function destroyWorkspaceInstances() {
   if (RD_INST) { RD_INST.destroy(); RD_INST = null; }
   for (const k of Object.keys(TERM_INST)) {
-    try { TERM_INST[k].ws?.close(); TERM_INST[k].term?.dispose?.(); } catch {}
-    delete TERM_INST[k];
+    disposeTermInst(k);
   }
 }
 function ensureBgLayers(root) {
@@ -1296,18 +1348,6 @@ function renderModal() {
       $$('.ri', m).forEach(r => { r.style.display = r.textContent.toLowerCase().includes(q) ? '' : 'none'; });
     });
     setTimeout(() => inp?.focus(), 20);
-  } else if (d.type === 'bkdb') {
-    m.className = 'mod';
-    m.innerHTML = `<div class="gl dlg">
-      <div class="ico">${ico('set')}</div>
-      <h5>Download database backup</h5>
-      <p>Export contains password hashes and 2FA secrets. Confirm with your password${S.user?.totp_enabled ? ' and 2FA code' : ''}.</p>
-      <div class="form">${pwInp('bkdb-pw', 'Current password', 'current-password')}
-      ${S.user?.totp_enabled ? '<input class="inp" id="bkdb-totp" inputmode="numeric" maxlength="16" placeholder="6-digit 2FA or recovery code" autocomplete="one-time-code">' : ''}
-      <div class="er" id="bkdb-er"></div>
-      <div class="rw"><button class="btn r" ${A('confbkdb')}>Download</button><span class="gp bt" ${A('closedlg')}>Cancel</span></div></div>
-    </div>`;
-    m.addEventListener('click', e => { if (e.target === m) closeDlg(); });
   } else if (d.type === 'power') {
     m.className = 'mod';
     m.innerHTML = `<div class="gl dlg">
@@ -1333,11 +1373,177 @@ function syncQuickActions() {
   const lbl = mutLbl();
   $$('[data-a="qa"][data-v="mute"]').forEach(btn => {
     btn.classList.toggle('na', !aud.available);
-    const svg = btn.querySelector('svg');
-    btn.innerHTML = (svg ? svg.outerHTML : ico('vol')) + lbl;
+    const txt = [...btn.childNodes].find(n => n.nodeType === 3);
+    if (txt) txt.nodeValue = lbl;
+    else btn.appendChild(document.createTextNode(lbl));
   });
 }
 let _refreshTick = 0;
+function _patchSvgArea(svg, arr, h) {
+  if (!svg) return;
+  const a = arr && arr.length > 1 ? arr : [0, 0];
+  const n = a.length;
+  const pts = a.map((v, i) => (i * 300 / (n - 1)).toFixed(1) + ',' + (h - clamp(v, 0, 100) * h / 100).toFixed(1)).join(' ');
+  const poly = svg.querySelector('polygon');
+  const line = svg.querySelector('polyline');
+  if (poly) poly.setAttribute('points', `0,${h} ${pts} 300,${h}`);
+  if (line) line.setAttribute('points', pts);
+}
+
+function patchLiveView(mainIn) {
+  const s = S.sys;
+  if (!s || !mainIn) return false;
+  if (mob()) {
+    const mtopEl = $('.mtop', mainIn);
+    if (!mtopEl) return false;
+    const mttSmall = $('.mtt small', mtopEl);
+    if (mttSmall) mttSmall.textContent = S.off ? 'Offline' : 'Connected · ' + rtt() + ' ms';
+    if (S.hs === 'o') {
+      const m = s.mem || { used: 0, total: 1 }, usedP = Math.round(100 * m.used / Math.max(1, m.total));
+      const [rx, rxu] = rate(s.rx_now), [tx, txu] = rate(s.tx_now);
+      const upBig = $('.ph .up > div:last-child .big', mainIn);
+      if (upBig) upBig.textContent = fup(s.uptime).split(' ').slice(0, 2).join(' ');
+      const tiles = $$('.two > .ms', mainIn);
+      if (tiles.length >= 4) {
+        const cpuBn = $('.bn', tiles[0]);
+        if (cpuBn) cpuBn.innerHTML = `${Math.round(s.cpu_now)}<i>%</i>`;
+        _patchSvgArea($('svg.chart', tiles[0]), s.cpu, 30);
+        const memBn = $('.bn', tiles[1]);
+        if (memBn) memBn.innerHTML = `${(m.used / 1e9).toFixed(1)}<i>GB · ${usedP}%</i>`;
+        const memPb = $('.pb i', tiles[1]);
+        if (memPb) memPb.style.setProperty('--w', `${clamp(usedP, 1, 100)}%`);
+        const netBn = $('.bn', tiles[3]);
+        if (netBn) netBn.innerHTML = `${rx}<i>${rxu}</i>`;
+        const netSm = $('small', tiles[3]);
+        if (netSm) netSm.textContent = `↑ ${tx} ${txu}`;
+      }
+      syncQuickActions();
+      return true;
+    }
+    return false;
+  }
+
+  const gd = $('.gd', mainIn);
+  if (!gd) return false;
+  const m = s.mem || { used: 0, total: 1, cached: 0, swap_total: 0, swap_used: 0 };
+  const usedP = Math.round(100 * m.used / Math.max(1, m.total));
+  const [rx, rxu] = rate(s.rx_now), [tx, txu] = rate(s.tx_now);
+
+  if (S.view === 'ov') {
+    const cp = $('.g-cp', gd);
+    if (cp) {
+      const upB = $$('.dl div b', cp)[2];
+      if (upB) upB.textContent = fup(s.uptime);
+    }
+    const cu = $('.g-cu', gd);
+    if (cu) {
+      const bn = $('.bn', cu); if (bn) bn.innerHTML = `${Math.round(s.cpu_now)}<i>%</i>`;
+      const sm = $('small', cu); if (sm) sm.textContent = `Load ${(s.load || []).map(x => x.toFixed(2)).join(' ')}`;
+      _patchSvgArea($('svg.chart', cu), s.cpu, 56);
+      const bars = $$('.cores i', cu);
+      const pc = s.per_core || [];
+      if (bars.length === pc.length) pc.forEach((h, i) => bars[i].style.setProperty('--h', `${clamp(h, 2, 100)}%`));
+    }
+    const mm = $('.g-mm', gd);
+    if (mm) {
+      const dn = $('.dn1', mm);
+      if (dn) {
+        const c2 = dn.querySelectorAll('circle')[1];
+        if (c2) c2.setAttribute('stroke-dasharray', `${usedP} 100`);
+        const b = $('b', dn); if (b) b.innerHTML = `${usedP}<i>%</i>`;
+      }
+      const mt2 = $('.mt2 .bn', mm);
+      if (mt2) mt2.innerHTML = `${(m.used / 1e9).toFixed(1)}<i>GB</i>`;
+      const lg = $$('.lgd1 div b', mm);
+      if (lg[0]) lg[0].textContent = fb(m.used);
+      if (lg[1]) lg[1].textContent = fb(m.cached);
+      if (lg[2]) lg[2].textContent = m.swap_total ? fb(m.swap_used) : '—';
+    }
+    const nw = $('.g-nw', gd);
+    if (nw) {
+      const nrs = $$('.nr', nw);
+      if (nrs[0]) { const b = $('.nm2 b', nrs[0]); if (b) b.innerHTML = `${rx}<i>${rxu}</i>`; _patchSvgArea($('svg.chart', nrs[0]), norm(s.rx), 30); }
+      if (nrs[1]) { const b = $('.nm2 b', nrs[1]); if (b) b.innerHTML = `${tx}<i>${txu}</i>`; _patchSvgArea($('svg.chart', nrs[1]), norm(s.tx), 30); }
+      if (nrs[2]) { const b = $('.nm2 b', nrs[2]); if (b) b.innerHTML = `${rtt()}<i>ms</i>`; _patchSvgArea($('svg.chart', nrs[2]), norm(S.rtt), 30); }
+    }
+    const se = $('.g-se', gd);
+    if (se) {
+      const sr = sessRows();
+      const em = $('.ch em', se);
+      if (em) em.textContent = `${sr.filter(r => !/Not running|^0 /.test(r[2])).length} running`;
+      const rowEms = $$('.rows .sr em', se);
+      sr.forEach((r, i) => { if (rowEms[i]) rowEms[i].textContent = r[2]; });
+    }
+    const pr = $('.g-pr', gd);
+    if (pr) {
+      const pt = $('.pt', pr);
+      if (pt) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = procs(6);
+        const nextPt = tmp.firstElementChild;
+        if (nextPt) pt.replaceWith(nextPt);
+      }
+    }
+    const ac = $('.g-ac', gd);
+    if (ac && S.events.length) {
+      const evWrap = $('.tl2, .empty', ac);
+      if (evWrap) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = evList(4);
+        if (tmp.firstElementChild) evWrap.replaceWith(tmp.firstElementChild);
+      }
+    }
+    syncQuickActions();
+    return true;
+  }
+
+  if (S.view === 'mo') {
+    const cards = $$('.gd > .cd', mainIn);
+    if (cards.length < 5) return false;
+    const cu = cards[0], mm = cards[1], nw = cards[2], pr = cards[4];
+    if (cu) {
+      const bn = $('.bn', cu); if (bn) bn.innerHTML = `${Math.round(s.cpu_now)}<i>%</i>`;
+      const sm = $('small', cu); if (sm) sm.textContent = `Load ${(s.load || []).map(x => x.toFixed(2)).join(' ')}`;
+      _patchSvgArea($('svg.chart', cu), s.cpu, 48);
+      const bars = $$('.cores i', cu);
+      const pc = s.per_core || [];
+      if (bars.length === pc.length) pc.forEach((h, i) => bars[i].style.setProperty('--h', `${clamp(h, 2, 100)}%`));
+    }
+    if (mm) {
+      const dn = $('.dn1', mm);
+      if (dn) {
+        const c2 = dn.querySelectorAll('circle')[1];
+        if (c2) c2.setAttribute('stroke-dasharray', `${usedP} 100`);
+        const b = $('b', dn); if (b) b.innerHTML = `${usedP}<i>%</i>`;
+      }
+      const mt2 = $('.mt2 .bn', mm); if (mt2) mt2.innerHTML = `${(m.used / 1e9).toFixed(1)}<i>GB</i>`;
+      const lg = $$('.lgd1 div b', mm);
+      if (lg[0]) lg[0].textContent = fb(m.used);
+      if (lg[1]) lg[1].textContent = fb(m.cached);
+      if (lg[2]) lg[2].textContent = m.swap_total ? fb(m.swap_used) : '—';
+    }
+    if (nw) {
+      const dls = $$('.dl div b', nw);
+      if (dls[0]) dls[0].textContent = `${rx} ${rxu}`;
+      if (dls[1]) dls[1].textContent = `${tx} ${txu}`;
+      if (dls[2]) dls[2].textContent = `${rtt()} ms`;
+      const svgs = $$('svg.chart', nw);
+      if (svgs[0]) _patchSvgArea(svgs[0], norm(s.rx), 38);
+      if (svgs[1]) _patchSvgArea(svgs[1], norm(s.tx), 38);
+    }
+    if (pr) {
+      const pt = $('.pt', pr);
+      if (pt) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = procs(8);
+        if (tmp.firstElementChild) pt.replaceWith(tmp.firstElementChild);
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
 async function refreshData({ force = false } = {}) {
   if (RELAY_HOST) return;
   if (_refreshInFlight && !force) return;
@@ -1345,29 +1551,30 @@ async function refreshData({ force = false } = {}) {
   const seq = ++_refreshSeq;
   const tick = _refreshTick++;
   try {
-    try {
-      const pt0 = performance.now();
-      const pr = await api('ping');
-      const rttMs = Math.round(performance.now() - pt0);
-      if (seq === _refreshSeq) {
-        S.rtt.push(rttMs);
-        if (S.rtt.length > 20) S.rtt.shift();
-        if (pr?.desktop && S.sys) S.sys.desktop = pr.desktop;
-      }
-    } catch {}
-    try {
-      const sys = await api('system?view=' + encodeURIComponent(S.view || 'ov'));
-      if (seq !== _refreshSeq) return;
-      S.sys = sys;
-      if (sys?.desktop) S.viewOnly = !!sys.desktop.view_only;
+    const pt0 = performance.now();
+    const [pingRes, sysRes] = await Promise.allSettled([
+      api('ping'),
+      api('system?view=' + encodeURIComponent(S.view || 'ov')),
+    ]);
+    const rttMs = Math.round(performance.now() - pt0);
+    if (seq !== _refreshSeq) return;
+    if (pingRes.status === 'fulfilled') {
+      S.rtt.push(rttMs);
+      if (S.rtt.length > 20) S.rtt.shift();
+      if (pingRes.value?.desktop && S.sys) S.sys.desktop = pingRes.value.desktop;
+    }
+    if (sysRes.status === 'fulfilled') {
+      S.sys = sysRes.value;
+      if (S.sys?.desktop) S.viewOnly = !!S.sys.desktop.view_only;
       S.off = false;
-    } catch {
-      if (seq !== _refreshSeq) return;
+    } else {
       S.off = true;
     }
     if (force || tick % 4 === 0) {
-      try { const ev = await api('events'); if (seq === _refreshSeq) S.events = ev; } catch {}
-      try { const pa = await api('public-access'); if (seq === _refreshSeq) S.pa = pa; } catch {}
+      const [evRes, paRes] = await Promise.allSettled([api('events'), api('public-access')]);
+      if (seq !== _refreshSeq) return;
+      if (evRes.status === 'fulfilled') S.events = evRes.value;
+      if (paRes.status === 'fulfilled') S.pa = paRes.value;
     }
     if (seq !== _refreshSeq) return;
     syncQuickActions();
@@ -1383,6 +1590,7 @@ async function refreshData({ force = false } = {}) {
     if (stPill && !S.off) stPill.textContent = rtt() + ' ms';
     if (!force && Date.now() < scrollQuiet) return;
     if (mainIn.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+    if (patchLiveView(mainIn)) return;
     const prevScroll = mainIn.scrollTop;
     mainIn.innerHTML = pageHTML();
     syncHeaderLayer();
@@ -1512,13 +1720,37 @@ document.addEventListener('click', async e => {
       const upBtn = $('.wp .up');
       upBtn?.classList.add('busy');
       try {
-        const r = await api('wallpaper', { method: 'PUT', raw: f });
+        let payload = f;
+        const okMime = ['image/jpeg', 'image/png', 'image/webp'].includes((f.type || '').toLowerCase());
+        if (!okMime || f.size > 5_500_000) {
+          try {
+            let bmp = null, objUrl = '';
+            if (typeof createImageBitmap === 'function') bmp = await createImageBitmap(f);
+            else {
+              objUrl = URL.createObjectURL(f);
+              bmp = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = objUrl; });
+            }
+            const sw = bmp.width || bmp.naturalWidth, sh = bmp.height || bmp.naturalHeight;
+            const scale = Math.min(1, 3840 / Math.max(1, sw, sh));
+            const cw = Math.max(1, Math.round(sw * scale)), ch = Math.max(1, Math.round(sh * scale));
+            const cv = document.createElement('canvas');
+            cv.width = cw; cv.height = ch;
+            cv.getContext('2d').drawImage(bmp, 0, 0, cw, ch);
+            bmp.close?.();
+            if (objUrl) URL.revokeObjectURL(objUrl);
+            let blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.9));
+            if (blob && blob.size > 5_500_000) blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.78));
+            if (blob) payload = blob;
+          } catch {}
+        }
+        const r = await api('wallpaper', { method: 'PUT', raw: payload });
         const ver = r?.v ?? r?.ts;
         if (!ver) throw new Error('Wallpaper was not saved by server');
         _wpLoadedUrl = '';
+        _wpLoadingUrl = '';
         P.wpv = ver; P.wp = UPI;
         await savePrefs(true);
-        applyTheme(); render();
+        render();
         toast('Wallpaper updated');
       } catch (ex) {
         toast(ex.message || 'Wallpaper upload failed', true);
@@ -1532,9 +1764,10 @@ document.addEventListener('click', async e => {
     try {
       await api('wallpaper', { method: 'DELETE' });
       _wpLoadedUrl = '';
+      _wpLoadingUrl = '';
       P.wpv = 0; P.wp = 0;
       await savePrefs(true);
-      applyTheme(); render();
+      render();
       toast('Wallpaper removed');
     } catch (ex) { toast(ex.message || 'Could not remove wallpaper', true); }
     return;
@@ -1604,12 +1837,13 @@ document.addEventListener('click', async e => {
       if (v === 'mute' && !AUD().available) return;
       try {
         const r = await api('action/' + v, { method: 'POST' });
-        if (v === 'mute' && r?.audio && S.sys) {
+        if (v === 'mute' && r?.audio) {
+          S.sys = S.sys || {};
           S.sys.audio = r.audio;
           syncQuickActions();
         }
-        await refreshData({ force: true });
         toast(v === 'lock' ? 'Computer locked' : (AUD().muted ? 'Audio muted' : 'Audio unmuted'));
+        refreshData({ force: true });
       } catch (ex) { toast(ex.message, true); }
       return;
     }
@@ -1768,21 +2002,7 @@ document.addEventListener('click', async e => {
     } catch (ex) { toast(ex.message, true); }
     return;
   }
-  if (a === 'app_no') {
-    const pw = prompt('Enter your password to reject desktop access:');
-    if (pw === null) return;
-    let totp = '';
-    if (S.user?.totp_enabled) {
-      const t = prompt('Enter your 6-digit 2FA code:');
-      if (t === null) return;
-      totp = t;
-    }
-    try {
-      await api(`desktop/approvals/${v}/reject`, { method: 'POST', body: { password: pw, totp_code: totp } });
-      await loadViewData('se'); render(); toast('Desktop access rejected');
-    } catch (ex) { toast(ex.message, true); }
-    return;
-  }
+  if (a === 'app_no') { await api(`desktop/approvals/${v}/reject`, { method: 'POST' }); await loadViewData('se'); render(); toast('Desktop access rejected'); return; }
   if (a === 'desklock') { await api('desktop/lock', { method: 'POST' }); await refreshData({ force: true }); render(); toast('Remote desktop locked'); return; }
   if (a === 'nf_tog') { el.classList.toggle('on'); return; }
   if (a === 'notifsave') {
@@ -1895,24 +2115,6 @@ document.addEventListener('click', async e => {
     toast('Settings backup downloaded');
     return;
   }
-  if (a === 'bkdb') { openDlg({ type: 'bkdb' }); return; }
-  if (a === 'confbkdb') {
-    const er = $('#bkdb-er'); if (er) er.textContent = '';
-    try {
-      const r = await fetch('api/backup/database', {
-        method: 'POST', credentials: 'same-origin',
-        headers: { 'X-RDX': '1', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: $('#bkdb-pw')?.value || '', totp_code: $('#bkdb-totp')?.value || '' }),
-      });
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Backup failed');
-      const blob = await r.blob();
-      const url = URL.createObjectURL(blob);
-      Object.assign(document.createElement('a'), { href: url, download: 'remotelydex-backup.db' }).click();
-      URL.revokeObjectURL(url);
-      closeDlg(); toast('Database backup downloaded');
-    } catch (ex) { if (er) er.textContent = ex.message; }
-    return;
-  }
   if (a === 'bkimport') {
     const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'application/json' });
     inp.onchange = async () => {
@@ -1936,9 +2138,18 @@ document.addEventListener('click', async e => {
   if (a === 'rkb' && RD_INST) { kbTarget = RD_INST; kbin.focus({ preventScroll: true }); return; }
 
   /* Terminal tabs & keys */
-  if (a === 'tmtab') { S.tab = v; render(); return; }
-  if (a === 'tmnew') { const t = await api('terminals', { method: 'POST', body: {} }); S.terms.push(t); S.tab = t.id; render(); return; }
-  if (a === 'tmdel') { e.stopPropagation(); await api('terminals/' + v, { method: 'DELETE' }); S.terms = S.terms.filter(x => x.id !== v); S.tab = S.terms[0]?.id || null; render(); return; }
+  if (a === 'tmtab') { S.tab = v; renderTerminal($('#w-tm')); return; }
+  if (a === 'tmnew') { const t = await api('terminals', { method: 'POST', body: {} }); S.terms.push(t); S.tab = t.id; renderTerminal($('#w-tm')); return; }
+  if (a === 'tmdel') {
+    e.stopPropagation();
+    const idx = S.terms.findIndex(x => x.id === v);
+    await api('terminals/' + v, { method: 'DELETE' }).catch(() => {});
+    disposeTermInst(v);
+    S.terms = S.terms.filter(x => x.id !== v);
+    if (S.tab === v) S.tab = S.terms[Math.min(idx, S.terms.length - 1)]?.id || null;
+    renderTerminal($('#w-tm'));
+    return;
+  }
   if (a === 'tkey' && S.tab && TERM_INST[S.tab]) {
     const seq = { Esc: '\x1b', Tab: '\t', Up: '\x1b[A', Down: '\x1b[B', Right: '\x1b[C', Left: '\x1b[D' }[v];
     if (seq && TERM_INST[S.tab].ws.readyState === 1) TERM_INST[S.tab].ws.send(new TextEncoder().encode(seq));

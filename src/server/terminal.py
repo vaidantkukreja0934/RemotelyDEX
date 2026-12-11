@@ -302,3 +302,16 @@ class Term:
 
 TERMS = {}
 TCOUNT = [0]
+
+
+def next_term_name(owner: int, prefix: str = "bash") -> str:
+    """Return the lowest available '<prefix> N' (N >= 1) among open terminals for owner."""
+    used = {
+        t.name.strip()
+        for t in TERMS.values()
+        if t.owner == owner and getattr(t, "name", None)
+    }
+    n = 1
+    while f"{prefix} {n}" in used:
+        n += 1
+    return f"{prefix} {n}"

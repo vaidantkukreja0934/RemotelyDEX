@@ -20,8 +20,7 @@ DRY_POWER = os.environ.get("RDX_DRY_POWER") == "1"
 DESK_PORT = int(os.environ.get("RDX_DESK_PORT", "5951"))
 DESKTOP_IDLE = int(os.environ.get("RDX_DESKTOP_IDLE", "60"))
 SESSION_DAYS = 30
-SESSION_IDLE_HOURS = float(os.environ.get("RDX_SESSION_IDLE_HOURS", "12"))
-VERSION = "1.0.3"
+VERSION = "1.0.4"
 
 ALLOWED_HOSTS = {
     h.strip().lower()

@@ -227,7 +227,7 @@ def run_tests():
                 avg16, med16, p95_16 = statistics.mean(t16), statistics.median(t16), s16[min(len(s16) - 1, int(0.95 * len(s16)))]
                 print(f"  BENCH {label} 32bpp (warmup=2, n=10): avg={avg32:.2f}ms median={med32:.2f}ms p95={p95_32:.2f}ms")
                 print(f"  BENCH {label} 16bpp (warmup=2, n=10): avg={avg16:.2f}ms median={med16:.2f}ms p95={p95_16:.2f}ms")
-                check(f"{label} 32bpp conversion < 50ms & valid size", avg32 < 50.0 and statistics.median(t32) < 50.0 and len(out32) == w * h * 4 and len(out16) == w * h * 2)
+                check(f"{label} 32bpp conversion < 50ms & valid size", avg32 < 50.0 and p95_32 < 50.0 and len(out32) == w * h * 4 and len(out16) == w * h * 2)
 
             # 7. /api/system non-blocking & demand tracking (N-4, N-9)
             print("== 7. Demand-Driven Monitoring & Resource Check (N-4, N-9) ==")

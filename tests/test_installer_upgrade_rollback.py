@@ -29,18 +29,9 @@ def run_installer_upgrade_rollback_checks():
     app_dir = sandbox / "app"
     data_dir = sandbox / "data"
     base_env = {k: v for k, v in os.environ.items() if k not in ("DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR")}
-    # The installer needs the app's runtime deps to initialise the database.
-    # Reuse the interpreter running this test (which has the test requirements)
-    # instead of the bare system python3, so the harness tests rollback rather
-    # than failing on missing fastapi/cryptography.
-    pybin = sandbox / "bin"
-    pybin.mkdir()
-    (pybin / "python3").write_text(f"#!/bin/sh\nexec {sys.executable} \"$@\"\n")
-    (pybin / "python3").chmod(0o755)
     env = dict(
         base_env,
         HOME=str(sandbox),
-        PATH=f"{pybin}:{base_env.get('PATH', '')}",
         RDX_APP=str(app_dir),
         RDX_DATA=str(data_dir),
         RDX_NO_SYSTEMD="1",

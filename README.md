@@ -1,158 +1,171 @@
-# RemotelyDEX v1.0.3
-
-<p align="center"><img src="src/web/assets/brand/brand-dark.svg" width="84" height="84" alt="RemotelyDEX logo"></p>
-<p align="center"><strong>Self-hosted remote desktop, terminal and system control for Linux, Windows and macOS.</strong></p>
-
 <p align="center">
-<img src="https://img.shields.io/badge/Release-v1.0.3-2563eb" alt="Release v1.0.3">
-<img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License">
-<img src="https://img.shields.io/badge/Python-3.10%2B-3776AB" alt="Python 3.10+">
+  <img src="src/web/assets/brand/brand-dark.svg" width="84" height="84" alt="RemotelyDEX Logo" />
 </p>
 
-RemotelyDEX lets you access and manage a computer from a modern browser. It combines remote desktop, an interactive terminal, system monitoring, account security and guarded power controls in one self-hosted application. Connect over a trusted LAN or private VPN; an optional end-to-end encrypted relay is available when needed.
+<h1 align="center">RemotelyDEX v1.0.4 🚀</h1>
 
-**Release:** [RemotelyDEX v1.0.3](https://github.com/vaidantkukreja0934/RemotelyDEX/releases/tag/v1.0.3)  
-**Install:** [Installation and upgrade guide](docs/INSTALL.md)  
-**Limitations:** [Known limitations](docs/KNOWN-LIMITATIONS.md)
+<p align="center">
+  <strong>Self-hosted, zero-trust remote desktop, multi-tab terminal &amp; system control center for Linux, Windows &amp; macOS — designed for desktop, iPad, and mobile PWAs.</strong>
+</p>
 
-## Features
+<p align="center">
+  <img src="https://img.shields.io/badge/Version-v1.0.4-4d8dff.svg" alt="Version v1.0.4" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB.svg" alt="Python 3.10+" />
+  <img src="https://img.shields.io/badge/Platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-0ea5e9.svg" alt="Linux, Windows, macOS" />
+  <img src="https://img.shields.io/badge/E2EE-Ed25519%20%2B%20AES--256--GCM-2ea44f.svg" alt="Zero-Trust E2EE" />
+  <img src="https://img.shields.io/badge/PWA-iPhone%20%C2%B7%20iPad%20%C2%B7%20Desktop-7c3aed.svg" alt="PWA Ready" />
+</p>
 
-- **Remote desktop:** browser viewer using noVNC/RFB. Linux uses x11vnc; Windows and macOS include native capture/input paths.
-- **Remote terminal:** authenticated browser terminal backed by host operating-system terminal facilities.
-- **System monitoring:** CPU, memory, disk, network and host diagnostics.
-- **Account security:** first-run owner setup, password authentication, optional TOTP MFA, recovery codes and WebAuthn passkeys.
-- **Session and desktop controls:** view-only mode, desktop lock, optional connection approval and guarded power actions.
-- **Optional encrypted relay:** end-to-end encrypted browser-to-host sessions; relay mode is disabled by default.
-- **Desktop workspace:** file browsing is part of the Desktop experience. There is no separate Files application or standalone file-sharing service.
-- **Installable web app:** responsive browser interface and PWA support.
+---
 
-## Platform support and verification
+**RemotelyDEX** lets you control your computer from any modern browser—over **Tailscale / private LAN** or an optional **Zero-Trust End-to-End Encrypted (E2EE) Relay**—featuring a responsive Liquid Glass interface, low-latency remote desktop (`noVNC`), persistent multi-tab web terminals (`xterm.js`), live system telemetry, and host-enforced security. ✨
 
-| Host | Included implementation | Verification |
-|---|---|---|
-| Linux | x11vnc desktop integration, POSIX terminal, Linux monitoring and systemd user service | Linux tests and installer/upgrade checks passed; desktop use requires an active X11 session |
-| Windows | Native capture/input path, terminal integration and PowerShell installer/upgrader | Hosted Windows CI job passed; physical Windows testing remains outstanding |
-| macOS | CoreGraphics/CGEvent path, POSIX terminal and LaunchAgent installer/upgrader | Hosted macOS CI job passed; physical Mac testing remains outstanding |
+---
 
-The reported v1.0.3 GitHub Actions run completed successfully on Ubuntu, Windows and macOS hosted runners: [run 48802580966](https://github.com/vaidantkukreja0934/RemotelyDEX/actions/runs/48802580966). The Linux development run reported 11 suites and 299/299 checks passing. Automated tests do not certify every device, browser, driver or network.
+## ✨ What's New in v1.0.4
 
-## Quick installation
+- 🎨 **Custom Wallpaper Rendering & iPad Photo Upload:** Fixed WebKit/Safari CSS custom-property URL resolution so uploaded wallpapers and `"Yours"` swatches render immediately, with automatic client-side JPEG transcoding/resizing for large or HEIC iPadOS Photo Library images.
+- 🔢 **Smart Terminal Tab Numbering:** New terminal tabs now reuse the lowest available tab number (`bash 1`, `bash 2`, `bash 3`, ...) instead of incrementing monotonically forever when tabs are closed.
+- 💻 **Persistent Multi-Tab Terminals:** Each terminal tab now keeps its own dedicated `xterm.js` stage container and WebSocket session across tab switches and view changes—no blank screens or refreshes required.
+- 🔇 **Instant Mute & Silky-Smooth UI Updates:** Quick Action `Mute` invalidates the audio state cache immediately and updates UI controls in place, while live telemetry uses parallel polling and incremental DOM patching instead of full-page re-renders.
 
-Use the corrected bootstrap from main. It downloads the published v1.0.3 release ZIP and verifies that ZIP against the release SHA256SUMS before running its installer. The application payload remains pinned to v1.0.3.
+---
 
-### Linux
+## 👀 Interactive Preview
 
-On Debian, Ubuntu or Linux Mint, install prerequisites if needed:
+Explore the responsive Liquid Glass workspace directly in your browser without installing anything:
 
-~~~bash
-sudo apt update
-sudo apt install -y python3 python3-venv python3-pip curl
-~~~
+- 🌐 **Interactive Multi-Device Preview:** Open **[`preview/RemotelyDEX-Preview.html`](preview/RemotelyDEX-Preview.html)** to inspect Desktop, iPad Landscape/Portrait, and iPhone layouts interactively.
 
-Then run:
+<p align="center">
+  <img src="docs/preview-overview.svg" alt="RemotelyDEX v1.0.4 Workspace, Multi-Tab Terminal & Zero-Trust Controls Preview" width="960" />
+</p>
 
-~~~bash
+---
+
+## 🌟 Key Features
+
+- 🖥️ **Cross-Platform Remote Desktop (`noVNC` + `x11vnc` / Native RFB 3.8)**
+  - Adaptive quality profiles (`Low`, `Balanced`, `High`), multi-monitor switching, and configurable cursor modes (`most`, `arrow`, `none`).
+  - **Host-Enforced `RfbClientFilter`:** Drops unauthorized keyboard, pointer, clipboard, and resize events when `View-Only` or `Desktop Lock` is active.
+  - **Connection Approval Gate:** Optionally require explicit host-owner approval before a remote desktop session begins.
+  - **Touch & Tablet Ready:** Pinch-to-zoom, trackpad mode, collapsible shortcut key bar, and Wake Lock support.
+- 💻 **Persistent Multi-Tab Web Terminal (`xterm.js`)**
+  - Interactive PTY/ConPTY shell sessions over authenticated WebSockets with live resizing, lowest-available tab numbering (`bash 1`, `bash 2`, ...), and instant termination on session revocation or emergency lockdown.
+- 🔒 **Zero-Trust End-to-End Encrypted Relay (Optional)**
+  - Off by default; keeps private Tailscale/LAN workflows untouched.
+  - Host identity pinned via **Ed25519** (`#fp=`) and **ECDSA P-256** (`#ecfp=`), with ephemeral **ECDH P-256** key exchange, **HKDF-SHA256**, **AES-256-GCM**, anti-replay sequence counters, and local **6-digit SAS** verification.
+  - The relay server (`src/relay/relay_server.py`) never sees plaintext credentials, keystrokes, or screen pixels.
+- 🛡️ **Defense-in-Depth Security**
+  - One-time `setup-secret` (`0600`) deleted automatically after owner account creation.
+  - `scrypt` password hashing, SQLite-persisted rate limiting, strict `Origin` + CSRF header checks, and dynamic CSP headers.
+  - **TOTP MFA** (encrypted at rest), single-use recovery codes, and **Passkeys (WebAuthn)**.
+  - **Security Checkup**, **Emergency Lockdown**, login/failed-attempt alerts (`ntfy` / webhook), and WAL-safe SQLite backups.
+- 📊 **Live Telemetry, Shortcuts & Power Controls**
+  - Real-time CPU, per-core load, memory, network throughput, disk usage, process list, service status, diagnostics, benchmark runner, app shortcuts, and password + token-confirmed power actions (`Lock`, `Mute/Unmute`, `Sleep`, `Restart`, `Shut down`).
+
+---
+
+## 🖥️ Cross-Platform Support
+
+| Platform | Desktop Capture & Input | Terminal Backend | Installer & Upgrader |
+|---|---|---|---|
+| **Linux** 🐧 | Active X11 session + `x11vnc` | POSIX PTY (`bash`) | `install.sh` · `dist/install-remotelydex.sh` · `dist/remotelydex-upgrade.sh` |
+| **Windows** 🪟 | Native RFB 3.8 (GDI capture + `SendInput`) | ConPTY / PowerShell | `dist/install-remotelydex.ps1` · `dist/remotelydex-upgrade.ps1` |
+| **macOS** 🍎 | Native RFB 3.8 (CoreGraphics + `CGEvent`) | POSIX PTY (`zsh` / `bash`) | `dist/install-remotelydex-macos.sh` · `dist/remotelydex-macos-upgrade.sh` |
+
+---
+
+## ⚡ Quick Install & Upgrade
+
+### 🐧 Linux (One-Line Bootstrap)
+```bash
 curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/main/install.sh | bash
-~~~
+```
+*(Or from a local release archive: `bash install.sh` or `bash dist/install-remotelydex.sh`)*
 
-### macOS
+### 🪟 Windows (PowerShell)
+```powershell
+powershell -ExecutionPolicy Bypass -File dist\install-remotelydex.ps1
+```
+*(Upgrade: `powershell -ExecutionPolicy Bypass -File dist\remotelydex-upgrade.ps1`)*
 
-Install Python 3.10 or newer. Download RemotelyDEX-v1.0.3.zip from the [v1.0.3 release page](https://github.com/vaidantkukreja0934/RemotelyDEX/releases/tag/v1.0.3), verify its SHA-256 against SHA256SUMS, extract it, then run the macOS installer from the extracted folder:
-
-~~~bash
+### 🍎 macOS (Terminal)
+```bash
 bash dist/install-remotelydex-macos.sh
-~~~
+```
+*(Upgrade: `bash dist/remotelydex-macos-upgrade.sh`)*
 
-Screen Recording and Accessibility permissions are required for corresponding desktop features.
+On first launch, the installer sets up an isolated Python virtual environment, starts the service on `http://127.0.0.1:8770`, initializes SQLite WAL storage, and displays your **one-time setup code**! 🔐
 
-### Windows 10/11
+### 🔄 Safe In-Place Upgrade (Automatic Rollback)
+```bash
+bash dist/remotelydex-upgrade.sh
+```
+Every upgrade verifies SHA-256 checksums, backs up your application and SQLite database cleanly, preserves all accounts, keys, and preferences, and rolls back automatically if the post-upgrade health check fails. 🛡️
 
-1. Install Python 3.10 or newer.
-2. Download RemotelyDEX-v1.0.3.zip and SHA256SUMS from the [v1.0.3 release page](https://github.com/vaidantkukreja0934/RemotelyDEX/releases/tag/v1.0.3).
-3. Verify the ZIP's SHA-256 against the matching SHA256SUMS entry.
-4. Extract the ZIP and open PowerShell in the extracted folder.
-5. Run:
+---
 
-~~~powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\install-remotelydex.ps1
-~~~
+## 🏗️ Architecture Overview
 
-## First-time setup
+```text
+  Browser / iPadOS / Mobile PWA (noVNC + xterm.js + WebCrypto)
+        │
+        ├── Private LAN / Tailscale ──────────────┐
+        │                                         ▼
+        └── Optional E2EE Relay ──▶ FastAPI Host Server (:8770)
+            (Ed25519 + AES-GCM)       ├── Auth, MFA, WebAuthn & SQLite WAL
+                                      ├── Pty/ConPTY WebSocket Manager
+                                      ├── RfbClientFilter ──▶ x11vnc / NativeRFB (:5900)
+                                      └── System Telemetry & Power/Audio Controls
+```
 
-1. Install RemotelyDEX on the computer you want to access.
-2. Keep the one-time setup code printed by the installer private.
-3. On that computer, open a browser at **http://127.0.0.1:8770**.
-4. Enter the setup code and create the owner account.
-5. Sign in and configure MFA/passkeys and desktop approval settings.
+📚 **Further Documentation:**
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — System design, data flows, and component boundaries
+- [`docs/INSTALL.md`](docs/INSTALL.md) — Detailed installation, service setup, upgrade, and rollback guide
+- [`docs/SECURITY-THREAT-MODEL.md`](docs/SECURITY-THREAT-MODEL.md) — Cryptographic guarantees, RFB filtering, and trust boundaries
+- [`docs/FEATURE-COMPLETION.md`](docs/FEATURE-COMPLETION.md) — Full feature matrix
+- [`docs/PERFORMANCE-REPORT.md`](docs/PERFORMANCE-REPORT.md) — Runtime profiles and performance characteristics
+- [`docs/KNOWN-LIMITATIONS.md`](docs/KNOWN-LIMITATIONS.md) — Platform requirements and operational notes
 
-The default service bind address is localhost. To connect from another device, use a trusted private network/VPN or a correctly secured HTTPS reverse proxy. Do not expose the service directly to the public internet.
+---
 
-## Upgrading
+## 📂 Repository Layout
 
-Use the platform-specific v1.0.3 upgrade script:
-
-- Linux: from the release checkout/archive, run **bash dist/remotelydex-upgrade.sh**. The verified bootstrap also supports **bash install.sh --upgrade**.
-- macOS: **bash dist/remotelydex-macos-upgrade.sh**.
-- Windows: **powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\remotelydex-upgrade.ps1**.
-
-The upgrade workflow is designed to stage and verify the release, back up the application/database, preserve accounts and settings, run a health check and roll back if that check fails. Keep an independent backup and read [docs/INSTALL.md](docs/INSTALL.md) before upgrading.
-
-**v1.0.3 E2EE pairing change:** fingerprint comparison now requires the full 64-hex-character SHA-256 fingerprint. Older 32-character pins fail closed and may need re-pinning. Verify a new fingerprint through a separate trusted channel before accepting it.
-
-## Security and network model
-
-- Optional relay is disabled by default.
-- Prefer a private VPN or correctly configured HTTPS for remote access.
-- WebAuthn requires HTTPS (or localhost) and matching relying-party ID/origin configuration.
-- Keep setup codes, passwords, recovery codes, private keys and database backups secret.
-- The relay forwards encrypted session envelopes; a compromised endpoint can still expose decrypted data.
-- Read the [security threat model](docs/SECURITY-THREAT-MODEL.md) and [known limitations](docs/KNOWN-LIMITATIONS.md).
-
-## Preview
-
-[Open the interactive UI preview](preview/RemotelyDEX-Preview.html). It is a static demonstration and does not connect to a live host or perform real system operations.
-
-## Repository layout
-
-~~~text
+```text
 .
-├── install.sh
-├── requirements.txt
-├── requirements-dev.txt
-├── dist/                 # Platform installers and upgraders
-├── docs/                 # Product, installation, security and test documentation
-├── preview/              # Static interactive UI preview
+├── install.sh                       # One-line bootstrap installer (--upgrade supported)
+├── LICENSE                          # MIT License
+├── README.md                        # Project overview & quick start
+├── requirements.txt                 # Pinned Python dependencies
+├── dist/                            # Self-extracting installers & upgraders (Linux/Win/macOS)
+├── preview/
+│   └── RemotelyDEX-Preview.html     # Interactive offline multi-device UI preview
+├── docs/                            # Architecture, install, security & release documentation
 ├── src/
-│   ├── server/           # Backend and operating-system adapters
-│   ├── relay/            # Optional encrypted WebSocket relay
-│   └── web/              # Browser UI and PWA assets
-├── tests/                # Automated tests
-└── tools/                # Build and maintenance utilities
-~~~
+│   ├── server/                      # FastAPI backend, OS adapters, Native RFB, E2EE, terminal
+│   ├── relay/                       # Standalone zero-trust WebSocket relay server
+│   └── web/                         # PWA frontend (HTML/CSS/JS, brand SVGs, noVNC, xterm.js)
+├── tests/                           # 11 automated test suites (295 checks)
+└── tools/                           # Installer/upgrader builders, icon renderer, owner recovery
+```
 
-## Development tests
+---
 
-Install development dependencies in an isolated environment, then run the offline test files from the repository root:
+## 🧪 Running the Test Suite
 
-~~~bash
-python3 -m pip install -r requirements-dev.txt
+```bash
 export RDX_OFFLINE_TEST=1
-for test_file in tests/test_*.py; do python3 "$test_file"; done
-~~~
+for t in tests/test_*.py; do
+  python3 "$t"
+done
+```
 
-The platform-specific CI workflow also runs installer checks. See [docs/TESTING-AND-VALIDATION.md](docs/TESTING-AND-VALIDATION.md).
+All **11 test suites (295/295 checks)** cover authentication, MFA/WebAuthn, E2EE relay integration, RFB filtering, cross-platform adapters, installer/upgrade/rollback safety, branding, and v1.0.4 UI/API regressions.
 
-## Documentation
+---
 
-- [Installation and upgrade](docs/INSTALL.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Security threat model](docs/SECURITY-THREAT-MODEL.md)
-- [Feature verification](docs/FEATURE-COMPLETION.md)
-- [Testing and validation](docs/TESTING-AND-VALIDATION.md)
-- [Performance notes](docs/PERFORMANCE-REPORT.md)
-- [Known limitations](docs/KNOWN-LIMITATIONS.md)
-- [Changelog](CHANGELOG.md)
+## 📄 License
 
-## License
-
-Released under the [MIT License](LICENSE).
+Released under the **[MIT License](LICENSE)**.

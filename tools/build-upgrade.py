@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build fail-closed, SHA-256 verified transactional upgrade package for RemotelyDEX v1.0.3."""
+"""Build fail-closed, SHA-256 verified transactional upgrade package for RemotelyDEX v1.0.4."""
 import base64
 import hashlib
 import pathlib
@@ -37,7 +37,7 @@ file_list = " ".join(q(f) for f in FILES)
 hash_list = " ".join(q(h) for h in hashes)
 
 script = f'''#!/usr/bin/env bash
-# RemotelyDEX v1.0.3 — Transactional In-Place Upgrade (fail-closed + rollback)
+# RemotelyDEX v1.0.4 — Transactional In-Place Upgrade (fail-closed + rollback)
 # Preserves database, accounts, passwords, settings, and setup secrets.
 # Env overrides:
 #   RDX_APP        (default ~/.local/share/remotelydex/app)

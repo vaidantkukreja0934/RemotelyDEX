@@ -103,7 +103,7 @@ def host_fingerprint() -> str:
         format=serialization.PublicFormat.Raw,
     )
     digest = hashlib.sha256(pub_bytes).hexdigest().upper()
-    return ":".join(digest[i:i + 4] for i in range(0, 64, 4))
+    return ":".join(digest[i:i + 4] for i in range(0, 32, 4))
 
 
 def host_public_key_b64u() -> str:
@@ -129,7 +129,7 @@ def host_ecdsa_fingerprint() -> str:
         format=serialization.PublicFormat.UncompressedPoint,
     )
     digest = hashlib.sha256(pub_bytes).hexdigest().upper()
-    return ":".join(digest[i:i + 4] for i in range(0, 64, 4))
+    return ":".join(digest[i:i + 4] for i in range(0, 32, 4))
 
 
 class E2EESession:

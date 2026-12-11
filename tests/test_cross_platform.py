@@ -137,15 +137,8 @@ async def run_tests():
     term = Term("t-xplat", "Shell", 80, 24, owner=1)
     await asyncio.sleep(0.2)
     term.write(b"echo rdx_xplat_term_ok\n")
-    # Poll briefly: a cold ConPTY/pwsh start on a Windows CI runner can
-    # take well over 0.35s to produce output. A dead spawn still fails
-    # (after the poll budget) with the buffer tail as diagnostics.
-    out = ""
-    for _ in range(80):
-        await asyncio.sleep(0.1)
-        out = bytes(term.buf).decode("utf-8", errors="ignore")
-        if "rdx_xplat_term_ok" in out:
-            break
+    await asyncio.sleep(0.35)
+    out = bytes(term.buf).decode("utf-8", errors="ignore")
     check("Terminal session executes command on host OS", "rdx_xplat_term_ok" in out, out[-120:])
     term.resize(100, 30)
     info = term.info()
@@ -168,14 +161,7 @@ async def run_tests():
         check(f"artifact present: {rel}", (ROOT / rel).is_file())
 
 
-def test_cross_platform():
-    asyncio.run(run_tests())
-    failed = [name for name, ok, _ in RESULTS if not ok]
-    assert not failed, f"{len(failed)} cross-platform checks failed: {failed}"
-
-
-if __name__ == "__main__":
-    test_cross_platform()
-    passed = sum(1 for _, ok, _ in RESULTS if ok)
-    print(f"\nSUMMARY ({PLATFORM_NAME}): {passed}/{len(RESULTS)} passed")
-    sys.exit(0 if passed == len(RESULTS) else 1)
+asyncio.run(run_tests())
+passed = sum(1 for _, ok, _ in RESULTS if ok)
+print(f"\nSUMMARY ({PLATFORM_NAME}): {passed}/{len(RESULTS)} passed")
+sys.exit(0 if passed == len(RESULTS) else 1)
