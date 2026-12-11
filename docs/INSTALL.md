@@ -22,15 +22,15 @@ sudo apt update
 sudo apt install -y python3 python3-venv python3-pip curl
 ~~~
 
-Run the version-pinned v1.0.3 bootstrap:
+Run the corrected bootstrap from the main branch. It downloads the v1.0.3 release ZIP and verifies that archive against the release SHA256SUMS before extracting or running the platform script:
 
 ~~~bash
-curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/v1.0.3/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/main/install.sh | bash
 ~~~
 
-The bootstrap downloads the release checksum manifest, verifies the selected installer/archive against it, and refuses to continue if verification fails.
+The bootstrap script is maintained on main; the application payload remains the published v1.0.3 release. It verifies the ZIP (not a separately downloaded raw script) and refuses to continue if verification fails.
 
-To upgrade an existing installation:
+To upgrade an existing installation using the same verified v1.0.3 payload:
 
 ~~~bash
 curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/v1.0.3/install.sh | bash -s -- --upgrade
