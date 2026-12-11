@@ -32,6 +32,14 @@ class Sampler:
         self._pp = {}
         self._pt = 0
         self.rxr = self.txr = 0.0
+        self.last_demand_ts = 0.0
+        self.last_mon_ts = 0.0
+
+    def mark_demand(self, monitoring_view: bool = False):
+        t = time.time()
+        self.last_demand_ts = t
+        if monitoring_view:
+            self.last_mon_ts = t
 
     @staticmethod
     def stat():
@@ -78,34 +86,54 @@ class Sampler:
 
 SAMP = Sampler()
 
+_STATIC_OSREL = None
+_STATIC_CPU_MODEL = None
+_TTL_CACHE = {}
+
+
+def _cached(key: str, ttl: float, fn):
+    t = time.time()
+    hit = _TTL_CACHE.get(key)
+    if hit and (t - hit[0]) < ttl:
+        return hit[1]
+    val = fn()
+    _TTL_CACHE[key] = (t, val)
+    return val
+
 
 def meminfo():
-    return get_adapter().meminfo()
+    return _cached("meminfo", 2.0, lambda: get_adapter().meminfo())
 
 
 def osrel():
-    return get_adapter().os_release()
+    global _STATIC_OSREL
+    if _STATIC_OSREL is None:
+        _STATIC_OSREL = get_adapter().os_release()
+    return _STATIC_OSREL
 
 
 def cpu_model():
-    return get_adapter().cpu_model()
+    global _STATIC_CPU_MODEL
+    if _STATIC_CPU_MODEL is None:
+        _STATIC_CPU_MODEL = get_adapter().cpu_model()
+    return _STATIC_CPU_MODEL
 
 
 def temp():
-    return get_adapter().temp()
+    return _cached("temp", 6.0, lambda: get_adapter().temp())
 
 
 def disks():
-    return get_adapter().disks()
+    return _cached("disks", 15.0, lambda: get_adapter().disks())
 
 
 def local_ip():
-    return get_adapter().local_ip()
+    return _cached("local_ip", 15.0, lambda: get_adapter().local_ip())
 
 
 def vpn_status():
     """Read-only detection of Tailscale/WireGuard interfaces. Never modifies VPN config."""
-    return get_adapter().vpn_status()
+    return _cached("vpn_status", 15.0, lambda: get_adapter().vpn_status())
 
 
 async def service_visibility():
@@ -114,19 +142,57 @@ async def service_visibility():
 
 
 async def audio_state():
-    return await get_adapter().audio_state()
+    t = time.time()
+    hit = _TTL_CACHE.get("audio_state")
+    if hit and (t - hit[0]) < 10.0:
+        return hit[1]
+    val = await get_adapter().audio_state()
+    _TTL_CACHE["audio_state"] = (t, val)
+    return val
+
+
+def invalidate_audio_cache():
+    _TTL_CACHE.pop("audio_state", None)
+
+
+async def system_host_metrics():
+    """Collect host metrics off the event loop with TTL caching so /api/system stays non-blocking."""
+    def _sync_part():
+        ad = get_adapter()
+        return {
+            "os": osrel(),
+            "uptime": ad.uptime(),
+            "mem": meminfo(),
+            "cpu_model": cpu_model(),
+            "load": ad.load_avg(),
+            "temp": temp(),
+            "disks": disks(),
+            "ip": local_ip(),
+            "vpn": vpn_status(),
+            "x_ok": ad.desktop_available(),
+        }
+    return await asyncio.to_thread(_sync_part)
 
 
 async def sampler_task():
     n = 0
+    last_sess_prune = 0.0
     while True:
+        t = time.time()
+        mon_active = (t - SAMP.last_mon_ts) < 15.0
+        any_active = (t - SAMP.last_demand_ts) < 60.0
         try:
-            SAMP.tick()
-            if n % 3 == 0:
-                SAMP.procs_tick()
-            if n % 120 == 0:
+            if mon_active:
+                await asyncio.to_thread(SAMP.tick)
+                if n % 3 == 0:
+                    await asyncio.to_thread(SAMP.procs_tick)
+            elif any_active:
+                if n % 3 == 0:
+                    await asyncio.to_thread(SAMP.tick)
+            if (t - last_sess_prune) >= 120.0:
+                last_sess_prune = t
                 q("DELETE FROM sess WHERE exp<?", now())
         except Exception as e:
             print("sampler:", e, file=sys.stderr)
         n += 1
-        await asyncio.sleep(1)
+        await asyncio.sleep(1.0 if mon_active else (3.0 if any_active else 10.0))

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""RemotelyDEX Zero-Trust Authenticated Relay Server (v1.0.2).
+"""RemotelyDEX Zero-Trust Authenticated Relay Server (v1.0.3).
 
 Security model:
   1. Hosts authenticate via Ed25519 challenge-response over /relay/host/{host_id}.
@@ -48,7 +48,27 @@ TRUSTED_PROXIES = {
 }
 TICKET_SECRET = os.environ.get("RDX_RELAY_TICKET_SECRET", "").encode() or secrets.token_bytes(32)
 MAX_CLIENTS_PER_HOST = int(os.environ.get("RDX_RELAY_MAX_CLIENTS", "10"))
+# 128 KiB covers a 32 KiB VNC chunk or 64 KiB terminal chunk after base64 + E2EE
+# expansion, while bounding per-connection memory.
+MAX_FRAME_BYTES = int(os.environ.get("RDX_RELAY_MAX_FRAME_BYTES", "131072"))
 HOST_ID_RE = re.compile(r"^rdx-[a-f0-9]{12,32}$")
+
+
+class _FrameRejected(Exception):
+    pass
+
+
+async def _recv_frame(ws: WebSocket) -> str:
+    """Receive one text frame, rejecting binary and oversized frames."""
+    msg = await ws.receive()
+    if msg["type"] == "websocket.disconnect":
+        raise WebSocketDisconnect(msg.get("code", 1000))
+    data = msg.get("text")
+    if data is None:
+        raise _FrameRejected("binary frames are not supported")
+    if len(data.encode("utf-8", "ignore")) > MAX_FRAME_BYTES:
+        raise _FrameRejected("frame too large")
+    return data
 
 
 def _default_keys_path() -> Path:
@@ -66,6 +86,7 @@ PINNED_KEYS: Dict[str, bytes] = {}
 CLIENTS: Dict[str, Dict[str, WebSocket]] = {}
 USED_NONCES: Dict[str, float] = {}
 USED_TICKETS: Dict[str, float] = {}
+TICKET_EPOCH: Dict[str, int] = {}
 IP_RATE: Dict[str, list] = {}
 STATS = {"started_at": int(time.time()), "frames_relayed": 0, "bytes_relayed": 0, "rejected": 0}
 
@@ -180,7 +201,8 @@ def _prune_replay():
 def _issue_ticket(host_id: str, ttl: int = 60) -> str:
     exp = int(time.time()) + ttl
     jti = secrets.token_hex(12)
-    payload = f"{host_id}|{exp}|{jti}".encode("ascii")
+    epoch = int(TICKET_EPOCH.get(host_id, 0))
+    payload = f"{host_id}|{exp}|{jti}|{epoch}".encode("ascii")
     sig = hmac.new(TICKET_SECRET, payload, hashlib.sha256).digest()
     return f"{_b64u(payload)}.{_b64u(sig)}"
 
@@ -193,8 +215,10 @@ def _verify_and_consume_ticket(ticket: str, expected_host_id: str) -> bool:
         expected_sig = hmac.new(TICKET_SECRET, payload, hashlib.sha256).digest()
         if not hmac.compare_digest(sig, expected_sig):
             return False
-        hid, exp_s, jti = payload.decode("ascii").split("|", 2)
+        hid, exp_s, jti, epoch_s = payload.decode("ascii").split("|", 3)
         if hid != expected_host_id:
+            return False
+        if int(epoch_s) != int(TICKET_EPOCH.get(expected_host_id, 0)):
             return False
         exp = int(exp_s)
         if exp < int(time.time()):
@@ -213,7 +237,7 @@ async def health():
     return JSONResponse({
         "ok": True,
         "service": "remotelydex-relay",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "connected_hosts": len(HOSTS),
         "pinned_hosts": len(PINNED_KEYS),
         "frames_relayed": STATS["frames_relayed"],
@@ -309,7 +333,7 @@ async def ws_relay_host(ws: WebSocket, host_id: str):
     await ws.send_text(json_dumps({"t": "auth_challenge", "nonce": nonce_b64, "exp": exp}))
 
     try:
-        raw = await ws.receive_text()
+        raw = await _recv_frame(ws)
         msg = json.loads(raw)
         if msg.get("t") != "auth_response":
             raise ValueError("Expected auth_response")
@@ -366,10 +390,18 @@ async def ws_relay_host(ws: WebSocket, host_id: str):
 
     try:
         while True:
-            raw = await ws.receive_text()
+            try:
+                raw = await _recv_frame(ws)
+            except _FrameRejected:
+                STATS["rejected"] += 1
+                await ws.close(code=1009)
+                return
             try:
                 frame = json.loads(raw)
             except Exception:
+                continue
+            if frame.get("t") == "revoke_tickets":
+                TICKET_EPOCH[host_id] = int(TICKET_EPOCH.get(host_id, 0)) + 1
                 continue
             cid = frame.get("client_id")
             if not cid:
@@ -439,13 +471,22 @@ async def ws_relay_client(ws: WebSocket, host_id: str):
         await ws.send_text(json_dumps({"t": "relay_paired", "client_id": cid, "host_id": host_id}))
 
         while True:
-            raw = await ws.receive_text()
+            try:
+                raw = await _recv_frame(ws)
+            except _FrameRejected:
+                STATS["rejected"] += 1
+                await ws.close(code=1009)
+                break
             try:
                 msg = json.loads(raw)
             except Exception:
                 continue
             msg["client_id"] = cid
             out = json.dumps(msg, separators=(",", ":"))
+            if len(out.encode("utf-8", "ignore")) > MAX_FRAME_BYTES:
+                STATS["rejected"] += 1
+                await ws.close(code=1009)
+                break
             host_ws = HOSTS.get(host_id)
             if not host_ws:
                 await ws.send_text('{"t":"relay_error","error":"Host disconnected"}')

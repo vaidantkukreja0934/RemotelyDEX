@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build self-extracting transactional fresh installer for RemotelyDEX v1.0.2."""
+"""Build self-extracting transactional fresh installer for RemotelyDEX v1.0.3."""
 import base64
 import hashlib
 import pathlib
@@ -21,7 +21,7 @@ archive_hash = hashlib.sha256(payload).hexdigest()
 b64 = base64.b64encode(payload).decode()
 
 preamble = f'''#!/usr/bin/env bash
-# RemotelyDEX v1.0.2 — Transactional Fresh Installer & Service Setup
+# RemotelyDEX v1.0.3 — Transactional Fresh Installer & Service Setup
 # Preserves existing data/accounts/database if present. Rolls back on failure.
 # Env overrides:
 #   RDX_APP         (default ~/.local/share/remotelydex/app)
@@ -121,6 +121,9 @@ WantedBy=default.target
 UNIT
     systemctl --user daemon-reload || die "systemctl --user daemon-reload failed"
     systemctl --user enable --now remotelydex || die "Failed to enable and start remotelydex user service"
+    if command -v loginctl >/dev/null 2>&1; then
+        loginctl enable-linger "${{USER:-$(id -un)}}" >/dev/null 2>&1 || echo "Note: run 'loginctl enable-linger $USER' if you want RemotelyDEX to keep running after logout."
+    fi
 fi
 
 say "Initializing database / one-time setup code (if first run)"

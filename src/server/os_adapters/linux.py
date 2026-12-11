@@ -60,16 +60,36 @@ class LinuxAdapter(PlatformAdapter):
         return "CPU"
 
     def temp(self):
-        best = None
-        for f in list(Path("/sys/class/hwmon").glob("hwmon*/temp*_input")) + list(
-            Path("/sys/class/thermal").glob("thermal_zone*/temp")
-        ):
+        cpu_best = None
+        any_best = None
+        cpu_names = ("coretemp", "k10temp", "zenpower", "cpu_thermal", "x86_pkg_temp", "acpitz")
+        for f in Path("/sys/class/hwmon").glob("hwmon*/temp*_input"):
             try:
                 v = int(f.read_text()) / 1000
-                if 5 < v < 120:
-                    best = max(best or 0, v)
+                if not (5 < v < 120):
+                    continue
+                name_p = f.parent / "name"
+                sname = name_p.read_text().strip().lower() if name_p.exists() else ""
+                if any(c in sname for c in cpu_names):
+                    cpu_best = max(cpu_best or 0, v)
+                else:
+                    any_best = max(any_best or 0, v)
             except Exception:
                 pass
+        for f in Path("/sys/class/thermal").glob("thermal_zone*/temp"):
+            try:
+                v = int(f.read_text()) / 1000
+                if not (5 < v < 120):
+                    continue
+                type_p = f.parent / "type"
+                tname = type_p.read_text().strip().lower() if type_p.exists() else ""
+                if any(c in tname for c in cpu_names):
+                    cpu_best = max(cpu_best or 0, v)
+                else:
+                    any_best = max(any_best or 0, v)
+            except Exception:
+                pass
+        best = cpu_best if cpu_best is not None else any_best
         return round(best) if best else None
 
     def meminfo(self) -> dict:
@@ -107,7 +127,12 @@ class LinuxAdapter(PlatformAdapter):
                 n, d = ln.split(":")
                 n = n.strip()
                 fd = d.split()
-                if n == "lo" or n.startswith(("docker", "br-", "veth", "virbr")):
+                if n == "lo" or n.startswith(("docker", "br-", "veth", "virbr", "tailscale", "wg", "tun", "zt")):
+                    continue
+                sysdir = f"/sys/class/net/{n}"
+                # Count bond masters once (skip slaves); skip bridge masters because
+                # their physical ports are already counted.
+                if os.path.exists(f"{sysdir}/bonding_slave") or os.path.exists(f"{sysdir}/bridge"):
                     continue
                 rx += int(fd[0])
                 tx += int(fd[8])

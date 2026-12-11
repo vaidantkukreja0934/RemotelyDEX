@@ -1,4 +1,4 @@
-"""Host-side Zero-Trust E2EE Relay Tunnel Manager (v1.0.2).
+"""Host-side Zero-Trust E2EE Relay Tunnel Manager (v1.0.3).
 
 Connects outbound from the RemotelyDEX host to the configured relay server
 when Public Access is enabled in relay/auto mode, authenticates the host via
@@ -25,8 +25,11 @@ from .db import event, log_login, now, q
 from .desktop import DESK, RfbClientFilter
 from .e2ee import E2EESession, _b64u, _unb64u, host_public_key_b64u, load_or_create_host_identity
 from .monitor import SAMP, meminfo
-from .security import DUMMY_PW, check_pw, check_rate_keys, clear_rate_keys, record_fail, verify_totp
+from .security import DUMMY_PW, acheck_pw, check_rate_keys, clear_rate_keys, record_fail, verify_totp
 from .terminal import TCOUNT, TERMS, Term, TermClient
+
+# Must match the relay's frame cap; a 64 KiB terminal chunk fits after encoding.
+MAX_FRAME_BYTES = 131072
 
 
 def wrap_e2ee_frame(sess: E2EESession, payload: dict, client_id: str = "") -> str:
@@ -51,7 +54,7 @@ def unwrap_e2ee_frame(sess: E2EESession, frame: dict) -> dict:
     return json.loads(pt.decode("utf-8"))
 
 
-def _relay_consume_backup_code(uid: int, code: str) -> bool:
+async def _relay_consume_backup_code(uid: int, code: str) -> bool:
     norm = re.sub(r"[^A-Za-z0-9]", "", code or "").upper()
     if len(norm) == 8:
         formatted = f"{norm[:4]}-{norm[4:]}"
@@ -61,10 +64,18 @@ def _relay_consume_backup_code(uid: int, code: str) -> bool:
         return False
     rows = q("SELECT id, code_hash FROM backup_codes WHERE uid=? AND used=0", uid).fetchall()
     for r in rows:
-        if check_pw(formatted, r["code_hash"]):
+        if await acheck_pw(formatted, r["code_hash"]):
             q("UPDATE backup_codes SET used=1 WHERE id=?", r["id"])
             return True
     return False
+
+
+def _bounded_int(v, default: int, lo: int, hi: int) -> int:
+    try:
+        n = int(v)
+    except (TypeError, ValueError):
+        return default
+    return max(lo, min(hi, n))
 
 
 class _RelayClientSession:
@@ -74,6 +85,7 @@ class _RelayClientSession:
         self.uid: Optional[int] = None
         self.username: str = ""
         self.session_epoch: int = 0
+        self._epoch_checked_at: float = 0.0
         self.created_at: float = time.time()
         self.last_seen: float = time.time()
         self.vnc_reader: Optional[asyncio.StreamReader] = None
@@ -84,6 +96,9 @@ class _RelayClientSession:
         self.approval_watch_task: Optional[asyncio.Task] = None
         self.term_id: Optional[str] = None
         self.term_client: Optional[TermClient] = None
+        self.queue: asyncio.Queue = asyncio.Queue(maxsize=64)
+        self.worker_task: Optional[asyncio.Task] = None
+        self.vnc_lock = asyncio.Lock()
 
     def is_session_valid(self) -> bool:
         if self.uid is None:
@@ -91,10 +106,15 @@ class _RelayClientSession:
         t = time.time()
         if t - self.created_at > 12 * 3600 or t - self.last_seen > 1800:
             return False
+        if t - self._epoch_checked_at < 5.0:
+            return True
         u = q("SELECT session_epoch FROM users WHERE id=?", self.uid).fetchone()
-        return bool(u and int(u["session_epoch"] or 1) == self.session_epoch)
+        ok = bool(u and int(u["session_epoch"] or 1) == self.session_epoch)
+        if ok:
+            self._epoch_checked_at = t
+        return ok
 
-    async def close(self):
+    def close_vnc(self):
         if self.approval_watch_task:
             self.approval_watch_task.cancel()
             self.approval_watch_task = None
@@ -112,10 +132,22 @@ class _RelayClientSession:
             self.vnc_writer = None
             self.vnc_reader = None
             DESK.release()
+        self.rfb_filter = None
+
+    async def close(self):
+        if self.worker_task:
+            self.worker_task.cancel()
+            self.worker_task = None
+        self.close_vnc()
         if self.term_client and self.term_id and self.term_id in TERMS:
-            TERMS[self.term_id].clients.discard(self.term_client)
+            term = TERMS[self.term_id]
+            term.clients.discard(self.term_client)
             self.term_client.close()
             self.term_client = None
+            if not term.clients:
+                TERMS.pop(self.term_id, None)
+                term.kill()
+            self.term_id = None
         self.uid = None
         self.e2ee = None
 
@@ -182,6 +214,13 @@ class RelayTunnelManager:
                 pass
             self._ws_writer = None
 
+    async def stop_vnc_streams(self):
+        for cs in list(self._clients.values()):
+            had_vnc = bool(cs.vnc_writer or cs.vnc_task)
+            cs.close_vnc()
+            if had_vnc:
+                await self._send_enc(cs, {"t": "vnc_closed"})
+
     async def revoke_all(self, reason: str = "Session revoked"):
         for cid, cs in list(self._clients.items()):
             if self._connected:
@@ -189,12 +228,37 @@ class RelayTunnelManager:
             await cs.close()
             self._clients.pop(cid, None)
 
+    async def revoke_uid(self, uid: int, reason: str = "Session revoked"):
+        """Revoke every relay stream authorized by this account.
+
+        Relay login is username/password based, so the account is the finest
+        association available between a browser session and a relay tunnel.
+        """
+        revoked = False
+        for cid, cs in list(self._clients.items()):
+            if cs.uid != uid:
+                continue
+            revoked = True
+            if self._connected:
+                await self._send_json({"t": "client_kick", "client_id": cid, "reason": reason})
+            await cs.close()
+            self._clients.pop(cid, None)
+        if revoked and self._connected:
+            try:
+                await self._send_json({"t": "revoke_tickets"})
+            except Exception:
+                pass
+
     async def _send_json(self, obj: dict):
         if not self._ws_conn or not self._ws_writer:
             return
+        text = json.dumps(obj, separators=(",", ":"))
+        if len(text.encode("utf-8", "ignore")) > MAX_FRAME_BYTES:
+            event("error", "Outbound relay frame exceeded the size limit and was dropped")
+            return
         async with self._send_lock:
             try:
-                data = self._ws_conn.send(Message(data=json.dumps(obj, separators=(",", ":"))))
+                data = self._ws_conn.send(Message(data=text))
                 self._ws_writer.write(data)
                 await self._ws_writer.drain()
             except Exception:
@@ -253,6 +317,8 @@ class RelayTunnelManager:
                         return
                     elif isinstance(ev, TextMessage):
                         buf += ev.data
+                        if len(buf.encode("utf-8", "ignore")) > MAX_FRAME_BYTES:
+                            raise ValueError("Relay sent an oversized frame")
                         if ev.message_finished:
                             raw = buf
                             buf = ""
@@ -305,7 +371,21 @@ class RelayTunnelManager:
             return
 
         if t == "client_join":
-            self._clients[cid] = _RelayClientSession(cid)
+            old_cs = self._clients.pop(cid, None)
+            if old_cs:
+                await old_cs.close()
+            cs_new = _RelayClientSession(cid)
+            async def _worker(s: _RelayClientSession):
+                try:
+                    while True:
+                        inner_msg = await s.queue.get()
+                        await self._dispatch_inner(s, inner_msg)
+                except asyncio.CancelledError:
+                    pass
+                except Exception:
+                    pass
+            cs_new.worker_task = asyncio.ensure_future(_worker(cs_new))
+            self._clients[cid] = cs_new
             return
 
         if t == "client_leave":
@@ -340,7 +420,12 @@ class RelayTunnelManager:
                 await cs.close()
                 self._clients.pop(cid, None)
                 return
-            await self._dispatch_inner(cs, inner)
+            try:
+                cs.queue.put_nowait(inner)
+            except asyncio.QueueFull:
+                await self._send_json({"t": "client_kick", "client_id": cid, "reason": "Client queue overflow"})
+                await cs.close()
+                self._clients.pop(cid, None)
 
     async def _send_enc(self, cs: _RelayClientSession, payload: dict):
         if cs.e2ee and cs.e2ee.established and not cs.e2ee.is_expired():
@@ -348,6 +433,11 @@ class RelayTunnelManager:
             await self._send_json(json.loads(frame_str))
 
     async def _start_vnc_for_client(self, cs: _RelayClientSession):
+        # Approval notifications and vnc_request messages can race on the same client.
+        async with cs.vnc_lock:
+            await self._start_vnc_for_client_locked(cs)
+
+    async def _start_vnc_for_client_locked(self, cs: _RelayClientSession):
         if cs.vnc_writer:
             await self._send_enc(cs, {"t": "vnc_ready", "password": DESK.pw or ""})
             return
@@ -365,6 +455,7 @@ class RelayTunnelManager:
         except OSError as ex:
             await self._send_enc(cs, {"t": "vnc_error", "error": f"VNC connect failed: {ex}"})
             return
+        DESK.cancel_idle_stop()
         DESK.acquire()
         cs.vnc_reader = r
         cs.vnc_writer = w
@@ -429,7 +520,7 @@ class RelayTunnelManager:
                 await self._send_enc(cs, {"t": "auth_result", "ok": False, "error": f"Too many attempts ({w}s)"})
                 return
             u = q("SELECT * FROM users WHERE username=?", un).fetchone()
-            ok = check_pw(pw, u["pw"]) if u else (check_pw(pw, DUMMY_PW) and False)
+            ok = (await acheck_pw(pw, u["pw"])) if u else ((await acheck_pw(pw, DUMMY_PW)) and False)
             if not ok:
                 record_fail(*keys)
                 log_login(un or "unknown", "relay", "Relay E2EE", "password", "failed", "public_relay")
@@ -450,7 +541,7 @@ class RelayTunnelManager:
                 return
             step = verify_totp(u["totp_secret"], totp, u["totp_last_step"] or 0)
             if step is None:
-                if not _relay_consume_backup_code(u["id"], totp):
+                if not await _relay_consume_backup_code(u["id"], totp):
                     record_fail(*keys)
                     log_login(u["username"], "relay", "Relay E2EE", "password+totp", "failed", "public_relay")
                     await asyncio.sleep(0.25)
@@ -497,10 +588,11 @@ class RelayTunnelManager:
                 await self._send_enc(cs, {"t": "vnc_ready", "password": DESK.pw or ""})
                 return
             if not DESK.is_connection_approved(cs.uid, f"relay:{cs.cid}"):
-                req_rec = DESK.request_approval(cs.uid, f"relay:{cs.cid}", f"Relay Client ({cs.username})", "relay", "public_relay")
+                req_rec, is_new = DESK.request_approval(cs.uid, f"relay:{cs.cid}", f"Relay Client ({cs.username})", "relay", "public_relay")
                 cs.pending_approval_id = req_rec["id"]
                 expires_in = max(1, int(req_rec["expires_at"] - time.time()))
-                event("security", f"Desktop approval requested by {cs.username} via Relay")
+                if is_new:
+                    event("security", f"Desktop approval requested by {cs.username} via Relay")
                 await self._send_enc(cs, {
                     "t": "vnc_approval_required",
                     "request_id": req_rec["id"],
@@ -544,7 +636,13 @@ class RelayTunnelManager:
             if cs.vnc_writer:
                 raw = base64.b64decode(inner["b64"])
                 if cs.rfb_filter:
-                    raw = cs.rfb_filter.filter_bytes(raw)
+                    try:
+                        raw = cs.rfb_filter.filter_bytes(raw)
+                    except ValueError as ex:
+                        cs.close_vnc()
+                        await self._send_enc(cs, {"t": "vnc_error", "error": f"Invalid RFB message: {ex}"})
+                        await self._send_enc(cs, {"t": "vnc_closed"})
+                        return
                 if raw:
                     cs.vnc_writer.write(raw)
                     await cs.vnc_writer.drain()
@@ -568,9 +666,14 @@ class RelayTunnelManager:
             return
 
         if it == "term_start":
+            if len([t for t in TERMS.values() if t.alive]) >= 12:
+                await self._send_enc(cs, {"t": "error", "code": 429, "error": "Too many open terminals (max 12)"})
+                return
+            cols = _bounded_int(inner.get("cols"), 80, 20, 500)
+            rows = _bounded_int(inner.get("rows"), 24, 5, 300)
             TCOUNT[0] += 1
             tid = secrets.token_hex(3)
-            t = Term(tid, f"relay-{TCOUNT[0]}", int(inner.get("cols", 80)), int(inner.get("rows", 24)), cs.uid)
+            t = Term(tid, f"relay-{TCOUNT[0]}", cols, rows, cs.uid)
             TERMS[tid] = t
             cs.term_id = tid
 
@@ -588,12 +691,18 @@ class RelayTunnelManager:
 
         if it == "term_data":
             if cs.term_id and cs.term_id in TERMS:
-                TERMS[cs.term_id].write(base64.b64decode(inner["b64"]))
+                try:
+                    TERMS[cs.term_id].write(base64.b64decode(inner.get("b64", ""), validate=True))
+                except (ValueError, TypeError):
+                    await self._send_enc(cs, {"t": "error", "code": 400, "error": "Invalid terminal data"})
             return
 
         if it == "term_resize":
             if cs.term_id and cs.term_id in TERMS:
-                TERMS[cs.term_id].resize(int(inner.get("cols", 80)), int(inner.get("rows", 24)))
+                TERMS[cs.term_id].resize(
+                    _bounded_int(inner.get("cols"), 80, 20, 500),
+                    _bounded_int(inner.get("rows"), 24, 5, 300),
+                )
 
 
 RELAY_TUNNEL = RelayTunnelManager()

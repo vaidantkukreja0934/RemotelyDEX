@@ -1,95 +1,78 @@
-# RemotelyDEX v1.0.2 — Testing and Validation
+# RemotelyDEX v1.0.3 — Testing and Validation
 
 ## 1. Purpose
 
-This report explains what the v1.0.2 automated checks exercised, what the successful results mean, and what they do not prove. It separates repeatable software tests from real-device and real-network validation.
+This document records the available v1.0.3 automated verification and explains what it does and does not demonstrate. Hosted CI, local tests, simulated integration tests and physical-device testing are different kinds of evidence.
 
-## 2. Release CI result
+## 2. Recorded release verification
 
-The v1.0.2 release validation run completed successfully on all three GitHub-hosted runner platforms:
+### GitHub Actions
 
-- [GitHub Actions — release validation run #11](https://github.com/vaidantkukreja0934/RemotelyDEX/actions/runs/48623659760)
+The reported v1.0.3 workflow run completed successfully on all three hosted runner platforms:
 
-| Runner | Reported automated checks | Workflow result |
-|---|---:|---|
-| Ubuntu Linux / Python 3.11 | 215 | Success |
-| Windows / Python 3.11 | 191 | Success |
-| macOS / Python 3.11 | 191 | Success |
+- [GitHub Actions run 48802580966](https://github.com/vaidantkukreja0934/RemotelyDEX/actions/runs/48802580966)
 
-The different totals are intentional. The workflow runs the shared test suites on every platform, then runs platform-specific installer checks only on the matching runner. Some assertions are also limited to the backend they actually exercise.
-
-### Linux checks
-
-The Linux run includes the shared cross-platform, API/security, encryption/relay, branding, and regression suites, plus Linux installer/upgrade/rollback validation. The installer suite reported **16 passed, 0 failed**.
-
-### Windows checks
-
-The Windows run includes the shared suites and the Windows PowerShell installer/upgrader validation. A POSIX file-mode assertion is skipped because Windows uses ACL permissions rather than POSIX mode bits. Linux mock-x11vnc-specific relay assertions are skipped because the Windows runner exercises the native RFB backend.
-
-### macOS checks
-
-The macOS run includes the shared suites and the macOS installer/upgrader/LaunchAgent validation. Linux mock-x11vnc-specific relay assertions are skipped because the macOS runner exercises the native RFB backend.
-
-Skipped checks are platform-inapplicable assertions, not failed checks and not evidence that the skipped behavior was validated.
-
-## 3. What the suites cover
-
-The CI workflow runs these test files:
-
-| Test file | Main coverage |
+| Runner | Workflow result |
 |---|---|
-| tests/test_cross_platform.py | OS adapter selection, native RFB behavior, terminal backend selection, and cross-platform host behavior. |
-| tests/test_core_security_and_api.py | API behavior, owner setup, authentication, MFA, session handling, desktop controls, monitoring endpoints, backups, and guarded actions. |
-| tests/test_e2ee_and_relay.py | Cryptographic session primitives, key handling, encrypted message behavior, and relay-related security logic. |
-| tests/test_relay_integration.py | Host/client relay pairing, tickets, encrypted transport, RFB handshake integration, and approval behavior where the platform backend supports that test path. |
-| tests/test_brand.py | Brand assets, icons, and visual asset consistency. |
-| tests/test_audit_regressions.py | Regression checks for previously identified security and behavior issues. |
-| tests/test_installer_upgrade_rollback.py | Linux fresh installation, preflight checks, in-place upgrade, data/account preservation, backup creation, and rollback on failed health checks. |
+| Ubuntu | Success |
+| Windows | Success |
+| macOS | Success |
 
-The workflow also checks JavaScript syntax and validates the relevant shell and PowerShell installer/upgrader scripts.
+### Linux development test run
 
-## 4. What a passing CI run proves
+The release implementation report records 11 suites and 299/299 checks passing on Linux with Python 3.12. This is a reported local development result, not a per-platform CI assertion count.
 
-A passing run means the checked code paths and assertions completed successfully on the listed GitHub-hosted operating-system runners at the tested commit. It provides repeatable evidence for:
+The exact test set can evolve. Use the current repository tests and workflow as the executable source of truth rather than copying a stale assertion total into unrelated documents.
 
-- Python modules and shared application logic used by the tests.
-- The tested Windows, macOS, and Linux adapter code paths.
-- API, authentication, session, and authorization behavior covered by the suites.
-- The tested encryption and relay flows, including the simulated integration paths.
-- Installer/upgrader syntax and the scripted staging, backup, preservation, and rollback behavior exercised by CI.
-- Frontend JavaScript syntax.
+## 3. Coverage areas
 
-## 5. What a passing CI run does not prove
+The v1.0.3 suite includes coverage for API/authentication/owner setup/MFA/session behaviour; security regressions and protected actions; E2EE and host identity; relay ticketing and message handling; desktop/RFB protocol handling; terminal validation and lifecycle; monitoring and platform adapters; installer, upgrade, data preservation and rollback; frontend syntax and static assets; branding and release consistency.
 
-Hosted CI is not the same as testing on a person's actual computer. The workflow does not certify every hardware model, GPU/display driver, desktop environment, browser, network, router, or security product.
+The exact test files and platform-specific skips are defined in the repository's CI workflow. A skipped platform-inapplicable assertion is not evidence that the skipped behaviour was tested.
 
-In particular, CI success does not by itself prove:
+## 4. What passing hosted CI supports
 
-- Reliable physical Windows desktop capture and input on every Windows edition or graphics driver.
-- Reliable physical macOS capture/input across hardware and permission states.
-- Successful capture of every Linux desktop session; the current Linux capture path requires X11 and x11vnc.
-- Real-world frame rate, latency, bandwidth, or battery use on all devices.
-- Every mobile browser's touch, virtual keyboard, clipboard, and PWA behavior.
-- Public relay reachability through every ISP, firewall, NAT, or CGNAT arrangement.
-- Safe operation of real power commands on every host configuration.
+A successful workflow supports the claim that configured automated checks completed on the named GitHub-hosted operating-system runners at the tested commit. Depending on the job, this includes Python tests, platform-specific installer checks, JavaScript syntax checks and shell/PowerShell validation.
 
-Physical Windows and macOS validation remains outstanding. Linux X11 capture and real host operations should also be checked on the actual target host before relying on them for critical administration.
+The release report also records an isolated Linux upgrade test covering account/database preservation and rollback after a failed health check. This is sandbox evidence; it does not guarantee every user's filesystem, permissions or disk state.
 
-## 6. Test data and development artifacts
+## 5. What CI does not prove
 
-The test runs use temporary directories, synthetic accounts, generated credentials, mock services, and disposable SQLite databases. These are created for automated verification and are not production user records.
+Hosted CI is not the same as testing on actual computers. It does not prove:
 
-The setup codes and test keys emitted by CI are temporary test artifacts. They must not be reused as real account credentials. The public UI preview also uses demonstration content and is not connected to a live host.
+- Physical Windows desktop capture/input across hardware, graphics drivers and user sessions.
+- Physical macOS capture/input across hardware and permission states.
+- Every Linux desktop configuration; the current Linux desktop path requires X11 and x11vnc.
+- Every browser, tablet, mobile PWA, touch or virtual-keyboard combination.
+- Real-world frame rate, latency, bandwidth, battery use or long-duration memory behaviour on all hardware.
+- Reachability through every ISP, firewall, router, NAT or CGNAT setup.
+- Correct real reboot/shutdown behaviour on every host.
+- Successful passkey registration with every authenticator.
 
-The release repository should contain application source, installers, documentation, and intentional test fixtures only. Runtime databases, personal account data, local backups, virtual environments, caches, and machine-specific configuration do not belong in the source repository.
+Physical Windows and macOS validation remains outstanding. Real Linux desktop and mobile-browser testing should also be performed on intended devices before relying on the application for critical administration.
 
-## 7. Re-running the checks
+## 6. Re-running tests
 
-From the repository root, the main offline test suites can be run with:
+Create an isolated environment and install the development requirements:
 
-    export RDX_OFFLINE_TEST=1
-    for test_file in tests/test_*.py; do
-      python3 "$test_file"
-    done
+~~~bash
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+~~~
 
-The CI workflow additionally configures platform-specific environment flags and runs platform-specific installer validation. For the authoritative release matrix, use the linked GitHub Actions run.
+Run the Python test files using the project's supported test invocation. CI may set platform-specific environment variables and run additional installer checks, so a generic local invocation is not necessarily identical to the full matrix.
+
+For the authoritative platform result, consult the linked Actions run and confirm that it corresponds to the release commit.
+
+## 7. Test data and safety
+
+Tests should use temporary directories, synthetic accounts, generated keys, mock services and disposable databases. Never reuse CI setup secrets or test credentials for a real account.
+
+Do not point installer/upgrade tests at a live RemotelyDEX data directory. Do not run destructive recovery tests against a production installation.
+
+## 8. Reporting results
+
+A useful test report includes the commit SHA and ref, operating system and Python version, exact command/workflow run, passed/failed/skipped counts where available, platform exclusions, and whether tests used mocks, a sandbox, hosted CI or physical hardware.
+
+Do not describe a test as passed if it was skipped, did not execute or only checked that a file exists.

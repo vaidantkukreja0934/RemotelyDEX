@@ -340,12 +340,15 @@ async def run_tests():
         # computing the code and the server checking it defeats the +-1
         # window (seen intermittently on Windows runners).
         ck_mfa = None
+        mfa_en = {}
         for _ in range(3):
             step_now = int(time.time() // 30)
-            s_mfa, _, ck_mfa = http_req(APP_HTTP, "POST", "/api/mfa/enable", {"code": _totp_at(totp_sec, step_now)}, cookie=cookie)
+            s_mfa, mfa_en, ck_mfa = http_req(APP_HTTP, "POST", "/api/mfa/enable", {"code": _totp_at(totp_sec, step_now)}, cookie=cookie)
             if s_mfa == 200:
                 break
         assert s_mfa == 200, f"MFA enable failed: status={s_mfa}"
+        backup_codes = mfa_en.get("backup_codes") or ["", ""]
+        backup_c = backup_codes[0]
         cookie = ck_mfa or cookie
         cli.close()
 
@@ -431,7 +434,7 @@ async def run_tests():
             await send_enc({"t": "vnc_start"})
             ap2 = await recv_enc()
             rid2 = ap2.get("request_id", "")
-            s_rej, _, _ = http_req(APP_HTTP, "POST", f"/api/desktop/approvals/{rid2}/reject", {}, cookie=cookie)
+            s_rej, _, _ = http_req(APP_HTTP, "POST", f"/api/desktop/approvals/{rid2}/reject", {"password": "correct horse battery", "totp_code": backup_codes[1]}, cookie=cookie)
             rej_msg = await recv_enc()
             check("host rejection pushes vnc_approval_result (approved=False)", s_rej == 200 and rej_msg.get("t") == "vnc_approval_result" and rej_msg.get("approved") is False)
 
@@ -439,7 +442,7 @@ async def run_tests():
             await send_enc({"t": "vnc_start"})
             ap3 = await recv_enc()
             rid3 = ap3.get("request_id", "")
-            s_ok, _, _ = http_req(APP_HTTP, "POST", f"/api/desktop/approvals/{rid3}/approve", {}, cookie=cookie)
+            s_ok, _, _ = http_req(APP_HTTP, "POST", f"/api/desktop/approvals/{rid3}/approve", {"password": "correct horse battery", "totp_code": backup_c}, cookie=cookie)
             app_msg = await recv_enc()
             rdy_msg = await recv_enc()
             dat_msg = await recv_enc()

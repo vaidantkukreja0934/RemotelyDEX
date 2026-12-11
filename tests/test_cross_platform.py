@@ -168,7 +168,14 @@ async def run_tests():
         check(f"artifact present: {rel}", (ROOT / rel).is_file())
 
 
-asyncio.run(run_tests())
-passed = sum(1 for _, ok, _ in RESULTS if ok)
-print(f"\nSUMMARY ({PLATFORM_NAME}): {passed}/{len(RESULTS)} passed")
-sys.exit(0 if passed == len(RESULTS) else 1)
+def test_cross_platform():
+    asyncio.run(run_tests())
+    failed = [name for name, ok, _ in RESULTS if not ok]
+    assert not failed, f"{len(failed)} cross-platform checks failed: {failed}"
+
+
+if __name__ == "__main__":
+    test_cross_platform()
+    passed = sum(1 for _, ok, _ in RESULTS if ok)
+    print(f"\nSUMMARY ({PLATFORM_NAME}): {passed}/{len(RESULTS)} passed")
+    sys.exit(0 if passed == len(RESULTS) else 1)
