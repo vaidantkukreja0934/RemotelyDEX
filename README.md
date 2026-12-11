@@ -1,159 +1,150 @@
-<p align="center">
-  <img src="src/web/assets/brand/brand-dark.svg" width="84" height="84" alt="RemotelyDEX Logo" />
-</p>
+# RemotelyDEX v1.0.3
 
-<h1 align="center">RemotelyDEX v1.0.3 🚀</h1>
-
-<p align="center">
-  <strong>Fast, self-hosted, zero-trust remote desktop, terminal &amp; system control centre for Linux, Windows &amp; macOS — built for desktop, iPad, and mobile PWAs.</strong>
-</p>
+<p align="center"><img src="src/web/assets/brand/brand-dark.svg" width="84" height="84" alt="RemotelyDEX logo"></p>
+<p align="center"><strong>Self-hosted remote desktop, terminal and system control for Linux, Windows and macOS.</strong></p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB.svg" alt="Python 3.10+" />
-  <img src="https://img.shields.io/badge/Platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-0ea5e9.svg" alt="Linux, Windows, macOS" />
-  <img src="https://img.shields.io/badge/E2EE-Ed25519%20%2B%20AES--256--GCM-2ea44f.svg" alt="Zero-Trust E2EE" />
-  <img src="https://img.shields.io/badge/PWA-iPhone%20%C2%B7%20iPad%20%C2%B7%20Desktop-7c3aed.svg" alt="PWA Ready" />
+<img src="https://img.shields.io/badge/Release-v1.0.3-2563eb" alt="Release v1.0.3">
+<img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License">
+<img src="https://img.shields.io/badge/Python-3.10%2B-3776AB" alt="Python 3.10+">
 </p>
 
----
+RemotelyDEX lets you access and manage a computer from a modern browser. It combines remote desktop, an interactive terminal, system monitoring, account security and guarded power controls in one self-hosted application. Connect over a trusted LAN or private VPN; an optional end-to-end encrypted relay is available when needed.
 
-**RemotelyDEX** lets you access and manage your computer from anywhere—over **Tailscale / private LAN** or via an optional **Zero-Trust End-to-End Encrypted (E2EE) Relay**—with a glassmorphic UI, remote desktop (`x11vnc` on Linux, Native RFB 3.8 server on Windows/macOS, and `noVNC` in the browser), interactive web terminal (`xterm.js`), live telemetry, host-enforced security controls, and one-command installation. ✨
+**Release:** [RemotelyDEX v1.0.3](https://github.com/vaidantkukreja0934/RemotelyDEX/releases/tag/v1.0.3)  
+**Install:** [Installation and upgrade guide](docs/INSTALL.md)  
+**Limitations:** [Known limitations](docs/KNOWN-LIMITATIONS.md)
 
----
+## Features
 
-## 🖥️ Platform Support & Testing
+- **Remote desktop:** browser viewer using noVNC/RFB. Linux uses x11vnc; Windows and macOS include native capture/input paths.
+- **Remote terminal:** authenticated browser terminal backed by host operating-system terminal facilities.
+- **System monitoring:** CPU, memory, disk, network and host diagnostics.
+- **Account security:** first-run owner setup, password authentication, optional TOTP MFA, recovery codes and WebAuthn passkeys.
+- **Session and desktop controls:** view-only mode, desktop lock, optional connection approval and guarded power actions.
+- **Optional encrypted relay:** end-to-end encrypted browser-to-host sessions; relay mode is disabled by default.
+- **Desktop workspace:** file browsing is part of the Desktop experience. There is no separate Files application or standalone file-sharing service.
+- **Installable web app:** responsive browser interface and PWA support.
 
-| Platform | Support Status | Automated Tests / CI Status | Physical Hardware Testing |
-|---|---|---|---|
-| **Linux** | Existing supported platform (`x11vnc` + PTY + `systemd`) | 11 automated test suites (**299/299** checks passed on Linux, Python 3.12); GitHub Actions run pending push | Verified in prior v1.0.x Linux releases; v1.0.3 Linux host testing done locally, physical-device testing pending |
-| **Windows** | Native host implementation included (GDI capture, `SendInput` input, Native RFB 3.8, ConPTY/PowerShell, `.ps1` installer/upgrader) | Cross-platform & Windows CI workflow included (`.github/workflows/ci.yml`); GitHub Actions Windows job pending push/run | **Not yet completed** |
-| **macOS** | Native host implementation included (CoreGraphics capture, `CGEvent` input, Native RFB 3.8, PTY terminal, macOS `.sh` installer/upgrader) | Cross-platform & macOS CI workflow included (`.github/workflows/ci.yml`); GitHub Actions macOS job pending push/run | **Not yet completed** |
+## Platform support and verification
 
-> **Important Disclosure:**
-> Windows and macOS native support is included, but physical-device testing on Windows and macOS hardware has not yet been completed. Automated CI testing is not a substitute for testing on real devices. Compatibility, desktop capture, input handling, permissions and platform-specific behavior should be considered pending physical validation.
+| Host | Included implementation | Verification |
+|---|---|---|
+| Linux | x11vnc desktop integration, POSIX terminal, Linux monitoring and systemd user service | Linux tests and installer/upgrade checks passed; desktop use requires an active X11 session |
+| Windows | Native capture/input path, terminal integration and PowerShell installer/upgrader | Hosted Windows CI job passed; physical Windows testing remains outstanding |
+| macOS | CoreGraphics/CGEvent path, POSIX terminal and LaunchAgent installer/upgrader | Hosted macOS CI job passed; physical Mac testing remains outstanding |
 
----
+The reported v1.0.3 GitHub Actions run completed successfully on Ubuntu, Windows and macOS hosted runners: [run 48802580966](https://github.com/vaidantkukreja0934/RemotelyDEX/actions/runs/48802580966). The Linux development run reported 11 suites and 299/299 checks passing. Automated tests do not certify every device, browser, driver or network.
 
-## ⚡ Quick Install
+## Quick installation
 
-### Linux (1-Command Bootstrap)
-```bash
-curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/main/install.sh | bash
-```
-*(Or from a cloned repo / release archive: `bash install.sh` or `bash dist/install-remotelydex.sh`)*
+Use the version-pinned v1.0.3 bootstrap, not the moving main branch.
 
-### Windows (PowerShell)
-```powershell
-powershell -ExecutionPolicy Bypass -File dist\install-remotelydex.ps1
-```
-*(Upgrade: `powershell -ExecutionPolicy Bypass -File dist\remotelydex-upgrade.ps1`)*
+### Linux
 
-### macOS (Terminal)
-```bash
-bash dist/install-remotelydex-macos.sh
-```
-*(Upgrade: `bash dist/remotelydex-macos-upgrade.sh`)*
+On Debian, Ubuntu or Linux Mint, install prerequisites if needed:
 
-On first run, the installer creates an isolated Python `venv`, configures the local service on `http://127.0.0.1:8770`, initializes the SQLite database, and prints your **one-time setup code**! 🔐
+~~~bash
+sudo apt update
+sudo apt install -y python3 python3-venv python3-pip curl
+~~~
 
-### 🔄 Safe In-Place Upgrade (With Automatic Rollback)
-```bash
-bash dist/remotelydex-upgrade.sh
-```
-Upgrades verify every file's SHA-256 hash, back up your previous app and SQLite database (`WAL`-safe), preserve all accounts/keys/settings, and automatically roll back if the post-upgrade health check fails. 🛡️
+Then run:
 
----
+~~~bash
+curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/v1.0.3/install.sh | bash
+~~~
 
-## 👀 Live Interactive Preview
+### macOS
 
-Want to explore the interface before installing? Open **[`preview/RemotelyDEX-Preview.html`](preview/RemotelyDEX-Preview.html)** directly in any browser for a full interactive UI preview (desktop and mobile layouts included).
+Install Python 3.10 or newer, then run the same version-pinned bootstrap in Terminal:
 
-*(Live X11 desktop streaming on Linux requires an active X11 session.)*
+~~~bash
+curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/v1.0.3/install.sh | bash
+~~~
 
----
+The bootstrap selects the macOS installer. Screen Recording and Accessibility permissions are required for corresponding desktop features.
 
-## ✨ Key Features
+### Windows 10/11
 
-- 🖥️ **Cross-Platform Remote Desktop (`noVNC` + `x11vnc` / Native RFB 3.8)**
-  - Adaptive quality profiles (`Low`, `Balanced`, `High`), multi-monitor switcher, and configurable cursor mode (`most`, `arrow`, `none`).
-  - **Host-enforced `RfbClientFilter`**: drops unauthorized keyboard, pointer, and clipboard events when `View-Only` or `Desktop Lock` is active.
-  - **Server-side Connection Approval**: optionally require host-owner approval before a remote desktop session starts, with live browser pending/approved/rejected/cancel handling.
-  - Mobile & tablet friendly: pinch-to-zoom, trackpad mode, collapsible on-screen shortcut bar, and Wake Lock support.
-- 💻 **Interactive Web Terminal (`xterm.js`)**
-  - Full interactive shell sessions over authenticated WebSockets (POSIX PTY on Linux/macOS, ConPTY/PowerShell on Windows), resizable in real time, and immediately terminated on session revocation or emergency lockdown.
-- 🔒 **Zero-Trust End-to-End Encrypted Relay (Optional Public Access)**
-  - Disabled by default; keeps Tailscale/private VPN setups untouched.
-  - Host identity pinned via **Ed25519** (`#fp=`) + **ECDSA P-256** (`#ecfp=`) with Ed25519 binding signature, ephemeral **ECDH P-256** key exchange, **HKDF-SHA256**, and **AES-256-GCM** with anti-replay sequence numbers.
-  - Browser computes the **6-digit SAS** locally from the shared secret and rejects unpinned first-time relay pairing or key changes.
-  - The relay server (`src/relay/relay_server.py`) never sees plaintext credentials, keystrokes, or screen pixels.
-- 🛡️ **Defense-in-Depth Authentication & Security**
-  - First-run `setup-secret` (`0600` / restricted ACL, deleted after owner creation).
-  - `scrypt` password hashing, persistent SQLite-backed rate limiting, CSRF + strict `Origin` + dynamic CSP `connect-src`.
-  - **TOTP MFA** (encrypted at rest via `totp_master.key`), single-use recovery codes, and **Passkeys / WebAuthn**.
-  - **Security Checkup** (7 live checks), **Emergency Lockdown**, new-device & failed-login alerts (`ntfy` / webhook), and WAL-safe SQLite database download/backup.
-- 📊 **System Monitoring, Shortcuts & Power Controls**
-  - Live CPU, memory, network, disk, service status, diagnostics, benchmark runner (`/api/performance/test`), app shortcuts, and password + token-confirmed power actions.
+1. Install Python 3.10 or newer.
+2. Download RemotelyDEX-v1.0.3.zip and SHA256SUMS from the [v1.0.3 release page](https://github.com/vaidantkukreja0934/RemotelyDEX/releases/tag/v1.0.3).
+3. Verify the ZIP's SHA-256 against the matching SHA256SUMS entry.
+4. Extract the ZIP and open PowerShell in the extracted folder.
+5. Run:
 
----
+~~~powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\install-remotelydex.ps1
+~~~
 
-## 📂 Repository Layout
+## First-time setup
 
-```text
+1. Install RemotelyDEX on the computer you want to access.
+2. Keep the one-time setup code printed by the installer private.
+3. On that computer, open a browser at **http://127.0.0.1:8770**.
+4. Enter the setup code and create the owner account.
+5. Sign in and configure MFA/passkeys and desktop approval settings.
+
+The default service bind address is localhost. To connect from another device, use a trusted private network/VPN or a correctly secured HTTPS reverse proxy. Do not expose the service directly to the public internet.
+
+## Upgrading
+
+Use the platform-specific v1.0.3 upgrade script:
+
+- Linux: from the release checkout/archive, run **bash dist/remotelydex-upgrade.sh**. The version-pinned bootstrap also supports **bash install.sh --upgrade**.
+- macOS: **bash dist/remotelydex-macos-upgrade.sh**.
+- Windows: **powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\remotelydex-upgrade.ps1**.
+
+The upgrade workflow is designed to stage and verify the release, back up the application/database, preserve accounts and settings, run a health check and roll back if that check fails. Keep an independent backup and read [docs/INSTALL.md](docs/INSTALL.md) before upgrading.
+
+**v1.0.3 E2EE pairing change:** fingerprint comparison now requires the full 64-hex-character SHA-256 fingerprint. Older 32-character pins fail closed and may need re-pinning. Verify a new fingerprint through a separate trusted channel before accepting it.
+
+## Security and network model
+
+- Optional relay is disabled by default.
+- Prefer a private VPN or correctly configured HTTPS for remote access.
+- WebAuthn requires HTTPS (or localhost) and matching relying-party ID/origin configuration.
+- Keep setup codes, passwords, recovery codes, private keys and database backups secret.
+- The relay forwards encrypted session envelopes; a compromised endpoint can still expose decrypted data.
+- Read the [security threat model](docs/SECURITY-THREAT-MODEL.md) and [known limitations](docs/KNOWN-LIMITATIONS.md).
+
+## Preview
+
+[Open the interactive UI preview](preview/RemotelyDEX-Preview.html). It is a static demonstration and does not connect to a live host or perform real system operations.
+
+## Repository layout
+
+~~~text
 .
-├── install.sh                       # One-line GitHub bootstrap installer (--upgrade supported)
-├── LICENSE                          # MIT License
-├── README.md                        # You are here!
-├── requirements.txt                 # Pinned Python dependencies
-├── dist/
-│   ├── install-remotelydex.sh       # Linux self-extracting transactional installer
-│   ├── remotelydex-upgrade.sh       # Linux fail-closed upgrader with WAL backup & rollback
-│   ├── install-remotelydex.ps1      # Windows PowerShell installer
-│   ├── remotelydex-upgrade.ps1      # Windows PowerShell upgrader with rollback
-│   ├── install-remotelydex-macos.sh # macOS installer (LaunchAgent)
-│   └── remotelydex-macos-upgrade.sh # macOS upgrader with rollback
-├── preview/
-│   └── RemotelyDEX-Preview.html     # Interactive offline UI preview
-├── docs/
-│   ├── ARCHITECTURE.md
-│   ├── FEATURE-COMPLETION.md
-│   ├── INSTALL.md
-│   ├── KNOWN-LIMITATIONS.md
-│   ├── PERFORMANCE-REPORT.md
-│   ├── SECURITY-THREAT-MODEL.md
-│   └── sudoers-power.example
+├── install.sh
+├── requirements.txt
+├── requirements-dev.txt
+├── dist/                 # Platform installers and upgraders
+├── docs/                 # Product, installation, security and test documentation
+├── preview/              # Static interactive UI preview
 ├── src/
-│   ├── server/                      # FastAPI backend, OS adapters, Native RFB, E2EE, terminal
-│   ├── relay/                       # Standalone zero-trust WebSocket relay server
-│   └── web/                         # Frontend PWA (HTML/CSS/JS, official SVGs, noVNC, xterm.js)
-├── tests/                           # 11 automated test suites (299 checks)
-└── tools/                           # Installer/upgrader builders, icon renderer, owner recovery
-```
+│   ├── server/           # Backend and operating-system adapters
+│   ├── relay/            # Optional encrypted WebSocket relay
+│   └── web/              # Browser UI and PWA assets
+├── tests/                # Automated tests
+└── tools/                # Build and maintenance utilities
+~~~
 
----
+## Development tests
 
-## 📋 Requirements & Honest Notes
+Create an isolated environment, install development dependencies and run the repository's test suite using the project's documented invocation. See [docs/TESTING-AND-VALIDATION.md](docs/TESTING-AND-VALIDATION.md) for the recorded release evidence and limitations.
 
-- **OS**: Linux (Ubuntu, Linux Mint, Debian, etc.), Windows 10/11, or macOS with **Python 3.10+**.
-- **Remote Desktop**:
-  - **Linux**: Active **X11** desktop session + `x11vnc` (pure Wayland capture is not supported).
-  - **Windows / macOS**: Built-in `NativeRfbServer` bound to `127.0.0.1` (macOS requires Screen Recording and Accessibility permissions; Windows secure desktop/UAC screens are inaccessible from standard user-session GDI capture).
-- **Passkeys (WebAuthn)**: Requires HTTPS (or `localhost`) and `RDX_RP_ID` / `RDX_RP_ORIGIN` (or `RDX_ALLOWED_HOSTS`).
-- **TLS**: Use Tailscale, a TLS reverse proxy (Caddy/Nginx), or the E2EE relay when connecting over untrusted networks.
+## Documentation
 
----
+- [Installation and upgrade](docs/INSTALL.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Security threat model](docs/SECURITY-THREAT-MODEL.md)
+- [Feature verification](docs/FEATURE-COMPLETION.md)
+- [Testing and validation](docs/TESTING-AND-VALIDATION.md)
+- [Performance notes](docs/PERFORMANCE-REPORT.md)
+- [Known limitations](docs/KNOWN-LIMITATIONS.md)
+- [Changelog](CHANGELOG.md)
 
-## 🧪 Running the Automated Test Suite
+## License
 
-```bash
-export RDX_OFFLINE_TEST=1
-for t in tests/test_*.py; do
-  python3 "$t"
-done
-```
-
----
-
-## 📄 License
-
-Released under the **[MIT License](LICENSE)**.
+Released under the [MIT License](LICENSE).
