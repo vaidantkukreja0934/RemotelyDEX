@@ -57,13 +57,13 @@ curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/v1.0
 
 ### macOS
 
-Install Python 3.10 or newer, then run the same version-pinned bootstrap in Terminal:
+Install Python 3.10 or newer. Download RemotelyDEX-v1.0.3.zip from the [v1.0.3 release page](https://github.com/vaidantkukreja0934/RemotelyDEX/releases/tag/v1.0.3), verify its SHA-256 against SHA256SUMS, extract it, then run the macOS installer from the extracted folder:
 
 ~~~bash
-curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/v1.0.3/install.sh | bash
+bash dist/install-remotelydex-macos.sh
 ~~~
 
-The bootstrap selects the macOS installer. Screen Recording and Accessibility permissions are required for corresponding desktop features.
+Screen Recording and Accessibility permissions are required for corresponding desktop features.
 
 ### Windows 10/11
 
@@ -132,7 +132,15 @@ The upgrade workflow is designed to stage and verify the release, back up the ap
 
 ## Development tests
 
-Create an isolated environment, install development dependencies and run the repository's test suite using the project's documented invocation. See [docs/TESTING-AND-VALIDATION.md](docs/TESTING-AND-VALIDATION.md) for the recorded release evidence and limitations.
+Install development dependencies in an isolated environment, then run the offline test files from the repository root:
+
+~~~bash
+python3 -m pip install -r requirements-dev.txt
+export RDX_OFFLINE_TEST=1
+for test_file in tests/test_*.py; do python3 "$test_file"; done
+~~~
+
+The platform-specific CI workflow also runs installer checks. See [docs/TESTING-AND-VALIDATION.md](docs/TESTING-AND-VALIDATION.md).
 
 ## Documentation
 
