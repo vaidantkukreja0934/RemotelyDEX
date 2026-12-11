@@ -81,13 +81,13 @@ Install Python 3.10 or newer. If you use Homebrew:
 brew install python@3.12
 ~~~
 
-Then run the version-pinned bootstrap:
+Download RemotelyDEX-v1.0.3.zip and SHA256SUMS from the [v1.0.3 release page](https://github.com/vaidantkukreja0934/RemotelyDEX/releases/tag/v1.0.3). Verify the archive hash, extract it, open Terminal in the extracted folder and run:
 
 ~~~bash
-curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/v1.0.3/install.sh | bash
+bash dist/install-remotelydex-macos.sh
 ~~~
 
-The bootstrap selects the macOS installer. Grant Screen Recording and Accessibility permissions when macOS requests them for desktop capture/input.
+Grant Screen Recording and Accessibility permissions when macOS requests them for desktop capture/input.
 
 To upgrade from a trusted release checkout/archive:
 
