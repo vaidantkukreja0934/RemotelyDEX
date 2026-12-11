@@ -1061,10 +1061,13 @@ async def h_wa_reg_verify(req: Request):
     if not rec or rec["uid"] != s["uid"]:
         return err("Registration challenge expired or invalid", 400)
     try:
-        cd_bytes = wa.unb64u(d["clientDataJSON"])
+        resp_obj = d.get("response") if isinstance(d.get("response"), dict) else {}
+        cd_b64 = d.get("clientDataJSON") or resp_obj.get("clientDataJSON") or ""
+        att_b64 = d.get("attestationObject") or resp_obj.get("attestationObject") or ""
+        cd_bytes = wa.unb64u(cd_b64)
         origin = _webauthn_expected_origin(req, rec["rp_id"])
         wa.check_client_data(cd_bytes, "webauthn.create", ch, origin)
-        att = wa.cbor_decode(wa.unb64u(d["attestationObject"]))
+        att = wa.cbor_decode(wa.unb64u(att_b64))
         ad = wa.parse_auth_data(att["authData"])
         expected_rp_hash = hashlib.sha256(rec["rp_id"].encode("utf-8")).digest()
         if not hmac.compare_digest(ad["rp_id_hash"], expected_rp_hash):
@@ -1131,9 +1134,13 @@ async def h_wa_login_verify(req: Request):
         fail(ip)
         return err("Unknown passkey", 401)
     try:
-        cd_bytes = wa.unb64u(d["clientDataJSON"])
-        ad_bytes = wa.unb64u(d["authenticatorData"])
-        sig_bytes = wa.unb64u(d["signature"])
+        resp_obj = d.get("response") if isinstance(d.get("response"), dict) else {}
+        cd_b64 = d.get("clientDataJSON") or resp_obj.get("clientDataJSON") or ""
+        ad_b64 = d.get("authenticatorData") or resp_obj.get("authenticatorData") or ""
+        sig_b64 = d.get("signature") or resp_obj.get("signature") or ""
+        cd_bytes = wa.unb64u(cd_b64)
+        ad_bytes = wa.unb64u(ad_b64)
+        sig_bytes = wa.unb64u(sig_b64)
         wa.check_client_data(cd_bytes, "webauthn.get", ch, _webauthn_expected_origin(req, rec["rp_id"]))
         ad = wa.parse_auth_data(ad_bytes)
         if not hmac.compare_digest(ad["rp_id_hash"], hashlib.sha256(rec["rp_id"].encode("utf-8")).digest()):

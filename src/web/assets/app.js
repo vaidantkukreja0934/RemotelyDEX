@@ -1818,12 +1818,19 @@ document.addEventListener('click', async e => {
   if (a === 'walogin') {
     try {
       const opts = await api('webauthn/login/options', { method: 'POST', body: { username: $('#au-un')?.value || '' } });
-      opts.challenge = b64uToBuf(opts.challenge);
+      const challengeStr = opts.challenge;
+      opts.challenge = b64uToBuf(challengeStr);
       if (opts.allowCredentials) opts.allowCredentials = opts.allowCredentials.map(c => ({ ...c, id: b64uToBuf(c.id) }));
       const cred = await navigator.credentials.get({ publicKey: opts });
+      const authData = bufToB64u(cred.response.authenticatorData);
+      const clientData = bufToB64u(cred.response.clientDataJSON);
+      const sig = bufToB64u(cred.response.signature);
+      const userHandle = cred.response.userHandle ? bufToB64u(cred.response.userHandle) : null;
       await api('webauthn/login/verify', { method: 'POST', body: {
+        challenge: challengeStr,
         id: cred.id, rawId: bufToB64u(cred.rawId), type: cred.type,
-        response: { authenticatorData: bufToB64u(cred.response.authenticatorData), clientDataJSON: bufToB64u(cred.response.clientDataJSON), signature: bufToB64u(cred.response.signature), userHandle: cred.response.userHandle ? bufToB64u(cred.response.userHandle) : null },
+        authenticatorData: authData, clientDataJSON: clientData, signature: sig, userHandle,
+        response: { authenticatorData: authData, clientDataJSON: clientData, signature: sig, userHandle },
       } });
       await boot();
     } catch (ex) { $('#au-er').textContent = ex.message || 'Passkey sign-in failed'; }
@@ -1910,14 +1917,19 @@ document.addEventListener('click', async e => {
   if (a === 'addpk') {
     try {
       const opts = await api('webauthn/register/options', { method: 'POST', body: {} });
-      opts.challenge = b64uToBuf(opts.challenge);
+      const challengeStr = opts.challenge;
+      opts.challenge = b64uToBuf(challengeStr);
       opts.user.id = b64uToBuf(opts.user.id);
       if (opts.excludeCredentials) opts.excludeCredentials = opts.excludeCredentials.map(c => ({ ...c, id: b64uToBuf(c.id) }));
       const cred = await navigator.credentials.create({ publicKey: opts });
+      const attObj = bufToB64u(cred.response.attestationObject);
+      const clientData = bufToB64u(cred.response.clientDataJSON);
       await api('webauthn/register/verify', { method: 'POST', body: {
-        name: navigator.platform || 'Passkey',
+        challenge: challengeStr,
+        name: navigator.userAgentData?.platform || navigator.platform || 'Passkey',
         id: cred.id, rawId: bufToB64u(cred.rawId), type: cred.type,
-        response: { attestationObject: bufToB64u(cred.response.attestationObject), clientDataJSON: bufToB64u(cred.response.clientDataJSON) },
+        attestationObject: attObj, clientDataJSON: clientData,
+        response: { attestationObject: attObj, clientDataJSON: clientData },
       } });
       await loadViewData('se'); render(); toast('Passkey registered');
     } catch (ex) { toast(ex.message || 'Passkey registration cancelled', true); }
@@ -2071,12 +2083,10 @@ document.addEventListener('click', async e => {
     } else if (document.documentElement.requestFullscreen) {
       try {
         await document.documentElement.requestFullscreen();
-        document.documentElement.classList.add('fs');
-      } catch {
-        toast('Fullscreen blocked. On iPhone/iPad, use Share → Add to Home Screen.', true);
-      }
+      } catch {}
+      document.documentElement.classList.add('fs');
     } else {
-      toast('Fullscreen not supported here. On iPhone/iPad, use Share → Add to Home Screen.', true);
+      document.documentElement.classList.add('fs');
     }
     if (RD_INST) { RD_INST.hideToolbar(); setTimeout(() => { RD_INST.pad.sync(); window.dispatchEvent(new Event('resize')); }, 120); setTimeout(() => window.dispatchEvent(new Event('resize')), 280); }
     return;

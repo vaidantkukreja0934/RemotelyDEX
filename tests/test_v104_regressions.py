@@ -97,6 +97,12 @@ class TestV104Regressions(unittest.TestCase):
         self.assertIn("Promise.allSettled([", app_js)
         self.assertIn("contain:layout style", app_css)
 
+        # PWA fullscreen fallback & WebAuthn challenge + payload fields
+        self.assertNotIn("Fullscreen not supported here", app_js)
+        self.assertIn("challenge: challengeStr", app_js)
+        self.assertIn("attestationObject: attObj, clientDataJSON: clientData", app_js)
+        self.assertIn("authenticatorData: authData, clientDataJSON: clientData, signature: sig", app_js)
+
     def test_mute_invalidates_audio_cache_immediately(self):
         srv_mon.invalidate_audio_cache()
         srv_mon._TTL_CACHE["audio_state"] = (1e12, {"available": True, "muted": False})
