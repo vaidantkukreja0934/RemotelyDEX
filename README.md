@@ -38,7 +38,7 @@ The reported v1.0.3 GitHub Actions run completed successfully on Ubuntu, Windows
 
 ## Quick installation
 
-Use the version-pinned v1.0.3 bootstrap, not the moving main branch.
+Use the corrected bootstrap from main. It downloads the published v1.0.3 release ZIP and verifies that ZIP against the release SHA256SUMS before running its installer. The application payload remains pinned to v1.0.3.
 
 ### Linux
 
@@ -52,7 +52,7 @@ sudo apt install -y python3 python3-venv python3-pip curl
 Then run:
 
 ~~~bash
-curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/v1.0.3/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/main/install.sh | bash
 ~~~
 
 ### macOS
@@ -91,7 +91,7 @@ The default service bind address is localhost. To connect from another device, u
 
 Use the platform-specific v1.0.3 upgrade script:
 
-- Linux: from the release checkout/archive, run **bash dist/remotelydex-upgrade.sh**. The version-pinned bootstrap also supports **bash install.sh --upgrade**.
+- Linux: from the release checkout/archive, run **bash dist/remotelydex-upgrade.sh**. The verified bootstrap also supports **bash install.sh --upgrade**.
 - macOS: **bash dist/remotelydex-macos-upgrade.sh**.
 - Windows: **powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\remotelydex-upgrade.ps1**.
 
