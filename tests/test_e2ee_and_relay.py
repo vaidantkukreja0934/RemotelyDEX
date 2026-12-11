@@ -108,7 +108,7 @@ def run_e2ee_and_relay_checks():
                 try:
                     with urllib.request.urlopen(f"http://127.0.0.1:{RELAY_PORT}/health", timeout=0.5) as r:
                         j = json.loads(r.read())
-                        ok = j.get("ok") is True and j.get("service") == "remotelydex-relay" and j.get("version") == "1.0.2"
+                        ok = j.get("ok") is True and j.get("service") == "remotelydex-relay" and j.get("version") == "1.0.3"
                         break
                 except Exception:
                     time.sleep(0.2)

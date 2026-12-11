@@ -62,7 +62,8 @@ html[data-pwa="standalone"] .fr.live{padding-top:env(safe-area-inset-top,0px);--
 
 /* Wallpaper & Glass Surfaces */
 .bgs{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.wpi{background:var(--wp) center/cover no-repeat;transition:background-image .3s ease}
+.wpi{background:var(--wp) center/cover no-repeat;opacity:0;transition:opacity .22s ease;will-change:opacity}
+.wpi.ready{opacity:1}
 .fr .dimv{background:var(--dimc);opacity:var(--dim)}
 
 .gl,.gc,.gp{position:relative;isolation:isolate;-webkit-backface-visibility:hidden;backface-visibility:hidden}
@@ -401,6 +402,8 @@ body.lt select.inp option{background:#ffffff;color:#14171c}
 .wp div.on{box-shadow:0 0 0 2px var(--gb),0 0 0 4px var(--ac)}
 .wp small{position:absolute;left:6px;bottom:4px;font-size:9px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.85)}
 .wp .up{background:var(--fill);border:1px dashed var(--t3)}
+.wp .up.busy{opacity:.65;pointer-events:none}
+.wp .up.busy svg{animation:sp .8s linear infinite}
 .wp .up svg{width:18px;height:18px}
 .wp .sol{background:var(--solid)}
 .wp .sol small{color:var(--tx);text-shadow:none}

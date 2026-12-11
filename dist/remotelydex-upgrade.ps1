@@ -1,4 +1,4 @@
-# RemotelyDEX v1.0.2 — Windows Transactional In-Place Upgrader (with rollback)
+# RemotelyDEX v1.0.3 — Windows Transactional In-Place Upgrader (with rollback)
 # Preserves %LOCALAPPDATA%\RemotelyDEX\data (database, accounts, keys, settings).
 
 $ErrorActionPreference = "Stop"
@@ -40,7 +40,7 @@ if (-not $NoTask) {
 }
 
 try {
-    Write-Step "Staging and applying v1.0.2 update"
+    Write-Step "Staging and applying v1.0.3 update"
     foreach ($sub in @("server", "relay", "web")) {
         $dst = Join-Path $AppDir $sub
         if (Test-Path $dst) { Remove-Item -Recurse -Force $dst }
@@ -62,7 +62,7 @@ try {
     if (-not $NoTask) {
         Start-ScheduledTask -TaskName "RemotelyDEX"
     }
-    Write-Host "RemotelyDEX upgraded to v1.0.2 cleanly." -ForegroundColor Green
+    Write-Host "RemotelyDEX upgraded to v1.0.3 cleanly." -ForegroundColor Green
 } catch {
     Write-Warning "Upgrade failed ($_); rolling back from $BackupDir"
     foreach ($sub in @("server", "web")) {

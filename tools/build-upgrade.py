@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build fail-closed, SHA-256 verified transactional upgrade package for RemotelyDEX v1.0.2."""
+"""Build fail-closed, SHA-256 verified transactional upgrade package for RemotelyDEX v1.0.3."""
 import base64
 import hashlib
 import pathlib
@@ -37,7 +37,7 @@ file_list = " ".join(q(f) for f in FILES)
 hash_list = " ".join(q(h) for h in hashes)
 
 script = f'''#!/usr/bin/env bash
-# RemotelyDEX v1.0.2 — Transactional In-Place Upgrade (fail-closed + rollback)
+# RemotelyDEX v1.0.3 — Transactional In-Place Upgrade (fail-closed + rollback)
 # Preserves database, accounts, passwords, settings, and setup secrets.
 # Env overrides:
 #   RDX_APP        (default ~/.local/share/remotelydex/app)
@@ -105,6 +105,13 @@ if [ "$NEEDED" = "0" ]; then
     exit 0
 fi
 
+SERVICE_WAS_ACTIVE=0
+if [ "$NO_RESTART" != "1" ] && [ "$NO_SYS" != "1" ] && command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet remotelydex 2>/dev/null; then
+    SERVICE_WAS_ACTIVE=1
+    say "Stopping remotelydex service before upgrade"
+    timeout 15 systemctl --user stop remotelydex || true
+fi
+
 TS="$(date +%Y%m%d-%H%M%S)"
 BACKUP="$HOME/.local/share/remotelydex/backups/upgrade-$TS"
 say "Backing up current app to $BACKUP/old"
@@ -117,6 +124,23 @@ if [ -f "$DATA_DIR_CUR/remotelydex.db" ]; then
     chmod 600 "$BACKUP/data/remotelydex.db"
 fi
 
+do_rollback() {{
+    if [ "$NO_SYS" != "1" ] && command -v systemctl >/dev/null 2>&1; then
+        timeout 15 systemctl --user stop remotelydex 2>/dev/null || true
+    fi
+    rm -rf "$APP/server" "$APP/relay" "$APP/web"
+    cp -a "$BACKUP/old/." "$APP/"
+    if [ -f "$BACKUP/data/remotelydex.db" ]; then
+        rm -f "$DATA_DIR_CUR/remotelydex.db-wal" "$DATA_DIR_CUR/remotelydex.db-shm"
+        cp -f "$BACKUP/data/remotelydex.db" "$DATA_DIR_CUR/remotelydex.db" || die "database rollback restore failed"
+        chmod 600 "$DATA_DIR_CUR/remotelydex.db" || die "database rollback chmod failed"
+        python3 -c "import sqlite3,sys; c=sqlite3.connect('$DATA_DIR_CUR/remotelydex.db'); r=c.execute('PRAGMA integrity_check').fetchone()[0]; sys.exit(0 if r=='ok' else 1)" || die "database rollback integrity check failed"
+    fi
+    if [ "$NO_RESTART" != "1" ] && [ "$SERVICE_WAS_ACTIVE" = "1" ] && [ "$NO_SYS" != "1" ] && command -v systemctl >/dev/null 2>&1; then
+        timeout 15 systemctl --user start remotelydex || true
+    fi
+}}
+
 say "Activating new files ($n files)"
 ROLLBACK=0
 for f in "${{FILES[@]}}"; do
@@ -126,18 +150,14 @@ done
 
 if [ "$ROLLBACK" = "1" ]; then
     say "Copy failed — rolling back"
-    cp -a "$BACKUP/old/." "$APP/"
-    if [ -f "$BACKUP/data/remotelydex.db" ]; then
-        cp -f "$BACKUP/data/remotelydex.db" "$DATA_DIR_CUR/remotelydex.db" || die "database rollback restore failed"
-        chmod 600 "$DATA_DIR_CUR/remotelydex.db" || die "database rollback chmod failed"
-    fi
+    do_rollback
     die "upgrade rolled back"
 fi
 
 if [ "${{RDX_OFFLINE_TEST:-0}}" != "1" ] && [ -x "$APP/venv/bin/python3" ] && [ -f "$APP/requirements.txt" ]; then
     "$APP/venv/bin/python3" -m pip install -q --no-input -r "$APP/requirements.txt" || {{
         say "Dependency update failed — rolling back"
-        cp -a "$BACKUP/old/." "$APP/"
+        do_rollback
         die "upgrade rolled back"
     }}
 fi
@@ -147,8 +167,10 @@ if [ "$NO_RESTART" = "1" ]; then
     exit 0
 fi
 
-if [ "$NO_SYS" != "1" ] && command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet remotelydex 2>/dev/null; then
-    timeout 15 systemctl --user restart remotelydex || ROLLBACK=1
+if [ "$NO_SYS" != "1" ] && command -v systemctl >/dev/null 2>&1; then
+    if [ "$SERVICE_WAS_ACTIVE" = "1" ] || systemctl --user is-enabled --quiet remotelydex 2>/dev/null; then
+        timeout 15 systemctl --user start remotelydex || ROLLBACK=1
+    fi
 fi
 
 OK=0
@@ -167,14 +189,7 @@ if [ "$OK" = "1" ]; then
 fi
 
 say "Health check failed — rolling back"
-cp -a "$BACKUP/old/." "$APP/"
-if [ -f "$BACKUP/data/remotelydex.db" ]; then
-    cp -f "$BACKUP/data/remotelydex.db" "$DATA_DIR_CUR/remotelydex.db" || die "database rollback restore failed"
-    chmod 600 "$DATA_DIR_CUR/remotelydex.db" || die "database rollback chmod failed"
-fi
-if [ "$NO_SYS" != "1" ] && command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet remotelydex 2>/dev/null; then
-    timeout 15 systemctl --user restart remotelydex || true
-fi
+do_rollback
 die "upgrade rolled back to previous version"
 
 __PAYLOAD__

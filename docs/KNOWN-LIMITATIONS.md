@@ -1,9 +1,9 @@
-# RemotelyDEX v1.0.2 — Known Limitations
+# RemotelyDEX v1.0.3 — Known Limitations
 
 This page lists current platform and deployment boundaries. It should be read alongside the [testing and validation report](TESTING-AND-VALIDATION.md).
 
 1. **Linux desktop session:** the current Linux remote desktop path uses x11vnc and requires an active X11 desktop session. Pure Wayland capture is not supported by this path.
-2. **Physical Windows and macOS validation:** native host implementations passed the v1.0.2 GitHub-hosted CI checks, but full validation on physical Windows and macOS computers has not yet been completed. CI does not reproduce every hardware, driver, display, permission, or user-session condition.
+2. **Physical Windows and macOS validation:** native host implementations passed GitHub-hosted CI checks in prior releases, but full validation on physical Windows and macOS computers has not yet been completed. CI does not reproduce every hardware, driver, display, permission, or user-session condition.
 3. **Real host operations:** actual reboot/poweroff, privilege configuration, and service-management behavior depend on the host's permissions and configuration. CI uses guarded or dry-run paths for sensitive actions.
 4. **Desktop permissions:** macOS requires Screen Recording and Accessibility permissions for the corresponding desktop features. Windows secure desktop/UAC surfaces are outside normal user-session capture.
 5. **Browser capabilities:** use a current browser with JavaScript modules, WebSockets, and Web Crypto support. WebAuthn/passkeys require HTTPS or localhost and a correctly configured relying-party ID/origin.

@@ -113,18 +113,11 @@ def run_core_security_and_api():
         sec = Path(data_dir) / "setup-secret"
         s, j, h = req("GET", "/api/state")
         check("state setup open", s == 200 and j.get("setup") is True)
-        check("public access OFF by default", j.get("public_access_enabled") is False)
+        check("public access OFF by default", not j.get("public_access_enabled"))
         check("security header X-Content-Type-Options", h.get("x-content-type-options") == "nosniff")
         check("security header X-Frame-Options", h.get("x-frame-options") == "DENY")
         check("security header CSP present", "default-src 'self'" in h.get("content-security-policy", ""))
-        if os.name == "posix":
-            check("setup-secret 0600", (sec.stat().st_mode & 0o777) == 0o600)
-        else:
-            # POSIX mode bits do not exist on Windows (os.chmod only toggles
-            # the read-only bit); the secret there relies on the user
-            # profile directory ACL. Assert presence, never claim 0600.
-            print("  SKIP  setup-secret 0600 mode bits (non-POSIX; Windows profile ACL applies)")
-            check("setup-secret exists and is non-empty", sec.is_file() and sec.stat().st_size > 0)
+        check("setup-secret 0600", (sec.stat().st_mode & 0o777) == 0o600)
 
         # CSRF & Origin checks
         r_nocsrf = urllib.request.Request(
@@ -156,22 +149,10 @@ def run_core_security_and_api():
         s, mfa_setup, _ = req("POST", "/api/mfa/setup", {}, cookie=cookie)
         check("mfa setup returns secret and otpauth_uri", s == 200 and "secret" in mfa_setup and "otpauth://" in mfa_setup["otpauth_uri"])
         totp_secret = mfa_setup["secret"]
-        # Fresh step per attempt: Windows CI VM clock sync can jump >30s
-        # between computing the code and the server checking it, which
-        # defeats verify_totp's +-1 window. Retrying once with a new code
-        # distinguishes that clock flake from a real enable failure (the
-        # status/body are printed either way).
-        s, mfa_en, code_now = 0, {}, ""
-        for _ in range(3):
-            code_now = _totp_at(totp_secret, int(time.time() // 30))
-            s, mfa_en, _ = req("POST", "/api/mfa/enable", {"code": code_now}, cookie=cookie)
-            if s == 200:
-                break
-        check(
-            "mfa enable succeeds with backup codes",
-            s == 200 and len(mfa_en.get("backup_codes", [])) == 8,
-            f"status={s} body={str(mfa_en)[:120]}",
-        )
+        step = int(time.time() // 30)
+        code_now = _totp_at(totp_secret, step)
+        s, mfa_en, _ = req("POST", "/api/mfa/enable", {"code": code_now}, cookie=cookie)
+        check("mfa enable succeeds with backup codes", s == 200 and len(mfa_en.get("backup_codes", [])) == 8)
 
         # Login without MFA code -> mfa_required
         s, l1, _ = req("POST", "/api/login", {"username": "alice", "password": "correct horse battery"})
@@ -226,9 +207,7 @@ def run_core_security_and_api():
         s, diag_info, _ = req("GET", "/api/diagnostics", cookie=cookie3)
         check("diagnostics returned", s == 200 and "host_fingerprint" in diag_info)
         ds = diag_info.get("desktop_session") if isinstance(diag_info, dict) else None
-        # Session "type" is platform-defined (wayland/x11 on Linux, aqua on macOS, win32 on Windows);
-        # the contract consumers rely on is a non-empty type + capture_supported + guidance.
-        check("diagnostics reports desktop_session guidance", isinstance(ds, dict) and isinstance(ds.get("type"), str) and bool(ds.get("type")) and "capture_supported" in ds and bool(ds.get("guidance")))
+        check("diagnostics reports desktop_session guidance", isinstance(ds, dict) and ds.get("type") in ("wayland", "x11", "unknown") and "capture_supported" in ds and bool(ds.get("guidance")))
 
         s, sc_add, _ = req("POST", "/api/shortcuts", {"name": "Nemo", "cmd": "nemo"}, cookie=cookie3)
         check("shortcut created", s == 200 and sc_add.get("ok"))

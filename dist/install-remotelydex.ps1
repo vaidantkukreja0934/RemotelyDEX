@@ -1,4 +1,4 @@
-# RemotelyDEX v1.0.2 — Windows Fresh Installer & Scheduled Task Setup
+# RemotelyDEX v1.0.3 — Windows Fresh Installer & Scheduled Task Setup
 # Usage:
 #   powershell -ExecutionPolicy Bypass -File .\dist\install-remotelydex.ps1
 # Env overrides:
@@ -67,7 +67,7 @@ if (Test-Path (Join-Path $AppDir "server")) {
     if (Test-Path (Join-Path $AppDir "web")) { Copy-Item -Recurse -Force (Join-Path $AppDir "web") $BackupDir }
 }
 
-Write-Step "Installing RemotelyDEX v1.0.2 to $AppDir"
+Write-Step "Installing RemotelyDEX v1.0.3 to $AppDir"
 foreach ($sub in @("server", "relay", "web")) {
     $dst = Join-Path $AppDir $sub
     if (Test-Path $dst) { Remove-Item -Recurse -Force $dst }
@@ -125,5 +125,5 @@ Set-Location "$AppDir"
     Start-ScheduledTask -TaskName "RemotelyDEX"
     Write-Host "RemotelyDEX Scheduled Task started. Open http://${HostIp}:${Port}" -ForegroundColor Green
 } else {
-    Write-Host "RemotelyDEX v1.0.2 installed to $AppDir (RDX_NO_TASK=1)" -ForegroundColor Green
+    Write-Host "RemotelyDEX v1.0.3 installed to $AppDir (RDX_NO_TASK=1)" -ForegroundColor Green
 }

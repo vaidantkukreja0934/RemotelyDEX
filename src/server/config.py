@@ -20,7 +20,8 @@ DRY_POWER = os.environ.get("RDX_DRY_POWER") == "1"
 DESK_PORT = int(os.environ.get("RDX_DESK_PORT", "5951"))
 DESKTOP_IDLE = int(os.environ.get("RDX_DESKTOP_IDLE", "60"))
 SESSION_DAYS = 30
-VERSION = "1.0.2"
+SESSION_IDLE_HOURS = float(os.environ.get("RDX_SESSION_IDLE_HOURS", "12"))
+VERSION = "1.0.3"
 
 ALLOWED_HOSTS = {
     h.strip().lower()
@@ -36,7 +37,7 @@ TRUSTED_PROXIES = {
 
 RP_ID = os.environ.get("RDX_RP_ID", "").strip().lower()
 RP_ORIGIN = os.environ.get("RDX_RP_ORIGIN", "").strip().rstrip("/")
-VNC_SHARED = os.environ.get("RDX_VNC_SHARED", "0") == "1"
+VNC_SHARED = os.environ.get("RDX_VNC_SHARED", "1") == "1"
 NTFY_URL = os.environ.get("RDX_NTFY_URL", "").strip()
 ALERT_WEBHOOK = os.environ.get("RDX_ALERT_WEBHOOK", "").strip()
 

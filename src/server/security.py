@@ -1,4 +1,5 @@
 """Security primitives: password hashing, setup secret, rate limiting, TOTP MFA, tokens, origin checks."""
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -54,6 +55,25 @@ def tokhash(t: str) -> str:
 
 
 DUMMY_PW = hash_pw(secrets.token_hex(16))
+
+_PW_SEM = None
+
+
+def _pw_sem() -> asyncio.Semaphore:
+    global _PW_SEM
+    if _PW_SEM is None:
+        _PW_SEM = asyncio.Semaphore(4)
+    return _PW_SEM
+
+
+async def ahash_pw(p: str) -> str:
+    async with _pw_sem():
+        return await asyncio.to_thread(hash_pw, p)
+
+
+async def acheck_pw(p: str, stored: str) -> bool:
+    async with _pw_sem():
+        return await asyncio.to_thread(check_pw, p, stored)
 
 
 # ---------------------------------------------------------------- setup secret
@@ -398,22 +418,64 @@ def take_power_token(uid: int, action: str, tok: str) -> bool:
     return t["exp"] >= time.time() and t["uid"] == uid and t["action"] == action
 
 
+import threading
+
 WS_TICKETS = {}
+_WS_TICKET_LOCK = threading.Lock()
 
 
-def issue_ws_ticket(uid: int, scope: str) -> str:
-    tok = secrets.token_urlsafe(24)
-    WS_TICKETS[tok] = {"uid": uid, "scope": scope, "exp": time.time() + 45}
-    if len(WS_TICKETS) > 300:
-        t = time.time()
-        for k, v in list(WS_TICKETS.items()):
-            if v["exp"] < t:
-                WS_TICKETS.pop(k, None)
+def issue_ws_ticket(uid: int, scope: str, session_id: str = "", host: str = "") -> str:
+    tok = secrets.token_urlsafe(32)
+    t_now = time.time()
+    norm_host = (host or "").strip().lower()
+    with _WS_TICKET_LOCK:
+        if len(WS_TICKETS) >= 300:
+            for k, v in list(WS_TICKETS.items()):
+                if v["exp"] < t_now:
+                    WS_TICKETS.pop(k, None)
+            if len(WS_TICKETS) >= 300:
+                oldest = sorted(WS_TICKETS.items(), key=lambda kv: kv[1]["exp"])[:len(WS_TICKETS) - 200]
+                for k, _ in oldest:
+                    WS_TICKETS.pop(k, None)
+        WS_TICKETS[tok] = {
+            "uid": int(uid),
+            "scope": str(scope),
+            "session_id": str(session_id or ""),
+            "host": norm_host,
+            "exp": t_now + 30.0,
+        }
     return tok
 
 
-def consume_ws_ticket(tok: str, uid: int, scope: str) -> bool:
-    t = WS_TICKETS.pop(tok, None) if tok else None
+def consume_ws_ticket(tok: str, uid: int, scope: str, session_id: str = "", host: str = "") -> bool:
+    if not tok or not isinstance(tok, str):
+        return False
+    norm_host = (host or "").strip().lower()
+    with _WS_TICKET_LOCK:
+        t = WS_TICKETS.pop(tok, None)
     if not t:
         return False
-    return t["exp"] >= time.time() and t["uid"] == uid and t["scope"] == scope
+    if t["exp"] < time.time():
+        return False
+    if t["uid"] != int(uid):
+        return False
+    if t["scope"] != str(scope) and t["scope"] != "any":
+        return False
+    if t["session_id"] and session_id and t["session_id"] != str(session_id):
+        return False
+    if t["session_id"] and not session_id:
+        return False
+    if t["host"] and norm_host and t["host"] != norm_host:
+        return False
+    if t["host"] and not norm_host:
+        return False
+    return True
+
+
+def revoke_ws_tickets(uid: int = None, session_id: str = None) -> None:
+    with _WS_TICKET_LOCK:
+        for k, v in list(WS_TICKETS.items()):
+            if session_id is not None and v.get("session_id") == str(session_id):
+                WS_TICKETS.pop(k, None)
+            elif uid is not None and v.get("uid") == int(uid):
+                WS_TICKETS.pop(k, None)

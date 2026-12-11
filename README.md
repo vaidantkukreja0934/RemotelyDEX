@@ -1,301 +1,159 @@
-<!-- RemotelyDEX README -->
 <p align="center">
-  <img src="src/web/assets/brand/brand-dark.svg" width="84" height="84" alt="RemotelyDEX logo">
+  <img src="src/web/assets/brand/brand-dark.svg" width="84" height="84" alt="RemotelyDEX Logo" />
 </p>
 
-<h1 align="center">RemotelyDEX</h1>
+<h1 align="center">RemotelyDEX v1.0.3 🚀</h1>
 
 <p align="center">
-  <strong>💻 Your computer. Your browser. Your control.</strong>
-</p>
-
-<p align="center">
-  Access and manage your own computer from another device — wherever you are.
-  <br>
-  Open a browser on your phone, tablet, laptop, or desktop. That's it.
+  <strong>Fast, self-hosted, zero-trust remote desktop, terminal &amp; system control centre for Linux, Windows &amp; macOS — built for desktop, iPad, and mobile PWAs.</strong>
 </p>
 
 <p align="center">
-  <a href="https://vaidantkukreja0934.github.io/RemotelyDEX/"><strong>✨ Try the interactive preview</strong></a>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/vaidantkukreja0934/RemotelyDEX/releases/latest"><strong>⬇️ Get RemotelyDEX</strong></a>
-  &nbsp;·&nbsp;
-  <a href="docs/PRODUCT-GUIDE.md">📖 Explore the guide</a>
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Version-1.0.2-2563eb" alt="Version 1.0.2">
-  <img src="https://img.shields.io/badge/Works%20on-Linux%20%7C%20Windows%20%7C%20macOS-0f766e" alt="Linux Windows macOS">
-  <img src="https://img.shields.io/badge/Access-Any%20modern%20browser-7c3aed" alt="Browser access">
-  <img src="https://img.shields.io/badge/License-MIT-64748b" alt="MIT License">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB.svg" alt="Python 3.10+" />
+  <img src="https://img.shields.io/badge/Platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-0ea5e9.svg" alt="Linux, Windows, macOS" />
+  <img src="https://img.shields.io/badge/E2EE-Ed25519%20%2B%20AES--256--GCM-2ea44f.svg" alt="Zero-Trust E2EE" />
+  <img src="https://img.shields.io/badge/PWA-iPhone%20%C2%B7%20iPad%20%C2%B7%20Desktop-7c3aed.svg" alt="PWA Ready" />
 </p>
 
 ---
 
-## 👋 Meet RemotelyDEX
+**RemotelyDEX** lets you access and manage your computer from anywhere—over **Tailscale / private LAN** or via an optional **Zero-Trust End-to-End Encrypted (E2EE) Relay**—with a glassmorphic UI, remote desktop (`x11vnc` on Linux, Native RFB 3.8 server on Windows/macOS, and `noVNC` in the browser), interactive web terminal (`xterm.js`), live telemetry, host-enforced security controls, and one-command installation. ✨
 
-Imagine leaving your computer at home and being able to check on it, use its desktop, open a terminal, or see how it's doing — from another device.
+---
 
-**That's what RemotelyDEX is for.**
+## 🖥️ Platform Support & Testing
 
-Install RemotelyDEX on the computer you want to access. Then open its web page from another device and sign in. Your browser becomes the control panel for your computer.
+| Platform | Support Status | Automated Tests / CI Status | Physical Hardware Testing |
+|---|---|---|---|
+| **Linux** | Existing supported platform (`x11vnc` + PTY + `systemd`) | 11 automated test suites (**299/299** checks passed on Linux, Python 3.12); GitHub Actions run pending push | Verified in prior v1.0.x Linux releases; v1.0.3 Linux host testing done locally, physical-device testing pending |
+| **Windows** | Native host implementation included (GDI capture, `SendInput` input, Native RFB 3.8, ConPTY/PowerShell, `.ps1` installer/upgrader) | Cross-platform & Windows CI workflow included (`.github/workflows/ci.yml`); GitHub Actions Windows job pending push/run | **Not yet completed** |
+| **macOS** | Native host implementation included (CoreGraphics capture, `CGEvent` input, Native RFB 3.8, PTY terminal, macOS `.sh` installer/upgrader) | Cross-platform & macOS CI workflow included (`.github/workflows/ci.yml`); GitHub Actions macOS job pending push/run | **Not yet completed** |
 
-No separate RemotelyDEX app is needed on the device you're using to connect.
+> **Important Disclosure:**
+> Windows and macOS native support is included, but physical-device testing on Windows and macOS hardware has not yet been completed. Automated CI testing is not a substitute for testing on real devices. Compatibility, desktop capture, input handling, permissions and platform-specific behavior should be considered pending physical validation.
 
-## 🌍 Use the device you already have
+---
 
-RemotelyDEX has two simple sides:
+## ⚡ Quick Install
 
-| 🖥️ The computer you want to manage | 📱 The device you connect from |
-|---|---|
-| Install RemotelyDEX here. This is the **host**. | Open RemotelyDEX in a modern web browser. |
-| Supported: **Linux, Windows, macOS**. | Phones, tablets, laptops, desktops — all welcome. |
-| This computer does the work. | This is your window into that computer. |
-
-**For example:** install it on a Linux PC at home, then connect from a Windows laptop, an Android phone, an iPad, or another computer. The connecting device does not need to run the same operating system.
-
-## ✨ What can you do?
-
-<details open>
-<summary><strong>🖱️ See and use your computer</strong></summary>
-
-- View and control the remote computer's desktop from your browser.
-- Use touch-friendly controls on supported mobile and tablet browsers.
-- Switch to view-only access when you only want to watch.
-- Require approval on the host before a desktop session begins.
-
-</details>
-
-<details open>
-<summary><strong>⌨️ Open a remote terminal</strong></summary>
-
-- Use a terminal on the remote computer without sitting in front of it.
-- Run commands in the host's normal shell.
-- End active sessions when access is no longer allowed.
-
-</details>
-
-<details open>
-<summary><strong>📊 Keep an eye on your computer</strong></summary>
-
-- Check processor, memory, storage, and network activity.
-- See useful system and service information.
-- Run diagnostics and performance checks.
-- Use configured shortcuts and supported power controls.
-
-</details>
-
-<details>
-<summary><strong>🔐 Protect access to your computer</strong></summary>
-
-- Create your owner account during first-time setup.
-- Sign in with a password.
-- Add extra protection with an authenticator code or passkey.
-- Review active sessions, trusted devices, and sign-in history.
-- Approve desktop access, use view-only mode, or enable emergency lockdown.
-
-</details>
-
-<details>
-<summary><strong>🌐 Connect in the way that suits you</strong></summary>
-
-- **At home:** connect over your trusted home network.
-- **Away from home:** use a private VPN such as Tailscale.
-- **Advanced setup:** use HTTPS through a properly configured reverse proxy.
-- **Optional relay:** run your own relay when a direct connection isn't practical.
-
-The relay is optional and is off by default. You do not need to set one up just to use RemotelyDEX on a private network.
-
-</details>
-
-## 🎮 Try it before installing
-
-<p align="center">
-  <a href="https://vaidantkukreja0934.github.io/RemotelyDEX/">
-    <img src="https://img.shields.io/badge/OPEN%20THE%20INTERACTIVE%20PREVIEW-Launch%20demo-2563eb?style=for-the-badge" alt="Open the interactive preview">
-  </a>
-</p>
-
-Explore the screens and try the interface in your browser.
-
-**A quick note:** this is a demonstration of the design and interactions. It is not connected to a real computer, so it won't sign you into a host, show a live desktop, or run real commands.
-
-## 🚀 Install RemotelyDEX — step by step
-
-**Good news:** you only install RemotelyDEX on the computer you want to control. The phone, tablet, or other computer you connect from only needs a web browser.
-
-### Before you start
-
-- Choose the computer that will stay on and that you want to access.
-- You need an internet connection while installing.
-- RemotelyDEX needs **Python 3.10 or newer** on that computer. The steps below show how to get it if you don't have it.
-- Downloading and installing RemotelyDEX does not require you to create an account first.
-
-<details open>
-<summary><strong>🐧 Linux (Linux Mint, Ubuntu and similar)</strong></summary>
-
-**1. Open Terminal** on the computer you want to access.
-
-**2. Make sure Python and the installer tools are ready.** On Linux Mint or Ubuntu, copy and paste:
-
-```bash
-sudo apt update
-sudo apt install -y python3 python3-venv python3-pip curl
-```
-
-**3. Install RemotelyDEX.** Copy and paste this:
-
+### Linux (1-Command Bootstrap)
 ```bash
 curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/main/install.sh | bash
 ```
+*(Or from a cloned repo / release archive: `bash install.sh` or `bash dist/install-remotelydex.sh`)*
 
-Wait for the installer to finish. It will tell you if anything is missing and, on a first installation, show a one-time setup code.
-
-</details>
-
-<details>
-<summary><strong>🪟 Windows 10 / 11</strong></summary>
-
-**1. Install Python (if you don't already have Python 3.10 or newer).**
-
-Open PowerShell and run:
-
+### Windows (PowerShell)
 ```powershell
-winget install Python.Python.3.12
+powershell -ExecutionPolicy Bypass -File dist\install-remotelydex.ps1
+```
+*(Upgrade: `powershell -ExecutionPolicy Bypass -File dist\remotelydex-upgrade.ps1`)*
+
+### macOS (Terminal)
+```bash
+bash dist/install-remotelydex-macos.sh
+```
+*(Upgrade: `bash dist/remotelydex-macos-upgrade.sh`)*
+
+On first run, the installer creates an isolated Python `venv`, configures the local service on `http://127.0.0.1:8770`, initializes the SQLite database, and prints your **one-time setup code**! 🔐
+
+### 🔄 Safe In-Place Upgrade (With Automatic Rollback)
+```bash
+bash dist/remotelydex-upgrade.sh
+```
+Upgrades verify every file's SHA-256 hash, back up your previous app and SQLite database (`WAL`-safe), preserve all accounts/keys/settings, and automatically roll back if the post-upgrade health check fails. 🛡️
+
+---
+
+## 👀 Live Interactive Preview
+
+Want to explore the interface before installing? Open **[`preview/RemotelyDEX-Preview.html`](preview/RemotelyDEX-Preview.html)** directly in any browser for a full interactive UI preview (desktop and mobile layouts included).
+
+*(Live X11 desktop streaming on Linux requires an active X11 session.)*
+
+---
+
+## ✨ Key Features
+
+- 🖥️ **Cross-Platform Remote Desktop (`noVNC` + `x11vnc` / Native RFB 3.8)**
+  - Adaptive quality profiles (`Low`, `Balanced`, `High`), multi-monitor switcher, and configurable cursor mode (`most`, `arrow`, `none`).
+  - **Host-enforced `RfbClientFilter`**: drops unauthorized keyboard, pointer, and clipboard events when `View-Only` or `Desktop Lock` is active.
+  - **Server-side Connection Approval**: optionally require host-owner approval before a remote desktop session starts, with live browser pending/approved/rejected/cancel handling.
+  - Mobile & tablet friendly: pinch-to-zoom, trackpad mode, collapsible on-screen shortcut bar, and Wake Lock support.
+- 💻 **Interactive Web Terminal (`xterm.js`)**
+  - Full interactive shell sessions over authenticated WebSockets (POSIX PTY on Linux/macOS, ConPTY/PowerShell on Windows), resizable in real time, and immediately terminated on session revocation or emergency lockdown.
+- 🔒 **Zero-Trust End-to-End Encrypted Relay (Optional Public Access)**
+  - Disabled by default; keeps Tailscale/private VPN setups untouched.
+  - Host identity pinned via **Ed25519** (`#fp=`) + **ECDSA P-256** (`#ecfp=`) with Ed25519 binding signature, ephemeral **ECDH P-256** key exchange, **HKDF-SHA256**, and **AES-256-GCM** with anti-replay sequence numbers.
+  - Browser computes the **6-digit SAS** locally from the shared secret and rejects unpinned first-time relay pairing or key changes.
+  - The relay server (`src/relay/relay_server.py`) never sees plaintext credentials, keystrokes, or screen pixels.
+- 🛡️ **Defense-in-Depth Authentication & Security**
+  - First-run `setup-secret` (`0600` / restricted ACL, deleted after owner creation).
+  - `scrypt` password hashing, persistent SQLite-backed rate limiting, CSRF + strict `Origin` + dynamic CSP `connect-src`.
+  - **TOTP MFA** (encrypted at rest via `totp_master.key`), single-use recovery codes, and **Passkeys / WebAuthn**.
+  - **Security Checkup** (7 live checks), **Emergency Lockdown**, new-device & failed-login alerts (`ntfy` / webhook), and WAL-safe SQLite database download/backup.
+- 📊 **System Monitoring, Shortcuts & Power Controls**
+  - Live CPU, memory, network, disk, service status, diagnostics, benchmark runner (`/api/performance/test`), app shortcuts, and password + token-confirmed power actions.
+
+---
+
+## 📂 Repository Layout
+
+```text
+.
+├── install.sh                       # One-line GitHub bootstrap installer (--upgrade supported)
+├── LICENSE                          # MIT License
+├── README.md                        # You are here!
+├── requirements.txt                 # Pinned Python dependencies
+├── dist/
+│   ├── install-remotelydex.sh       # Linux self-extracting transactional installer
+│   ├── remotelydex-upgrade.sh       # Linux fail-closed upgrader with WAL backup & rollback
+│   ├── install-remotelydex.ps1      # Windows PowerShell installer
+│   ├── remotelydex-upgrade.ps1      # Windows PowerShell upgrader with rollback
+│   ├── install-remotelydex-macos.sh # macOS installer (LaunchAgent)
+│   └── remotelydex-macos-upgrade.sh # macOS upgrader with rollback
+├── preview/
+│   └── RemotelyDEX-Preview.html     # Interactive offline UI preview
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── FEATURE-COMPLETION.md
+│   ├── INSTALL.md
+│   ├── KNOWN-LIMITATIONS.md
+│   ├── PERFORMANCE-REPORT.md
+│   ├── SECURITY-THREAT-MODEL.md
+│   └── sudoers-power.example
+├── src/
+│   ├── server/                      # FastAPI backend, OS adapters, Native RFB, E2EE, terminal
+│   ├── relay/                       # Standalone zero-trust WebSocket relay server
+│   └── web/                         # Frontend PWA (HTML/CSS/JS, official SVGs, noVNC, xterm.js)
+├── tests/                           # 11 automated test suites (299 checks)
+└── tools/                           # Installer/upgrader builders, icon renderer, owner recovery
 ```
 
-When it finishes, close PowerShell and open it again.
+---
 
-**2. Download and install RemotelyDEX.**
+## 📋 Requirements & Honest Notes
 
-Copy this entire block into PowerShell and press Enter. It downloads the official release, unpacks it into your Downloads folder, and starts the installer:
+- **OS**: Linux (Ubuntu, Linux Mint, Debian, etc.), Windows 10/11, or macOS with **Python 3.10+**.
+- **Remote Desktop**:
+  - **Linux**: Active **X11** desktop session + `x11vnc` (pure Wayland capture is not supported).
+  - **Windows / macOS**: Built-in `NativeRfbServer` bound to `127.0.0.1` (macOS requires Screen Recording and Accessibility permissions; Windows secure desktop/UAC screens are inaccessible from standard user-session GDI capture).
+- **Passkeys (WebAuthn)**: Requires HTTPS (or `localhost`) and `RDX_RP_ID` / `RDX_RP_ORIGIN` (or `RDX_ALLOWED_HOSTS`).
+- **TLS**: Use Tailscale, a TLS reverse proxy (Caddy/Nginx), or the E2EE relay when connecting over untrusted networks.
 
-```powershell
-$zip = Join-Path $env:TEMP "RemotelyDEX-v1.0.2.zip"
-$folder = Join-Path $env:USERPROFILE "Downloads\RemotelyDEX"
-Invoke-WebRequest "https://github.com/vaidantkukreja0934/RemotelyDEX/releases/download/v1.0.2/RemotelyDEX-v1.0.2.zip" -OutFile $zip
-Expand-Archive -LiteralPath $zip -DestinationPath $folder -Force
-$installer = Get-ChildItem -Path $folder -Filter "install-remotelydex.ps1" -Recurse | Select-Object -First 1
-if (-not $installer) { throw "Installer not found. Please re-download the release ZIP." }
-& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer.FullName
-```
+---
 
-Keep the PowerShell window open until the installer says it has finished.
-
-</details>
-
-<details>
-<summary><strong>🍎 macOS</strong></summary>
-
-**1. Make sure Python 3.10 or newer is installed.**
-
-If you use Homebrew, open Terminal and run:
+## 🧪 Running the Automated Test Suite
 
 ```bash
-brew install python@3.12
+export RDX_OFFLINE_TEST=1
+for t in tests/test_*.py; do
+  python3 "$t"
+done
 ```
 
-If you don't use Homebrew, install Python 3.10 or newer from [python.org](https://www.python.org/downloads/macos/).
+---
 
-**2. Install RemotelyDEX.**
+## 📄 License
 
-Open Terminal and copy and paste:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/main/install.sh | bash
-```
-
-The quick installer detects macOS and selects the macOS installer automatically.
-
-</details>
-
-### 🔑 Finish setting up your account
-
-When installation finishes:
-
-1. On the computer where you installed RemotelyDEX, open a browser.
-2. Go to **http://127.0.0.1:8770**.
-3. Enter the one-time setup code shown by the installer.
-4. Create your username and password.
-5. Sign in. You're ready! 🎉
-
-**Keep your setup code private.** It is only for creating the first owner account. Don't post it or send it to anyone.
-
-### 📱 Want to connect from another device?
-
-First finish the setup above on the computer itself. The default installation listens only on that computer for safety. To connect from a phone, tablet, or another computer, you must also set up access through your trusted home network or a private VPN such as Tailscale.
-
-Follow [How to connect from another device](docs/INSTALL.md#4-connect-from-your-phone-tablet-or-another-computer) before opening access beyond the computer itself. **Do not expose plain HTTP directly to the public internet.**
-
-Need help with updates, backups, or recovery? See the [complete installation guide](docs/INSTALL.md).
-
-## 🧭 How do I connect?
-
-Choose the method that matches where you are:
-
-- 🏠 **Same network:** open the computer's address from another device on your trusted home or office network.
-- 🔒 **Private access from elsewhere:** connect through a private VPN such as Tailscale.
-- 🌐 **Custom remote setup:** use HTTPS with a correctly configured reverse proxy.
-- 🔁 **Optional relay:** set up a relay you control if direct access isn't suitable.
-
-**Stay safe:** don't expose the host to the public internet over plain, unencrypted HTTP. Use a trusted private network, VPN, or correctly configured HTTPS. Read the [security guide](docs/SECURITY-THREAT-MODEL.md) before enabling public access.
-
-## 🧩 What computers are supported?
-
-| Computer running RemotelyDEX | Notes |
-|---|---|
-| 🐧 Linux | Desktop control currently needs an active X11 session. The current desktop capture path does not support pure Wayland sessions. |
-| 🪟 Windows | Uses Windows desktop support. Secure desktop and UAC screens are not part of normal desktop viewing. |
-| 🍎 macOS | You must allow the required Screen Recording and Accessibility permissions for desktop control. |
-
-The host needs Python 3.10 or newer. The device you connect from only needs a modern browser and a network path to the host.
-
-## ✅ How well has it been tested?
-
-The v1.0.2 automated GitHub test runs completed successfully:
-
-| Test computer used by GitHub | Automated checks | Result |
-|---|---:|---|
-| Linux (Ubuntu) | 215 | ✅ Passed |
-| Windows | 191 | ✅ Passed |
-| macOS | 191 | ✅ Passed |
-
-These automated checks cover the shared application, sign-in and security features, connection and relay behavior, platform-specific code, and installation/update paths. Some checks only apply to a particular operating system, so they are marked as skipped where they do not apply.
-
-**Honest status:** passing automated tests does not mean every feature has been physically tested on every kind of computer. Full hands-on validation of native desktop capture and input on Windows and macOS is still outstanding.
-
-See the [testing report](docs/TESTING-AND-VALIDATION.md) for what was tested and what still needs real-device testing.
-
-## 🔄 Updating RemotelyDEX
-
-Already installed it? Use the upgrade script for your computer's operating system. The upgrade process is designed to keep your existing account and settings.
-
-- Linux: `bash dist/remotelydex-upgrade.sh`
-- Windows: `powershell -ExecutionPolicy Bypass -File .\dist\remotelydex-upgrade.ps1`
-- macOS: `bash dist/remotelydex-macos-upgrade.sh`
-
-**Important:** don't delete the RemotelyDEX data folder when updating. It contains your account and application information. Make a backup before an upgrade. Full instructions are in the [upgrade guide](docs/INSTALL.md).
-
-## 📚 Want to learn more?
-
-| Guide | What's inside |
-|---|---|
-| [📖 Product guide](docs/PRODUCT-GUIDE.md) | A plain-language tour of RemotelyDEX and how to use it. |
-| [🧱 How it works](docs/ARCHITECTURE.md) | A deeper look at how the pieces fit together. |
-| [🛠️ Installation and upgrades](docs/INSTALL.md) | Setup, updates, backups, and recovery. |
-| [✅ Feature list](docs/FEATURE-COMPLETION.md) | Features and their implementation status. |
-| [🧪 Testing report](docs/TESTING-AND-VALIDATION.md) | Automated tests, platform coverage, and limitations. |
-| [🔐 Security guide](docs/SECURITY-THREAT-MODEL.md) | How access is protected and what to consider before remote access. |
-| [⚠️ Known limitations](docs/KNOWN-LIMITATIONS.md) | Current limitations and platform notes. |
-| [🕰️ Project history](docs/DEVELOPMENT-HISTORY.md) | How the project has evolved. |
-| [📝 Changelog](CHANGELOG.md) | What changed in each release. |
-
-## 📦 Project status
-
-**Latest release: v1.0.2** — available now.
-
-RemotelyDEX is built for people who want to manage their own computers through a browser, with the host running on Linux, Windows, or macOS. The interactive preview is available online, and the automated cross-platform test results are published above.
-
-## 💙 License
-
-RemotelyDEX is open source under the [MIT License](LICENSE).
+Released under the **[MIT License](LICENSE)**.

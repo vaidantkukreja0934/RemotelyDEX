@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# RemotelyDEX v1.0.2 — macOS Fresh Installer & LaunchAgent Setup
+# RemotelyDEX v1.0.3 — macOS Fresh Installer & LaunchAgent Setup
 # Preserves existing data/accounts/database if present.
 # Env overrides:
 #   RDX_APP           (default ~/Library/Application Support/RemotelyDEX/app)
@@ -42,7 +42,7 @@ if [ -d "$APP/server" ]; then
     cp -R "$APP/." "$BACKUP/" || die "backup failed"
 fi
 
-say "Installing RemotelyDEX v1.0.2 to $APP"
+say "Installing RemotelyDEX v1.0.3 to $APP"
 mkdir -p "$APP"
 rm -rf "$APP/server" "$APP/relay" "$APP/web"
 cp -R "$SRC_DIR/server" "$SRC_DIR/relay" "$SRC_DIR/web" "$SRC_DIR/requirements.txt" "$APP/" || die "install copy failed"
@@ -110,8 +110,8 @@ PLIST
     launchctl unload "$PLIST" >/dev/null 2>&1 || true
     launchctl load -w "$PLIST" || die "Failed to load LaunchAgent $PLIST"
     echo ""
-    echo "RemotelyDEX v1.0.2 installed and running at http://$HOST:$PORT"
+    echo "RemotelyDEX v1.0.3 installed and running at http://$HOST:$PORT"
     echo "Note: For macOS remote desktop capture & input, grant Screen Recording and Accessibility permissions in System Settings -> Privacy & Security."
 else
-    echo "RemotelyDEX v1.0.2 installed to $APP (RDX_NO_LAUNCHD=1)"
+    echo "RemotelyDEX v1.0.3 installed to $APP (RDX_NO_LAUNCHD=1)"
 fi

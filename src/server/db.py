@@ -12,6 +12,7 @@ def get_db() -> sqlite3.Connection:
         _db = sqlite3.connect(str(DB_PATH), check_same_thread=False, isolation_level=None)
         _db.row_factory = sqlite3.Row
         _db.execute("PRAGMA journal_mode=WAL")
+        _db.execute("PRAGMA synchronous=NORMAL")
         _db.execute("PRAGMA foreign_keys=ON")
         _init_schema(_db)
     return _db
@@ -80,7 +81,8 @@ def _init_schema(conn: sqlite3.Connection) -> None:
         ip TEXT,
         created INTEGER,
         last_seen INTEGER,
-        revoked INTEGER DEFAULT 0
+        revoked INTEGER DEFAULT 0,
+        approved INTEGER DEFAULT 1
     );
 
     CREATE TABLE IF NOT EXISTS login_history (
@@ -135,7 +137,8 @@ def _init_schema(conn: sqlite3.Connection) -> None:
         notify_new_device INTEGER NOT NULL DEFAULT 1,
         notify_failed_login INTEGER NOT NULL DEFAULT 1,
         ntfy_url TEXT NOT NULL DEFAULT '',
-        alert_webhook TEXT NOT NULL DEFAULT ''
+        alert_webhook TEXT NOT NULL DEFAULT '',
+        desktop_locked INTEGER NOT NULL DEFAULT 0
     );
     """)
 
@@ -153,6 +156,14 @@ def _init_schema(conn: sqlite3.Connection) -> None:
     sess_cols = {r["name"] for r in conn.execute("PRAGMA table_info(sess)").fetchall()}
     if "trusted_id" not in sess_cols:
         conn.execute("ALTER TABLE sess ADD COLUMN trusted_id TEXT")
+
+    td_cols = {r["name"] for r in conn.execute("PRAGMA table_info(trusted_devices)").fetchall()}
+    if "approved" not in td_cols:
+        conn.execute("ALTER TABLE trusted_devices ADD COLUMN approved INTEGER DEFAULT 1")
+
+    as_cols = {r["name"] for r in conn.execute("PRAGMA table_info(app_settings)").fetchall()}
+    if "desktop_locked" not in as_cols:
+        conn.execute("ALTER TABLE app_settings ADD COLUMN desktop_locked INTEGER NOT NULL DEFAULT 0")
 
     # Ensure public_access row exists and is OFF by default
     conn.execute("INSERT OR IGNORE INTO public_access(id, enabled) VALUES(1, 0)")

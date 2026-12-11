@@ -59,9 +59,13 @@ const D = {
 let P = { ...D };
 try { P = { ...D, ...JSON.parse(localStorage.getItem('rdx.prefs') || '{}') }; } catch {}
 let saveT;
-function savePrefs() {
+function savePrefs(immediate = false) {
   try { localStorage.setItem('rdx.prefs', JSON.stringify(P)); } catch {}
   clearTimeout(saveT);
+  if (immediate) {
+    if (S.auth === 'app') return api('prefs', { method: 'PUT', body: P }).catch(() => {});
+    return Promise.resolve();
+  }
   saveT = setTimeout(() => { if (S.auth === 'app') api('prefs', { method: 'PUT', body: P }).catch(() => {}); }, 600);
 }
 
@@ -119,8 +123,13 @@ const VIEWS = {
   pa: 'Public access', sd: 'Sessions & devices', se: 'Security', pf: 'Preferences', pr: 'Profile',
 };
 
+let rdxActivity = false;
+for (const evName of ['pointerdown', 'keydown']) {
+  addEventListener(evName, () => { rdxActivity = true; }, { passive: true, capture: true });
+}
 async function api(path, { method = 'GET', body, raw } = {}) {
   const h = { 'X-RDX': '1' };
+  if (rdxActivity) { h['X-RDX-Activity'] = '1'; rdxActivity = false; }
   if (body !== undefined && !raw) h['Content-Type'] = 'application/json';
   const r = await fetch('api/' + path, {
     method, credentials: 'same-origin', headers: h,
@@ -151,6 +160,7 @@ function closeDlg() { S.dlg = null; $('#rdx-mod')?.remove(); }
 
 /* ---------------- Wallpaper & Theme ---------------- */
 const WC = {}, WPP = {};
+let _wpTok = 0, _wpLoadedUrl = '';
 const wk = i => i + (eff() === 'dk' ? 'd' : 'l');
 function needWp(i, cb) {
   const k = wk(i);
@@ -205,16 +215,51 @@ function applyTheme() {
     if (RD_INST) RD_INST.syncPos();
     s.setProperty('--ui', FN[P.ifont] || FN.g);
     s.setProperty('--dim', (P.dim || 0) / 100);
+    const wpi = $('.wpi', fr);
     if (P.wp === SOL) {
+      ++_wpTok;
       s.setProperty('--wp', 'none');
       s.setProperty('--dim', '1');
+      wpi?.classList.add('ready');
     } else if (P.wp === UPI && P.wpv) {
-      s.setProperty('--wp', `url(api/wallpaper?v=${P.wpv})`);
+      const wpUrl = `api/wallpaper?v=${P.wpv}`;
+      if (_wpLoadedUrl === wpUrl) {
+        s.setProperty('--wp', `url(${wpUrl})`);
+        wpi?.classList.add('ready');
+      } else {
+        const tok = ++_wpTok;
+        const im = new Image();
+        const done = () => {
+          if (tok !== _wpTok) return;
+          _wpLoadedUrl = wpUrl;
+          const f = $('#app');
+          if (f) {
+            f.style.setProperty('--wp', `url(${wpUrl})`);
+            $('.wpi', f)?.classList.add('ready');
+          }
+        };
+        im.onload = () => { if (im.decode) im.decode().then(done, done); else done(); };
+        im.onerror = () => { if (tok === _wpTok) $('.wpi', $('#app'))?.classList.add('ready'); };
+        im.src = wpUrl;
+      }
     } else {
       const idx = clamp(P.wp, 0, WPK.length - 1);
       const k = wk(idx);
-      if (WC[k]) s.setProperty('--wp', `url(${WC[k]})`);
-      else needWp(idx, () => { const f = $('#app'); if (f && WC[k]) f.style.setProperty('--wp', `url(${WC[k]})`); });
+      if (WC[k]) {
+        ++_wpTok;
+        s.setProperty('--wp', `url(${WC[k]})`);
+        wpi?.classList.add('ready');
+      } else {
+        const tok = ++_wpTok;
+        needWp(idx, () => {
+          if (tok !== _wpTok) return;
+          const f = $('#app');
+          if (f && WC[k]) {
+            f.style.setProperty('--wp', `url(${WC[k]})`);
+            $('.wpi', f)?.classList.add('ready');
+          }
+        });
+      }
     }
   }
   const bsrc = brandSrc();
@@ -335,10 +380,14 @@ function ovD() {
 function moView() {
   const s = S.sys;
   if (!s) return hdr('Monitoring', 'Loading…') + loader;
+  const m = s.mem || { used: 0, total: 1, cached: 0, swap_total: 0, swap_used: 0 };
+  const usedP = Math.round(100 * m.used / Math.max(1, m.total));
   const [rx, rxu] = rate(s.rx_now), [tx, txu] = rate(s.tx_now);
   return hdr('Monitoring', 'Live host metrics, processes, services & diagnostics', `<span class="gp bt" ${A('perftest')}>${ico('act')}Run performance test</span><span class="gp bt" ${A('rundiag')}>${ico('info')}Run diagnostics</span>`) +
     `<div class="gd">` +
-    card('Network Activity', 'wifi', esc(s.ip || ''), `<div class="dl"><div><span>Download</span><b>${rx} ${rxu}</b></div><div><span>Upload</span><b>${tx} ${txu}</b></div><div><span>Latency</span><b>${rtt()} ms</b></div></div>${area(norm(s.rx), 48)}`, 'col-6') +
+    card('CPU Utilization', 'cpu', `${s.cores} core${s.cores === 1 ? '' : 's'}${s.temp ? ' · ' + s.temp + '°C' : ''}`, `<div style="display:flex;align-items:flex-end;justify-content:space-between"><div class="bn">${Math.round(s.cpu_now)}<i>%</i></div><small>Load ${(s.load || []).map(x => x.toFixed(2)).join(' ')}</small></div>${area(s.cpu, 48, { fx: 1 })}${cores(s.per_core)}`, 'col-6') +
+    card('Memory Usage', 'mem', fb(m.total), `<div class="mm"><div class="dn1">${donut(usedP)}<b>${usedP}<i>%</i></b></div><div class="mt2"><div class="bn" style="font-size:25px">${(m.used / 1e9).toFixed(1)}<i>GB</i></div><small>used of ${fb(m.total)}</small></div></div><div class="lgd1"><div><i style="--c:var(--ac)"></i>Used<b>${fb(m.used)}</b></div><div><i style="--c:var(--t3)"></i>Cached<b>${fb(m.cached)}</b></div><div><i style="--c:var(--fill)"></i>Swap<b>${m.swap_total ? fb(m.swap_used) : '—'}</b></div></div>`, 'col-6') +
+    card('Network Activity', 'wifi', esc(s.ip || ''), `<div class="dl"><div><span>Download</span><b>${rx} ${rxu}</b></div><div><span>Upload</span><b>${tx} ${txu}</b></div><div><span>Latency</span><b>${rtt()} ms</b></div></div><small style="display:block;margin:6px 0 2px">Download</small>${area(norm(s.rx), 38)}<small style="display:block;margin:6px 0 2px">Upload</small>${area(norm(s.tx), 38)}`, 'col-6') +
     card('Storage Volumes', 'hdd', `${s.disks.length} mounted`, s.disks.map(d => {
       const p = Math.round(100 * d.used / Math.max(1, d.total));
       return `<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:12px"><b>${esc(d.mount)} (${esc(d.fs)})</b><span>${p}% · ${fb(d.total - d.used, 0)} free</span></div><div class="pb" style="margin-top:4px"><i style="--w:${p}%"></i></div></div>`;
@@ -494,14 +543,14 @@ function pfC(c) {
   if (c === 'ui') return prow('Glass', 'Clear shows more of the wallpaper', seg('gs', [['c', 'Clear'], ['r', 'Regular'], ['f', 'Frosted']])) + prow('Blur', '', rng('bl', 44)) + prow('Vibrancy', 'Color saturation behind frosted glass', seg('sat', [[1.2, 'Natural'], [1.6, 'Rich'], [2.1, 'Vivid']])) + prow('Corners', '', seg('r', [[.5, 'Sharp'], [1, 'Soft'], [1.3, 'Round']])) + prow('Density', '', seg('den', [[.85, 'Compact'], [1, 'Comfy']])) + prow('Icon weight', '', seg('sw', [[1.4, 'Light'], [1.7, 'Regular'], [2.1, 'Bold']])) + prow('Interface font', '', seg('ifont', [['g', 'Geist'], ['i', 'Inter'], ['s', 'System']])) + prow('Animations', 'Subtle, short transitions', tgl('mot'), 1);
   if (c === 'rm') return prow('Quality', 'Lower is faster on slow connections', seg('qual', [['low', 'Low Bandwidth'], ['balanced', 'Balanced'], ['high', 'High Quality']])) + prow('Touch control', 'How a touchscreen moves the mouse', seg('pad', [['direct', 'Direct touch'], ['pad', 'Touchpad']])) + prow('Toolbar dock', 'Edge where the floating desktop toolbar sits', seg('dtbPos', [['top', 'Top'], ['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right']])) + prow('Auto-reconnect', 'Retry when the connection drops', tgl('rec'), 1) + prow('Sync clipboard', 'Copy from the computer to this device', tgl('clip'), 1) + prow('Idle auto sign-out', 'Minutes before locking inactive session (0 = off)', seg('idleMin', [[0, 'Off'], [15, '15m'], [30, '30m'], [60, '60m']])) + prow('Reduce motion', 'Disable glass & panel animations', tgl('rmot'), 1) + prow('High contrast', 'Increase border and label contrast', tgl('hc'), 1) + prow('Cursor rendering', 'Prevent double cursors in touchpad or direct mode', seg('cursorMode', [['most', 'Host'], ['arrow', 'Arrow'], ['none', 'Hidden']]))
     + `<div class="pr"><div><b>Host desktop protection</b><em>Enforced server-side for direct & relay connections</em></div><div class="row2" style="flex-wrap:wrap;gap:6px"><span class="gp bt" ${A('deskset', 'view_only')}>View-only: ${S.sys?.desktop?.view_only ? 'ON' : 'OFF'}</span><span class="gp bt" ${A('deskset', 'require_approval')}>Ask before connect: ${S.sys?.desktop?.require_approval ? 'ON' : 'OFF'}</span><span class="gp bt" ${A('deskset', 'idle_lock')}>Idle lock: ${(S.sys?.desktop?.idle_lock_min ?? 15)}m</span></div></div>`
-    + `<div class="pr"><div><b>Settings & database backup</b><em>Export preferences JSON or full SQLite database</em></div><div class="row2" style="flex-wrap:wrap"><span class="gp bt" ${A('bkexport')}>Export JSON</span><span class="gp bt" ${A('bkimport')}>Restore JSON</span><a class="gp bt" href="/api/backup/database" download="remotelydex-backup.db" style="text-decoration:none">Download DB</a></div></div>`;
+    + `<div class="pr"><div><b>Settings & database backup</b><em>Export preferences JSON or full SQLite database</em></div><div class="row2" style="flex-wrap:wrap"><span class="gp bt" ${A('bkexport')}>Export JSON</span><span class="gp bt" ${A('bkimport')}>Restore JSON</span><span class="gp bt" ${A('bkdb')}>Download DB</span></div></div>`;
   if (c === 'tm') return prow('Font size', '', seg('fs', [[11.5, 'Small'], [13, 'Medium'], [15, 'Large']])) + prow('Cursor', '', seg('cur', [['b', 'Block'], ['l', 'Bar']])) + prow('Background', '', seg('tbg', [['g', 'Glass'], ['s', 'Solid']]));
   if (c === 'sc') return [['Command palette', ['⌘', 'K']], ['New terminal', ['Alt', 'T']], ['Close terminal', ['Alt', 'W']], ['Fullscreen', ['F11']]].map(x => prow(x[0], '', kc(x[1]), 1)).join('') +
     `<div class="pr"><div><b>App Launch Shortcuts</b><em>Quick-launch apps on host desktop</em></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap">${S.shortcutSuggestions.map(sg => `<span class="gp bt" style="height:28px;font-size:11.5px" ${A('addsc', sg.cmd, sg.name)}>+ ${esc(sg.name)}</span>`).join('')}</div>
     <div class="row2"><input class="inp" id="sc-name" placeholder="Label (e.g. Nemo)"><input class="inp" id="sc-cmd" placeholder="Command (e.g. nemo)"><button class="btn" ${A('createsc')}>Add</button></div>
     ${S.shortcuts.map(x => `<div class="sess">${ico('cmd')}<div><b>${esc(x.name)}</b><em>${esc(x.cmd)}</em></div><span class="gp bt" ${A('delsc', x.id)}>Remove</span></div>`).join('')}</div>`;
-  return `<div class="dl"><div><span>Version</span><b>1.0.2</b></div><div><span>License</span><b>MIT · open source</b></div><div><span>Computer</span><b>${esc(S.sys?.hostname || '—')}</b></div></div><div style="display:flex;gap:8px;margin-top:8px"><span class="gp bt" ${A('resetp')}>${ico('rst')}Reset appearance</span></div>`;
+  return `<div class="dl"><div><span>Version</span><b>1.0.3</b></div><div><span>License</span><b>MIT · open source</b></div><div><span>Computer</span><b>${esc(S.sys?.hostname || '—')}</b></div></div><div style="display:flex;gap:8px;margin-top:8px"><span class="gp bt" ${A('resetp')}>${ico('rst')}Reset appearance</span></div>`;
 }
 function pfD() {
   const t = PC.find(x => x[0] === S.pfc) || PC[0];
@@ -770,7 +819,8 @@ class RemoteDesk {
     const rttNow = S.rtt.length ? S.rtt[S.rtt.length - 1] : 0;
     const dotCol = rttNow > 150 ? '#ff5a52' : rttNow > 60 ? '#f2b740' : '#34d27b';
     if (rs) rs.innerHTML = (st === 'connected' ? `<i style="width:7px;height:7px;border-radius:50%;background:${dotCol};display:inline-block"></i>` : '') + (st === 'connected' ? `${esc(host)}${verBadge}${rttNow ? ' · ' + rttNow + 'ms' : ''}` : st);
-    this.ovl.classList.toggle('on', st !== 'connected');
+    this.syncLockOverlay();
+    this.ovl.classList.toggle('on', st !== 'connected' || !!S.sys?.desktop?.locked);
     if (st === 'approval_pending') {
       this.ovl.innerHTML = `<div class="box"><div class="spin"></div><b>Waiting for host approval</b><p>${esc(msg || 'Approve this connection on the host’s RemotelyDEX dashboard or Security page.')}</p><button class="btn" ${A('rdcancel')}>Cancel</button></div>`;
     }
@@ -780,7 +830,19 @@ class RemoteDesk {
     }
     else if (st === 'error') this.ovl.innerHTML = `<div class="box">${ico('mon')}<b>Desktop unavailable</b><p>${esc(msg)}</p><button class="btn" ${A('rdconn')}>Try again</button></div>`;
     else if (st === 'idle' || st === 'closed') this.ovl.innerHTML = `<div class="box">${ico('mon')}<b>${st === 'closed' ? 'Session ended' : 'Remote desktop'}</b><p>Control the computer’s real desktop with adaptive quality, clipboard sync, and touch/trackpad controls.</p><button class="btn" ${A('rdconn')}>${st === 'closed' ? 'Reconnect' : 'Connect'}</button></div>`;
+    if (st === 'connected' && S.sys?.desktop?.locked) this.syncLockOverlay();
     $$('.chp i', this.root).forEach(i => i.classList.toggle('on', !!S.mods[MODS[i.dataset.v]]));
+  }
+  syncLockOverlay() {
+    if (!this.ovl) return;
+    if (this.state === 'connected' && S.sys?.desktop?.locked) {
+      this.ovl.classList.add('on');
+      if (!this.ovl.querySelector('#rd-ul-pw')) {
+        this.ovl.innerHTML = `<div class="box">${ico('lock')}<b>Remote desktop is locked</b><p>Host idle lock or manual lock is active. Enter your password${S.user?.totp_enabled ? ' and 2FA code' : ''} to resume control.</p><div class="form" style="width:100%;max-width:280px;margin-top:8px">${pwInp('rd-ul-pw', 'Account password', 'current-password')}${S.user?.totp_enabled ? '<input class="inp" id="rd-ul-totp" inputmode="numeric" maxlength="16" placeholder="6-digit 2FA or recovery code" autocomplete="one-time-code">' : ''}<div class="er" id="rd-ul-er"></div><button class="btn" ${A('rdunlock')}>Unlock desktop</button></div></div>`;
+      }
+    } else if (this.state === 'connected') {
+      this.ovl.classList.remove('on');
+    }
   }
   _scheduleReconnect(msg = '') {
     clearTimeout(this._recT);
@@ -793,24 +855,50 @@ class RemoteDesk {
       this.setState('error', msg || 'The connection was lost.');
     }
   }
+  syncToolbar() {
+    if (!this.root) return;
+    const q = $('[data-a="rdqual"]', this.root); if (q) q.textContent = P.qual;
+    const p = $('[data-a="rdpad"]', this.root); if (p) p.textContent = P.pad === 'pad' ? 'Touchpad' : 'Direct';
+    const z = $('[data-a="rdzoom"]', this.root); if (z) z.textContent = this.z === 1 ? 'Fit' : this.z + '×';
+    const vo = $('[data-a="rdvo"]', this.root); if (vo) vo.textContent = S.viewOnly ? 'View-only' : 'Control';
+  }
+  _armConnTimeout(g) {
+    clearTimeout(this._connT);
+    this._connT = setTimeout(() => {
+      if (g !== this.gen || !this._connecting) return;
+      this._connecting = false;
+      if (this.rfb) { try { this.rfb.disconnect(); } catch {} this.rfb = null; }
+      this._scheduleReconnect('Desktop connection timed out.');
+    }, 15000);
+  }
   async connect() {
-    if (this.rfb || this._connecting) return;
+    if (this._connecting) return;
+    if (this.rfb) {
+      const rs = this.rfb._sock?.readyState;
+      if (!rs || rs === 'unused' || rs === 'connecting' || rs === 'open') return;
+      try { this.rfb.disconnect(); } catch {}
+      this.rfb = null;
+    }
     clearTimeout(this._recT);
+    clearTimeout(this._connT);
+    clearTimeout(this._idleGraceT);
     this._connecting = true;
     this.manual = false; const g = ++this.gen; this.setState('connecting');
+    if (this._stopP) { await this._stopP.catch(() => {}); this._stopP = null; }
     try {
       this.mount.innerHTML = '';
       this._approvalErr = '';
       if (RELAY_TX) {
+        this._armConnTimeout(g);
         RELAY_TX.onapproval = ev => {
           if (g !== this.gen) return;
-          if (ev.status === 'pending') this.setState('approval_pending', ev.message);
-          else if (ev.status === 'approved') this.setState('connecting');
-          else if (ev.status === 'rejected' || ev.status === 'expired') this._approvalErr = ev.message || 'Connection request denied';
+          if (ev.status === 'pending') { clearTimeout(this._connT); this.setState('approval_pending', ev.message); }
+          else if (ev.status === 'approved') { this.setState('connecting'); this._armConnTimeout(g); }
+          else if (ev.status === 'rejected' || ev.status === 'expired') { clearTimeout(this._connT); this._approvalErr = ev.message || 'Connection request denied'; }
         };
-        this.rfb = new RFB(this.mount, 'rdx-e2ee://desktop');
-        this.rfb.addEventListener('credentialsrequired', () => {
-          if (RELAY_TX._vncSock?._vncPassword) this.rfb.sendCredentials({ password: RELAY_TX._vncSock._vncPassword });
+        const rfb = this.rfb = new RFB(this.mount, 'rdx-e2ee://desktop');
+        rfb.addEventListener('credentialsrequired', () => {
+          if (g === this.gen && this.rfb === rfb && RELAY_TX._vncSock?._vncPassword) rfb.sendCredentials({ password: RELAY_TX._vncSock._vncPassword });
         });
       } else {
         let r;
@@ -818,56 +906,79 @@ class RemoteDesk {
           r = await api('vnc/desktop/start', { method: 'POST', body: {} });
         } catch (err) {
           if (!/approval/i.test(err?.message || '')) throw err;
+          const reqId = err?.data?.request_id || '';
           this.setState('approval_pending', err.message);
           const deadline = Date.now() + 62000;
           while (Date.now() < deadline && !this.manual && g === this.gen) {
             await new Promise(res => setTimeout(res, 1500));
             if (this.manual || g !== this.gen) { this._connecting = false; return; }
-            try {
-              r = await api('vnc/desktop/start', { method: 'POST', body: {} });
-              break;
-            } catch (e2) {
-              if (!/approval/i.test(e2?.message || '')) throw e2;
+            if (reqId) {
+              const st = await api(`vnc/desktop/approval/${encodeURIComponent(reqId)}`).catch(() => null);
+              if (st?.status === 'approved') {
+                r = await api('vnc/desktop/start', { method: 'POST', body: {} });
+                break;
+              }
+              if (st?.status === 'rejected' || st?.status === 'expired' || st?.status === 'cancelled') {
+                throw new Error('Desktop approval request ' + st.status);
+              }
+            } else {
+              try {
+                r = await api('vnc/desktop/start', { method: 'POST', body: {} });
+                break;
+              } catch (e2) {
+                if (!/approval/i.test(e2?.message || '')) throw e2;
+              }
             }
           }
           if (!r) throw new Error('Desktop approval request timed out');
         }
         if (g !== this.gen) { this._connecting = false; return; }
         this.setState('connecting');
-        this.rfb = new RFB(this.mount, wsurl('ws/vnc/desktop'), { credentials: { password: r.password || '' }, wsProtocols: ['binary'] });
+        this._armConnTimeout(g);
+        const tk = await api('ws-ticket?scope=vnc');
+        if (g !== this.gen) { clearTimeout(this._connT); this._connecting = false; return; }
+        this.rfb = new RFB(this.mount, wsurl('ws/vnc/desktop?ticket=' + encodeURIComponent(tk.ticket)), { credentials: { password: r.password || '' }, wsProtocols: ['binary'] });
       }
+      const rfb = this.rfb;
       const q = QUAL_MAP[P.qual] || QUAL_MAP.balanced;
-      this.rfb.scaleViewport = true; this.rfb.clipViewport = false; this.rfb.showDotCursor = false;
-      this.rfb.focusOnClick = true; this.rfb.background = '#050709';
-      this.rfb.qualityLevel = q[0]; this.rfb.compressionLevel = q[1];
-      this.rfb.viewOnly = !!S.viewOnly;
-      this.rfb.addEventListener('connect', () => {
+      rfb.scaleViewport = true; rfb.clipViewport = false; rfb.showDotCursor = false;
+      rfb.focusOnClick = true; rfb.background = '#050709';
+      rfb.qualityLevel = q[0]; rfb.compressionLevel = q[1];
+      rfb.viewOnly = !!(S.viewOnly || S.sys?.desktop?.view_only);
+      rfb.addEventListener('connect', () => {
+        if (g !== this.gen || this.rfb !== rfb) return;
+        clearTimeout(this._connT);
         this._connecting = false;
-        this.tries = 0; this.setState('connected'); this.pad.sync();
-        if (!touch()) this.rfb.focus();
+        this.tries = 0; this.setState('connected'); this.syncToolbar(); this.pad.sync();
+        if (!touch()) rfb.focus();
         try { navigator.wakeLock?.request('screen').then(wl => { this._wl = wl; }).catch(() => {}); } catch {}
       });
-      this.rfb.addEventListener('clipboard', e => { if (P.clip && e.detail?.text) navigator.clipboard?.writeText(e.detail.text).catch(() => {}); });
-      this.rfb.addEventListener('disconnect', e => {
+      rfb.addEventListener('clipboard', e => { if (g === this.gen && this.rfb === rfb && P.clip && e.detail?.text) navigator.clipboard?.writeText(e.detail.text).catch(() => {}); });
+      rfb.addEventListener('disconnect', e => {
+        if (g !== this.gen || this.rfb !== rfb) return;
+        clearTimeout(this._connT);
         this._connecting = false;
         this.rfb = null;
         try { this._wl?.release?.(); this._wl = null; } catch {}
-        if (g !== this.gen) return;
         if (this.manual) return this.setState('closed');
         if (this._approvalErr) { const m = this._approvalErr; this._approvalErr = ''; return this.setState('error', m); }
         if (e.detail?.clean) return this.setState('closed');
         this._scheduleReconnect('The connection was lost.');
       });
-      this.rfb.addEventListener('securityfailure', e => {
+      rfb.addEventListener('securityfailure', e => {
+        if (g !== this.gen || this.rfb !== rfb) return;
+        clearTimeout(this._connT);
         this._connecting = false;
         this.rfb = null;
         this.setState('error', 'Security check failed: ' + (e.detail?.reason || ''));
       });
     } catch (ex) {
+      if (g !== this.gen) return;
+      clearTimeout(this._connT);
       this._connecting = false;
       this.rfb = null;
       const msg = ex?.message || 'Connection failed';
-      if (/Not signed in|401|approval|x11vnc|Wayland/i.test(msg)) {
+      if (/Not signed in|401|403|approval|x11vnc|Wayland|No desktop session/i.test(msg)) {
         this.setState('error', msg);
       } else {
         this._scheduleReconnect(msg);
@@ -875,10 +986,17 @@ class RemoteDesk {
     }
   }
   disconnect() {
-    this.manual = true; this._connecting = false; this.gen++; clearTimeout(this._recT);
+    this.manual = true; this._connecting = false; this.gen++; clearTimeout(this._recT); clearTimeout(this._connT); clearTimeout(this._idleGraceT);
     if (this.rfb) { try { this.rfb.disconnect(); } catch {} this.rfb = null; }
+    try { this._wl?.release?.(); this._wl = null; } catch {}
     this.pad.off(); this.setState('closed');
-    if (!RELAY_TX) api('vnc/desktop/stop', { method: 'POST', body: {} }).catch(() => {});
+    if (!RELAY_TX) this._stopP = api('vnc/desktop/stop', { method: 'POST', body: {} }).catch(() => {});
+  }
+  destroy() {
+    this.manual = true; this._connecting = false; this.gen++; clearTimeout(this._recT); clearTimeout(this._connT); clearTimeout(this._idleGraceT);
+    if (this.rfb) { try { this.rfb.disconnect(); } catch {} this.rfb = null; }
+    try { this._wl?.release?.(); this._wl = null; } catch {}
+    this.pad?.off();
   }
   keyDown(name, down) { const ks = KS[name]; if (this.rfb && ks) this.rfb.sendKey(ks, null, down); }
   modWrap(fn) {
@@ -892,10 +1010,10 @@ class RemoteDesk {
   char(ch) {
     if (!this.rfb) return;
     const cp = ch.codePointAt(0);
-    const ks = ch === '\n' ? KS.Enter : cp < 0x100 ? cp : 0x01000000 + cp;
+    const ks = (ch === '\n' || ch === '\r') ? KS.Enter : ch === '\t' ? KS.Tab : cp < 0x100 ? cp : 0x01000000 + cp;
     this.modWrap(() => { this.rfb.sendKey(ks, null, true); this.rfb.sendKey(ks, null, false); });
   }
-  text(s) { for (const ch of s) this.char(ch); }
+  text(s) { for (const ch of String(s).replace(/\r\n/g, '\n')) this.char(ch); }
   setZoom(nextZ) {
     this.z = clamp(nextZ, 1, 3);
     if (this.z > 1 && P.pad !== 'pad' && touch()) { P.pad = 'pad'; savePrefs(); }
@@ -954,7 +1072,8 @@ async function renderTerminal(root) {
     term.open(st);
     fit.fit();
     new ResizeObserver(() => { try { fit.fit(); } catch {} }).observe(st);
-    const ws = new WebSocket(wsurl(`ws/term/${S.tab}?cols=${term.cols}&rows=${term.rows}`));
+    const tk = await api('ws-ticket?scope=term');
+    const ws = new WebSocket(wsurl(`ws/term/${S.tab}?cols=${term.cols}&rows=${term.rows}&ticket=${encodeURIComponent(tk.ticket)}`));
     ws.binaryType = 'arraybuffer';
     ws.onmessage = ev => { if (ev.data instanceof ArrayBuffer) term.write(new Uint8Array(ev.data)); };
     term.onData(d => { if (ws.readyState === 1) ws.send(new TextEncoder().encode(d)); });
@@ -998,6 +1117,19 @@ function syncHeaderLayer() {
 
 let RD_INST = null;
 let _renderedView = null;
+function destroyWorkspaceInstances() {
+  if (RD_INST) { RD_INST.destroy(); RD_INST = null; }
+  for (const k of Object.keys(TERM_INST)) {
+    try { TERM_INST[k].ws?.close(); TERM_INST[k].term?.dispose?.(); } catch {}
+    delete TERM_INST[k];
+  }
+}
+function ensureBgLayers(root) {
+  let wpi = root.querySelector(':scope > .bgs.wpi');
+  let dimv = root.querySelector(':scope > .bgs.dimv');
+  if (!wpi) { wpi = document.createElement('div'); wpi.className = 'bgs wpi'; root.prepend(wpi); }
+  if (!dimv) { dimv = document.createElement('div'); dimv.className = 'bgs dimv'; wpi.after(dimv); }
+}
 function render() {
   DV = calcDV();
   const root = $('#app');
@@ -1005,46 +1137,114 @@ function render() {
   root.classList.toggle('touch', touch());
   root.classList.toggle('pl', DV === 'pl');
 
-  if (S.auth === 'boot') { _renderedView = null; root.innerHTML = `<div class="bgs wpi"></div><div class="bgs dimv"></div><div class="boot"><div class="spin"></div></div>`; applyTheme(); return; }
-  if (S.auth === 'setup' || S.auth === 'login') { _renderedView = null; root.innerHTML = `<div class="bgs wpi"></div><div class="bgs dimv"></div>` + authView(S.auth === 'setup'); applyTheme(); return; }
+  if (S.auth === 'boot') {
+    destroyWorkspaceInstances();
+    _renderedView = null;
+    ensureBgLayers(root);
+    root.querySelector('.bd')?.remove();
+    root.querySelector('.auth')?.remove();
+    if (!root.querySelector('.boot')) {
+      const b = document.createElement('div'); b.className = 'boot'; b.innerHTML = '<div class="spin"></div>'; root.appendChild(b);
+    }
+    applyTheme();
+    return;
+  }
+  if (S.auth === 'setup' || S.auth === 'login') {
+    destroyWorkspaceInstances();
+    _renderedView = null;
+    ensureBgLayers(root);
+    root.querySelector('.bd')?.remove();
+    root.querySelector('.boot')?.remove();
+    root.querySelector('.auth')?.remove();
+    root.insertAdjacentHTML('beforeend', authView(S.auth === 'setup'));
+    applyTheme();
+    return;
+  }
 
   const isWs = WS.includes(S.view);
+  const existingBd = root.querySelector(':scope > .bd');
   const prevMainIn = $('#main-in');
   const preserveScroll = (_renderedView === S.view && !isWs && prevMainIn) ? prevMainIn.scrollTop : 0;
   _renderedView = S.view;
   root.classList.toggle('wsv', isWs);
-  root.innerHTML = `<div class="bgs wpi"></div><div class="bgs dimv"></div>
-    <div class="bd"><div class="sb-scrim" ${A('mob-sb-close')}></div><div class="app">
-      <aside class="gl sb" aria-label="Primary navigation">
-        <div class="logo"><span class="lgo">${brandImg()}</span><span class="lab">RemotelyDEX</span><button type="button" class="sb-tog" ${A('sb-tog')} aria-label="${mob() ? 'Close navigation menu' : (P.sb === 'i' ? 'Expand sidebar' : 'Collapse sidebar')}" aria-expanded="${mob() ? !!S.sbOpen : P.sb !== 'i'}" title="${mob() ? 'Close menu' : (P.sb === 'i' ? 'Expand sidebar' : 'Collapse sidebar')}">${ico(mob() ? 'x' : 'sbar')}</button></div>
-        ${NAV_GROUPS.map(([grp, items]) => `<div class="grl">${grp}</div>${items.map(([id, ic, lbl]) => `<div class="ni${S.view === id ? ' on' : ''}" ${A('go', id)} tabindex="0" role="button" aria-label="${esc(lbl)}" title="${esc(lbl)}" data-tip="${esc(lbl)}"${S.view === id ? ' aria-current="page"' : ''}>${ico(ic)}<span class="lab">${lbl}</span></div>`).join('')}`).join('')}
-        <div class="gap"></div>
-        <div class="usr" ${A('go', 'pr')} tabindex="0" role="button" aria-label="Profile" title="Profile" data-tip="Profile">
-          <div class="av">${avatarImg(S.user)}</div>
-          <div><b>${esc(S.user?.display || '')}</b><em>@${esc(S.user?.username || '')}</em></div>
-        </div>
-      </aside>
-      <main class="gl ct">
-        <div id="main-hd"></div>
-        <div class="in${isWs ? ' hide' : ''}" id="main-in">${isWs ? '' : pageHTML()}</div>
-        <div class="wk${S.view === 'rd' ? ' on' : ''}" id="w-rd"></div>
-        <div class="wk${S.view === 'tm' ? ' on' : ''}" id="w-tm"></div>
-      </main>
-    </div>
-    <nav class="gl mtb">
-      ${[['ov', 'dash', 'Home'], ['rd', 'mon', 'Desktop'], ['tm', 'term', 'Terminal'], ['pa', 'globe', 'Public'], ['pf', 'set', 'Settings']].map(([id, ic, lbl]) => `<div class="${S.view === id ? ' on' : ''}" ${A('go', id)}>${ico(ic)}<span>${lbl}</span></div>`).join('')}
-    </nav><div id="sb-tip" class="gl" role="tooltip" aria-hidden="true"></div></div>`;
-  syncHeaderLayer();
-  const mhd = $('#main-hd'), mct = $('.ct');
-  if (mhd && mct && typeof ResizeObserver !== 'undefined') {
-    new ResizeObserver(() => {
-      if (mhd.style.display !== 'none') mct.style.setProperty('--hdh', (mhd.offsetHeight || 84) + 'px');
-    }).observe(mhd);
+
+  if (!existingBd) {
+    root.querySelector('.boot')?.remove();
+    root.querySelector('.auth')?.remove();
+    ensureBgLayers(root);
+    root.insertAdjacentHTML('beforeend', `<div class="bd"><div class="sb-scrim" ${A('mob-sb-close')}></div><div class="app">
+        <aside class="gl sb" aria-label="Primary navigation">
+          <div class="logo"><span class="lgo">${brandImg()}</span><span class="lab">RemotelyDEX</span><button type="button" class="sb-tog" ${A('sb-tog')} aria-label="${mob() ? 'Close navigation menu' : (P.sb === 'i' ? 'Expand sidebar' : 'Collapse sidebar')}" aria-expanded="${mob() ? !!S.sbOpen : P.sb !== 'i'}" title="${mob() ? 'Close menu' : (P.sb === 'i' ? 'Expand sidebar' : 'Collapse sidebar')}">${ico(mob() ? 'x' : 'sbar')}</button></div>
+          ${NAV_GROUPS.map(([grp, items]) => `<div class="grl">${grp}</div>${items.map(([id, ic, lbl]) => `<div class="ni${S.view === id ? ' on' : ''}" ${A('go', id)} tabindex="0" role="button" aria-label="${esc(lbl)}" title="${esc(lbl)}" data-tip="${esc(lbl)}"${S.view === id ? ' aria-current="page"' : ''}>${ico(ic)}<span class="lab">${lbl}</span></div>`).join('')}`).join('')}
+          <div class="gap"></div>
+          <div class="usr" ${A('go', 'pr')} tabindex="0" role="button" aria-label="Profile" title="Profile" data-tip="Profile">
+            <div class="av">${avatarImg(S.user)}</div>
+            <div><b>${esc(S.user?.display || '')}</b><em>@${esc(S.user?.username || '')}</em></div>
+          </div>
+        </aside>
+        <main class="gl ct">
+          <div id="main-hd"></div>
+          <div class="in${isWs ? ' hide' : ''}" id="main-in">${isWs ? '' : pageHTML()}</div>
+          <div class="wk${S.view === 'rd' ? ' on' : ''}" id="w-rd"></div>
+          <div class="wk${S.view === 'tm' ? ' on' : ''}" id="w-tm"></div>
+        </main>
+      </div>
+      <nav class="gl mtb">
+        ${[['ov', 'dash', 'Home'], ['rd', 'mon', 'Desktop'], ['tm', 'term', 'Terminal'], ['pa', 'globe', 'Public'], ['pf', 'set', 'Settings']].map(([id, ic, lbl]) => `<div class="${S.view === id ? ' on' : ''}" ${A('go', id)}>${ico(ic)}<span>${lbl}</span></div>`).join('')}
+      </nav><div id="sb-tip" class="gl" role="tooltip" aria-hidden="true"></div></div>`);
+    const mhd = $('#main-hd'), mct = $('.ct');
+    if (mhd && mct && typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => {
+        if (mhd.style.display !== 'none') mct.style.setProperty('--hdh', (mhd.offsetHeight || 84) + 'px');
+      }).observe(mhd);
+    }
+    const mainIn = $('#main-in');
+    if (mainIn) {
+      let scRaf = 0;
+      mainIn.addEventListener('scroll', () => {
+        scrollQuiet = Date.now() + 2500;
+        if (scRaf) return;
+        scRaf = requestAnimationFrame(() => {
+          scRaf = 0;
+          const top = mainIn.scrollTop;
+          const next = S.sc ? top > 2 : top > 12;
+          if (next !== S.sc) { S.sc = next; root.classList.toggle('sc', next); }
+        });
+      }, { passive: true });
+    }
+  } else {
+    $$('.sb .ni[data-a="go"]', existingBd).forEach(el => {
+      const on = el.dataset.v === S.view;
+      el.classList.toggle('on', on);
+      if (on) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
+    });
+    $$('.mtb > div[data-a="go"]', existingBd).forEach(el => el.classList.toggle('on', el.dataset.v === S.view));
+    const usr = $('.sb .usr', existingBd);
+    if (usr) {
+      const av = $('.av', usr); if (av) av.innerHTML = avatarImg(S.user);
+      const b = $('b', usr); if (b) b.textContent = S.user?.display || '';
+      const em = $('em', usr); if (em) em.textContent = '@' + (S.user?.username || '');
+    }
+    const mainIn = $('#main-in');
+    if (mainIn) {
+      mainIn.classList.toggle('hide', isWs);
+      if (isWs) {
+        mainIn.innerHTML = '';
+        $('#main-hd').innerHTML = '';
+        $('#main-hd').style.display = 'none';
+      } else {
+        mainIn.innerHTML = pageHTML();
+      }
+    }
+    $('#w-rd')?.classList.toggle('on', S.view === 'rd');
+    $('#w-tm')?.classList.toggle('on', S.view === 'tm');
   }
+
+  syncHeaderLayer();
   applyTheme();
 
   const mainIn = $('#main-in');
-  if (mainIn && preserveScroll > 0) {
+  if (mainIn && !isWs && preserveScroll > 0) {
     mainIn.scrollTop = preserveScroll;
     S.sc = preserveScroll > 12;
     root.classList.toggle('sc', S.sc);
@@ -1052,22 +1252,14 @@ function render() {
     S.sc = false;
     root.classList.remove('sc');
   }
-  if (mainIn) {
-    let scRaf = 0;
-    mainIn.addEventListener('scroll', () => {
-      scrollQuiet = Date.now() + 2500;
-      if (scRaf) return;
-      scRaf = requestAnimationFrame(() => {
-        scRaf = 0;
-        const top = mainIn.scrollTop;
-        const next = S.sc ? top > 2 : top > 12;
-        if (next !== S.sc) { S.sc = next; root.classList.toggle('sc', next); }
-      });
-    }, { passive: true });
-  }
   if (S.view === 'rd') {
     const wrd = $('#w-rd');
     if (!RD_INST || !wrd.hasChildNodes()) RD_INST = new RemoteDesk(wrd);
+    else {
+      RD_INST.syncToolbar();
+      RD_INST.pad?.sync();
+      if (RD_INST.state === 'connected' && !touch() && RD_INST.rfb) RD_INST.rfb.focus();
+    }
   } else if (S.view === 'tm') {
     renderTerminal($('#w-tm'));
   }
@@ -1104,13 +1296,26 @@ function renderModal() {
       $$('.ri', m).forEach(r => { r.style.display = r.textContent.toLowerCase().includes(q) ? '' : 'none'; });
     });
     setTimeout(() => inp?.focus(), 20);
+  } else if (d.type === 'bkdb') {
+    m.className = 'mod';
+    m.innerHTML = `<div class="gl dlg">
+      <div class="ico">${ico('set')}</div>
+      <h5>Download database backup</h5>
+      <p>Export contains password hashes and 2FA secrets. Confirm with your password${S.user?.totp_enabled ? ' and 2FA code' : ''}.</p>
+      <div class="form">${pwInp('bkdb-pw', 'Current password', 'current-password')}
+      ${S.user?.totp_enabled ? '<input class="inp" id="bkdb-totp" inputmode="numeric" maxlength="16" placeholder="6-digit 2FA or recovery code" autocomplete="one-time-code">' : ''}
+      <div class="er" id="bkdb-er"></div>
+      <div class="rw"><button class="btn r" ${A('confbkdb')}>Download</button><span class="gp bt" ${A('closedlg')}>Cancel</span></div></div>
+    </div>`;
+    m.addEventListener('click', e => { if (e.target === m) closeDlg(); });
   } else if (d.type === 'power') {
     m.className = 'mod';
     m.innerHTML = `<div class="gl dlg">
       <div class="ico">${ico(d.action === 'restart' ? 'rst' : d.action === 'sleep' ? 'moon' : 'pow')}</div>
       <h5>Confirm ${esc(d.action)}</h5>
-      <p>Enter your password to ${esc(d.action)} the host computer.</p>
+      <p>Enter your password${S.user?.totp_enabled ? ' and 2FA code' : ''} to ${esc(d.action)} the host computer.</p>
       <div class="form">${pwInp('pw-conf', 'Current password', 'current-password')}
+      ${S.user?.totp_enabled ? '<input class="inp" id="pw-totp" inputmode="numeric" maxlength="16" placeholder="6-digit 2FA or recovery code" autocomplete="one-time-code">' : ''}
       <div class="er" id="pw-er"></div>
       <div class="rw"><button class="btn r" ${A('confpower', d.action)}>Confirm ${esc(d.action)}</button><span class="gp bt" ${A('closedlg')}>Cancel</span></div></div>
     </div>`;
@@ -1121,28 +1326,67 @@ function renderModal() {
 
 /* ---------------- Data Fetching ---------------- */
 let scrollQuiet = 0;
-async function refreshData() {
+let _refreshSeq = 0;
+let _refreshInFlight = false;
+function syncQuickActions() {
+  const aud = AUD();
+  const lbl = mutLbl();
+  $$('[data-a="qa"][data-v="mute"]').forEach(btn => {
+    btn.classList.toggle('na', !aud.available);
+    const svg = btn.querySelector('svg');
+    btn.innerHTML = (svg ? svg.outerHTML : ico('vol')) + lbl;
+  });
+}
+let _refreshTick = 0;
+async function refreshData({ force = false } = {}) {
   if (RELAY_HOST) return;
+  if (_refreshInFlight && !force) return;
+  _refreshInFlight = true;
+  const seq = ++_refreshSeq;
+  const tick = _refreshTick++;
   try {
-    const t0 = performance.now();
-    S.sys = await api('system');
-    S.rtt.push(Math.round(performance.now() - t0));
-    if (S.rtt.length > 20) S.rtt.shift();
-    S.off = false;
-  } catch { S.off = true; }
-  try { S.events = await api('events'); } catch {}
-  try { S.pa = await api('public-access'); } catch {}
+    try {
+      const pt0 = performance.now();
+      const pr = await api('ping');
+      const rttMs = Math.round(performance.now() - pt0);
+      if (seq === _refreshSeq) {
+        S.rtt.push(rttMs);
+        if (S.rtt.length > 20) S.rtt.shift();
+        if (pr?.desktop && S.sys) S.sys.desktop = pr.desktop;
+      }
+    } catch {}
+    try {
+      const sys = await api('system?view=' + encodeURIComponent(S.view || 'ov'));
+      if (seq !== _refreshSeq) return;
+      S.sys = sys;
+      if (sys?.desktop) S.viewOnly = !!sys.desktop.view_only;
+      S.off = false;
+    } catch {
+      if (seq !== _refreshSeq) return;
+      S.off = true;
+    }
+    if (force || tick % 4 === 0) {
+      try { const ev = await api('events'); if (seq === _refreshSeq) S.events = ev; } catch {}
+      try { const pa = await api('public-access'); if (seq === _refreshSeq) S.pa = pa; } catch {}
+    }
+    if (seq !== _refreshSeq) return;
+    syncQuickActions();
+    if (RD_INST) { RD_INST.syncToolbar(); RD_INST.syncLockOverlay(); }
+  } finally {
+    _refreshInFlight = false;
+  }
   if ((S.view === 'ov' || S.view === 'mo') && !S.dlg) {
     const mainIn = $('#main-in');
     if (!mainIn) { render(); return; }
     const mainHd = $('#main-hd');
     const stPill = mainHd?.querySelector('.st em');
     if (stPill && !S.off) stPill.textContent = rtt() + ' ms';
-    if (Date.now() < scrollQuiet || mainIn.scrollTop > 0) return;
-    if (!mainIn.querySelector('.empty,.boot,.spin') && mainIn.children.length > 0) return;
+    if (!force && Date.now() < scrollQuiet) return;
     if (mainIn.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+    const prevScroll = mainIn.scrollTop;
     mainIn.innerHTML = pageHTML();
     syncHeaderLayer();
+    if (prevScroll > 0) mainIn.scrollTop = prevScroll;
   }
 }
 
@@ -1253,7 +1497,7 @@ document.addEventListener('click', async e => {
     return;
   }
   if (a === 'mob-sb-close') { S.sbOpen = false; applyTheme(); return; }
-  if (a === 'go') { _renderedView = null; if (v !== 'rd' && document.documentElement.classList.contains('fs')) { document.documentElement.classList.remove('fs'); try { if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {}); } catch {} } closeDlg(); S.sbOpen = false; hideSbTip(); S.view = v; S.pfp = ''; await loadViewData(v).catch(() => {}); render(); return; }
+  if (a === 'go') { _renderedView = null; if (RD_INST) { if (v !== 'rd' && RD_INST.state === 'connected') { clearTimeout(RD_INST._idleGraceT); RD_INST._idleGraceT = setTimeout(() => { if (S.view !== 'rd' && RD_INST?.state === 'connected') RD_INST.disconnect(); }, 60000); } else if (v === 'rd') { clearTimeout(RD_INST._idleGraceT); } } if (v !== 'rd' && document.documentElement.classList.contains('fs')) { document.documentElement.classList.remove('fs'); try { if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {}); } catch {} } closeDlg(); S.sbOpen = false; hideSbTip(); S.view = v; S.pfp = ''; await loadViewData(v).catch(() => {}); render(); return; }
   if (a === 'hs') { S.hs = v; render(); return; }
   if (a === 'pfc') { S.pfc = v; render(); return; }
   if (a === 'pfp') { _renderedView = null; S.pfp = v; render(); return; }
@@ -1262,15 +1506,39 @@ document.addEventListener('click', async e => {
   if (a === 'resetp') { P = { ...D }; savePrefs(); applyTheme(); render(); toast('Appearance reset'); return; }
 
   if (a === 'wpup') {
-    const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
+    const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/*' });
     inp.onchange = async () => {
       const f = inp.files?.[0]; if (!f) return;
-      try { const r = await api('wallpaper', { method: 'PUT', raw: f }); P.wpv = r.v; P.wp = UPI; savePrefs(); applyTheme(); render(); toast('Wallpaper updated'); }
-      catch (ex) { toast(ex.message, true); }
+      const upBtn = $('.wp .up');
+      upBtn?.classList.add('busy');
+      try {
+        const r = await api('wallpaper', { method: 'PUT', raw: f });
+        const ver = r?.v ?? r?.ts;
+        if (!ver) throw new Error('Wallpaper was not saved by server');
+        _wpLoadedUrl = '';
+        P.wpv = ver; P.wp = UPI;
+        await savePrefs(true);
+        applyTheme(); render();
+        toast('Wallpaper updated');
+      } catch (ex) {
+        toast(ex.message || 'Wallpaper upload failed', true);
+      } finally {
+        $('.wp .up')?.classList.remove('busy');
+      }
     };
     inp.click(); return;
   }
-  if (a === 'wprm') { await api('wallpaper', { method: 'DELETE' }); P.wpv = 0; P.wp = 0; savePrefs(); applyTheme(); render(); return; }
+  if (a === 'wprm') {
+    try {
+      await api('wallpaper', { method: 'DELETE' });
+      _wpLoadedUrl = '';
+      P.wpv = 0; P.wp = 0;
+      await savePrefs(true);
+      applyTheme(); render();
+      toast('Wallpaper removed');
+    } catch (ex) { toast(ex.message || 'Could not remove wallpaper', true); }
+    return;
+  }
 
   if (a === 'avatar') {
     const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
@@ -1334,8 +1602,15 @@ document.addEventListener('click', async e => {
     if (v === 'logout') { await api('logout', { method: 'POST' }); S.auth = 'login'; S.user = null; render(); return; }
     if (v === 'lock' || v === 'mute') {
       if (v === 'mute' && !AUD().available) return;
-      try { await api('action/' + v, { method: 'POST' }); await refreshData(); toast(v === 'lock' ? 'Computer locked' : 'Audio toggled'); }
-      catch (ex) { toast(ex.message, true); }
+      try {
+        const r = await api('action/' + v, { method: 'POST' });
+        if (v === 'mute' && r?.audio && S.sys) {
+          S.sys.audio = r.audio;
+          syncQuickActions();
+        }
+        await refreshData({ force: true });
+        toast(v === 'lock' ? 'Computer locked' : (AUD().muted ? 'Audio muted' : 'Audio unmuted'));
+      } catch (ex) { toast(ex.message, true); }
       return;
     }
     openDlg({ type: 'power', action: v }); return;
@@ -1344,8 +1619,9 @@ document.addEventListener('click', async e => {
   if (a === 'confpower') {
     try {
       const pw = $('#pw-conf').value;
+      const totp_code = $('#pw-totp')?.value || '';
       const tk = await api(`power/${v}/token`, { method: 'POST' });
-      await api(`power/${v}`, { method: 'POST', body: { password: pw, token: tk.token } });
+      await api(`power/${v}`, { method: 'POST', body: { password: pw, totp_code, token: tk.token } });
       closeDlg(); toast(`${v} requested`);
     } catch (ex) { const er = $('#pw-er'); if (er) er.textContent = ex.message; }
     return;
@@ -1425,6 +1701,18 @@ document.addEventListener('click', async e => {
 
   /* Remote Desktop actions */
   if (a === 'rdconn' && RD_INST) { RD_INST.connect(); return; }
+  if (a === 'rdunlock' && RD_INST) {
+    try {
+      const res = await api('desktop/unlock', { method: 'POST', body: { password: $('#rd-ul-pw')?.value || '', totp_code: $('#rd-ul-totp')?.value || '' } });
+      if (S.sys && res?.desktop) S.sys.desktop = res.desktop;
+      RD_INST.syncLockOverlay();
+      RD_INST.syncToolbar();
+      toast('Remote desktop unlocked');
+    } catch (ex) {
+      const er = $('#rd-ul-er'); if (er) er.textContent = ex.message || 'Unlock failed';
+    }
+    return;
+  }
   if (a === 'rddisc' && RD_INST) { RD_INST.disconnect(); return; }
   if (a === 'pwvis') {
     const inp = $('#' + v);
@@ -1465,9 +1753,37 @@ document.addEventListener('click', async e => {
     Object.assign(document.createElement('a'), { href: url, download: 'remotelydex-perf-report.json' }).click();
     URL.revokeObjectURL(url); return;
   }
-  if (a === 'app_ok') { await api(`desktop/approvals/${v}/approve`, { method: 'POST' }); await loadViewData('se'); render(); toast('Desktop access approved'); return; }
-  if (a === 'app_no') { await api(`desktop/approvals/${v}/reject`, { method: 'POST' }); await loadViewData('se'); render(); toast('Desktop access rejected'); return; }
-  if (a === 'desklock') { await api('desktop/lock', { method: 'POST' }); await refreshData(); render(); toast('Remote desktop locked'); return; }
+  if (a === 'app_ok') {
+    const pw = prompt('Enter your password to approve desktop access:');
+    if (pw === null) return;
+    let totp = '';
+    if (S.user?.totp_enabled) {
+      const t = prompt('Enter your 6-digit 2FA code:');
+      if (t === null) return;
+      totp = t;
+    }
+    try {
+      await api(`desktop/approvals/${v}/approve`, { method: 'POST', body: { password: pw, totp_code: totp } });
+      await loadViewData('se'); render(); toast('Desktop access approved');
+    } catch (ex) { toast(ex.message, true); }
+    return;
+  }
+  if (a === 'app_no') {
+    const pw = prompt('Enter your password to reject desktop access:');
+    if (pw === null) return;
+    let totp = '';
+    if (S.user?.totp_enabled) {
+      const t = prompt('Enter your 6-digit 2FA code:');
+      if (t === null) return;
+      totp = t;
+    }
+    try {
+      await api(`desktop/approvals/${v}/reject`, { method: 'POST', body: { password: pw, totp_code: totp } });
+      await loadViewData('se'); render(); toast('Desktop access rejected');
+    } catch (ex) { toast(ex.message, true); }
+    return;
+  }
+  if (a === 'desklock') { await api('desktop/lock', { method: 'POST' }); await refreshData({ force: true }); render(); toast('Remote desktop locked'); return; }
   if (a === 'nf_tog') { el.classList.toggle('on'); return; }
   if (a === 'notifsave') {
     try {
@@ -1487,13 +1803,34 @@ document.addEventListener('click', async e => {
     if (v === 'view_only') body.view_only = !cur.view_only;
     if (v === 'require_approval') body.require_approval = !cur.require_approval;
     if (v === 'idle_lock') { const opts = [0, 5, 15, 30, 60]; body.idle_lock_min = opts[(opts.indexOf(cur.idle_lock_min ?? 15) + 1) % opts.length]; }
-    const res = await api('vnc/desktop/settings', { method: 'POST', body });
-    if (S.sys) S.sys.desktop = res.desktop;
-    S.viewOnly = !!res.desktop?.view_only;
-    render(); toast('Desktop protection updated'); return;
+    try {
+      let res;
+      try {
+        res = await api('vnc/desktop/settings', { method: 'POST', body });
+      } catch (ex) {
+        if (ex.status !== 403) throw ex;
+        const pw = prompt('Enter your password to relax desktop protection:');
+        if (!pw) return;
+        body.password = pw;
+        if (S.user?.totp_enabled) {
+          const code = prompt('Enter your 6-digit 2FA or recovery code:');
+          if (!code) return;
+          body.totp_code = code;
+        }
+        res = await api('vnc/desktop/settings', { method: 'POST', body });
+      }
+      if (S.sys) S.sys.desktop = res.desktop;
+      S.viewOnly = !!res.desktop?.view_only;
+      if (RD_INST?.rfb) RD_INST.rfb.viewOnly = S.viewOnly;
+      RD_INST?.syncToolbar();
+      render(); toast('Desktop protection updated');
+    } catch (ex) {
+      toast(ex?.message || 'Could not update desktop protection', true);
+    }
+    return;
   }
-  if (a === 'rdpad' && RD_INST) { P.pad = P.pad === 'pad' ? 'direct' : 'pad'; savePrefs(); RD_INST.pad.sync(); render(); return; }
-  if (a === 'rdzoom' && RD_INST) { RD_INST.zoom(); render(); return; }
+  if (a === 'rdpad' && RD_INST) { P.pad = P.pad === 'pad' ? 'direct' : 'pad'; savePrefs(); RD_INST.pad.sync(); RD_INST.syncToolbar(); return; }
+  if (a === 'rdzoom' && RD_INST) { RD_INST.zoom(); RD_INST.syncToolbar(); return; }
   if (a === 'rdqual') {
     const order = ['low', 'balanced', 'high'];
     P.qual = order[(order.indexOf(P.qual) + 1) % order.length];
@@ -1503,7 +1840,8 @@ document.addEventListener('click', async e => {
       const q = QUAL_MAP[P.qual] || QUAL_MAP.balanced;
       RD_INST.rfb.qualityLevel = q[0]; RD_INST.rfb.compressionLevel = q[1];
     }
-    toast(`Quality: ${P.qual}`); render(); return;
+    RD_INST?.syncToolbar();
+    toast(`Quality: ${P.qual}`); return;
   }
   if (a === 'rdfull') {
     const isFs = !!document.fullscreenElement || document.documentElement.classList.contains('fs');
@@ -1525,7 +1863,17 @@ document.addEventListener('click', async e => {
   }
   if (a === 'rdcancel' && RD_INST) { RD_INST.disconnect(); return; }
   if (a === 'rdretry' && RD_INST) { clearTimeout(RD_INST._recT); RD_INST.tries = 0; RD_INST.connect(); return; }
-  if (a === 'rdvo') { S.viewOnly = !S.viewOnly; if (RD_INST?.rfb) RD_INST.rfb.viewOnly = S.viewOnly; if (!RELAY_TX) api('vnc/desktop/settings', { method: 'POST', body: { view_only: S.viewOnly } }).catch(() => {}); toast(S.viewOnly ? 'View-only mode ON' : 'Interactive control ON'); return; }
+  if (a === 'rdvo') {
+    if (S.sys?.desktop?.view_only && S.viewOnly) {
+      toast('Host view-only protection is enabled in Preferences', true);
+      return;
+    }
+    S.viewOnly = !S.viewOnly;
+    if (RD_INST?.rfb) RD_INST.rfb.viewOnly = S.viewOnly;
+    RD_INST?.syncToolbar();
+    toast(S.viewOnly ? 'Viewer view-only mode ON' : 'Interactive control ON');
+    return;
+  }
   if (a === 'rdtext' && RD_INST) {
     const txtIn = prompt('Type text to send to the remote desktop:');
     if (txtIn) { RD_INST.text(txtIn); toast('Text sent'); }
@@ -1545,6 +1893,24 @@ document.addEventListener('click', async e => {
     Object.assign(document.createElement('a'), { href: url, download: 'remotelydex-settings-backup.json' }).click();
     URL.revokeObjectURL(url);
     toast('Settings backup downloaded');
+    return;
+  }
+  if (a === 'bkdb') { openDlg({ type: 'bkdb' }); return; }
+  if (a === 'confbkdb') {
+    const er = $('#bkdb-er'); if (er) er.textContent = '';
+    try {
+      const r = await fetch('api/backup/database', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'X-RDX': '1', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: $('#bkdb-pw')?.value || '', totp_code: $('#bkdb-totp')?.value || '' }),
+      });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Backup failed');
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      Object.assign(document.createElement('a'), { href: url, download: 'remotelydex-backup.db' }).click();
+      URL.revokeObjectURL(url);
+      closeDlg(); toast('Database backup downloaded');
+    } catch (ex) { if (er) er.textContent = ex.message; }
     return;
   }
   if (a === 'bkimport') {
@@ -1583,6 +1949,7 @@ document.addEventListener('click', async e => {
 window.addEventListener('resize', () => { if (S.auth === 'app' && DV !== calcDV()) render(); });
 
 async function boot() {
+  applyTheme();
   if (RELAY_HOST) { S.auth = 'login'; render(); return; }
   const st = await api('state');
   if (st.setup) { S.auth = 'setup'; render(); return; }
@@ -1596,7 +1963,35 @@ async function boot() {
 }
 
 boot();
-setInterval(() => { if (S.auth === 'app' && (S.view === 'ov' || S.view === 'mo')) refreshData(); }, 3000);
+let _pollTimer = null;
+async function _pollTick() {
+  if (document.hidden || S.auth !== 'app') return;
+  if (S.view === 'ov' || S.view === 'mo') {
+    await refreshData();
+  } else if (S.view === 'rd' && !RELAY_HOST) {
+    try {
+      const pr = await api('ping');
+      if (pr?.desktop) {
+        if (!S.sys) S.sys = {};
+        S.sys.desktop = pr.desktop;
+        S.viewOnly = !!pr.desktop.view_only;
+        if (RD_INST) {
+          if (RD_INST.rfb) RD_INST.rfb.viewOnly = !!(S.viewOnly || pr.desktop.locked);
+          RD_INST.syncToolbar();
+          RD_INST.syncLockOverlay();
+        }
+      }
+    } catch {}
+  }
+}
+function _armPoll() {
+  if (_pollTimer) return;
+  _pollTimer = setInterval(_pollTick, 3000);
+}
+function _disarmPoll() {
+  if (_pollTimer) { clearInterval(_pollTimer); _pollTimer = null; }
+}
+_armPoll();
 export { E2EEClient };
 
 
@@ -1623,11 +2018,11 @@ setInterval(() => {
   }
 }, 15000);
 
-// Pause polling when tab is hidden
+// Pause polling when tab is hidden (preserve arguments like { force: true })
 const _origRefreshData = refreshData;
-refreshData = async function () {
+refreshData = async function (...args) {
   if (document.hidden) return;
-  return _origRefreshData();
+  return _origRefreshData(...args);
 };
 
 window.addEventListener('online', () => {
@@ -1636,8 +2031,33 @@ window.addEventListener('online', () => {
   }
 });
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && S.view === 'rd' && RD_INST && !RD_INST.manual && (RD_INST.state === 'reconnecting' || RD_INST.state === 'error')) {
-    RD_INST.tries = 0; RD_INST.connect();
+  if (document.hidden) { _disarmPoll(); } else { _armPoll(); _pollTick(); }
+  if (!document.hidden && S.view === 'rd' && RD_INST && !RD_INST.manual) {
+    const st = RD_INST.rfb?._sock?.readyState;
+    const deadSock = st === 'closing' || st === 'closed' || st === 'unknown';
+    if (deadSock) {
+      try { RD_INST.rfb.disconnect(); } catch {}
+      RD_INST.rfb = null;
+      RD_INST.tries = 0;
+      RD_INST.connect();
+    } else if (RD_INST.state === 'reconnecting' || RD_INST.state === 'error') {
+      RD_INST.tries = 0;
+      RD_INST.connect();
+    } else if (st === 'open') {
+      if (!RELAY_TX) {
+        api('ping').catch(() => {
+          if (RD_INST && !RD_INST.manual && S.view === 'rd') {
+            try { RD_INST.rfb?.disconnect(); } catch {}
+            RD_INST.rfb = null;
+            RD_INST.tries = 0;
+            RD_INST.connect();
+          }
+        });
+      }
+      if (!RD_INST._wl) {
+        try { navigator.wakeLock?.request('screen').then(wl => { if (RD_INST) RD_INST._wl = wl; }).catch(() => {}); } catch {}
+      }
+    }
   }
 });
 

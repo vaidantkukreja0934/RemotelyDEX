@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# RemotelyDEX v1.0.2 — macOS Transactional In-Place Upgrader (with rollback)
+# RemotelyDEX v1.0.3 — macOS Transactional In-Place Upgrader (with rollback)
 # Preserves ~/Library/Application Support/RemotelyDEX/data.
 set -u
 
@@ -44,7 +44,7 @@ rollback() {
     die "$1"
 }
 
-say "Applying v1.0.2 update"
+say "Applying v1.0.3 update"
 rm -rf "$APP/server" "$APP/relay" "$APP/web"
 cp -R "$SRC_DIR/server" "$SRC_DIR/relay" "$SRC_DIR/web" "$SRC_DIR/requirements.txt" "$APP/" || rollback "copy failed"
 
@@ -60,4 +60,4 @@ if [ "$NO_LAUNCHD" != "1" ] && [ -f "$PLIST" ]; then
     launchctl load -w "$PLIST" || rollback "LaunchAgent reload failed"
 fi
 
-echo "RemotelyDEX upgraded to v1.0.2 cleanly."
+echo "RemotelyDEX upgraded to v1.0.3 cleanly."

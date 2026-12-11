@@ -10,7 +10,13 @@ import sqlite3
 import struct
 import subprocess
 import sys
+import socket
 import tempfile
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(('127.0.0.1', 0))
+        return s.getsockname()[1]
 import time
 import urllib.error
 import urllib.request
@@ -82,10 +88,10 @@ await assert.rejects(() => c3.completeHandshake(badSasResp, vec.client_id, { exp
 const c4 = new E2EEClient();
 c4.kp = { privateKey: privKey };
 c4.pubRaw = Buffer.from(vec.client_pub_b64u, 'base64url');
-await assert.rejects(() => c4.completeHandshake(vec.resp, vec.client_id, { expectedFingerprint: '0000:0000:0000:0000:0000:0000:0000:0000' }), /mismatch/i);
+await assert.rejects(() => c4.completeHandshake(vec.resp, vec.client_id, { expectedFingerprint: '0000:0000:0000:0000:0000:0000:0000:0000' }), /full 64-character/i);
 
 // Test 5: TOFU key change detection in storage
-fakeStorage.setItem('rdx_host_fp_rdx-test12345678', 'AAAA:BBBB:CCCC:DDDD:EEEE:FFFF:1111:2222');
+fakeStorage.setItem('rdx_host_fp_rdx-test12345678', 'AAAA:BBBB:CCCC:DDDD:EEEE:FFFF:1111:2222:3333:4444:5555:6666:7777:8888:9999:0000');
 const c5 = new E2EEClient();
 c5.kp = { privateKey: privKey };
 c5.pubRaw = Buffer.from(vec.client_pub_b64u, 'base64url');
@@ -307,7 +313,7 @@ print("TOTP_ISO_OK")
     print("== 2. Phase 1 (Relay): Persistent Pinned Keys & Fail-Closed on Corrupt Storage ==")
     relay_dir = Path(tempfile.mkdtemp(prefix="rdx-rkeys-"))
     relay_keys_file = relay_dir / "keys.json"
-    RELAY_PORT = 8805
+    RELAY_PORT = _free_port()
     r1 = subprocess.Popen(
         [sys.executable, str(ROOT / "src" / "relay" / "relay_server.py"), "--host", "127.0.0.1", "--port", str(RELAY_PORT)],
         env=dict(os.environ, RDX_RELAY_KEYS_FILE=str(relay_keys_file)),
@@ -414,7 +420,7 @@ print("TOTP_ISO_OK")
     check("RfbClientFilter passes input when unlocked & writable", rfb_open.filter_bytes(rfb_hs + key_evt + ptr_evt) == (rfb_hs + key_evt + ptr_evt) and d_open.touched == 2)
 
     print("== 4. Phases 1-5 Server API: MFA Reauth, WebAuthn Host, Approvals, Lock, Checkup, Perf, Backup & Recovery ==")
-    APP_PORT = 8806
+    APP_PORT = _free_port()
     BASE = f"http://127.0.0.1:{APP_PORT}"
     data_dir = tempfile.mkdtemp(prefix="rdx-reg-app-")
     app_proc = subprocess.Popen(
@@ -463,7 +469,9 @@ print("TOTP_ISO_OK")
 
         # Health details & HSTS on trusted X-Forwarded-Proto
         s, hinfo, h_https, _ = req("GET", "/api/health", headers={"X-Forwarded-Proto": "https"})
-        check("/api/health returns self_test & disk_free_gb", s == 200 and "disk_free_gb" in hinfo and "self_test" in hinfo)
+        check("/api/health exposes version only pre-auth", s == 200 and hinfo.get("ok") is True and set(hinfo) == {"ok", "version"})
+        s, dinfo, _, _ = req("GET", "/api/diagnostics", cookie=cookie)
+        check("/api/diagnostics requires auth and returns details", s == 200 and "disk_free_gb" in dinfo and "hostname" in dinfo)
         check("HSTS header set when trusted HTTPS", "max-age=" in {k.lower(): v for k, v in h_https.items()}.get("strict-transport-security", ""))
 
         # WebAuthn untrusted Host rejection (with matching Origin so it reaches _webauthn_rp_id)
@@ -472,15 +480,10 @@ print("TOTP_ISO_OK")
 
         # MFA setup + reauth + disable requires TOTP
         s, mfa_s, _, _ = req("POST", "/api/mfa/setup", {}, cookie=cookie)
-        # Fresh step per attempt (see test_core_security_and_api.py): runner
-        # VM clock corrections >30s exceed verify_totp's +-1 window.
-        s, mfa_en, ck_after_mfa = 0, {}, None
-        for _ in range(3):
-            s, mfa_en, _, ck_after_mfa = req("POST", "/api/mfa/enable", {"code": _totp_at(mfa_s["secret"], int(time.time() // 30))}, cookie=cookie)
-            if s == 200:
-                break
+        step = int(time.time() // 30)
+        s, mfa_en, _, ck_after_mfa = req("POST", "/api/mfa/enable", {"code": _totp_at(mfa_s["secret"], step)}, cookie=cookie)
         cookie = ck_after_mfa or cookie
-        check("MFA enable succeeds and rotates session", s == 200 and len(mfa_en.get("backup_codes", [])) == 8, f"status={s} body={str(mfa_en)[:120]}")
+        check("MFA enable succeeds and rotates session", s == 200 and len(mfa_en.get("backup_codes", [])) == 8)
 
         s_re_mfa, _, _, _ = req("POST", "/api/mfa/setup", {}, cookie=cookie)
         check("MFA setup replacement rejected without password + current code", s_re_mfa in (400, 401, 403))
@@ -488,9 +491,10 @@ print("TOTP_ISO_OK")
         s_dis_no_code, _, _, _ = req("POST", "/api/mfa/disable", {"password": "correct horse battery"}, cookie=cookie)
         check("MFA disable rejected without totp_code/backup code", s_dis_no_code in (400, 401, 403))
 
-        s_dis_ok, _, _, ck_after_dis = req("POST", "/api/mfa/disable", {"password": "correct horse battery", "totp_code": (mfa_en.get("backup_codes") or [""])[0]}, cookie=cookie)
+        s_dis_ok, _, _, ck_after_dis = req("POST", "/api/mfa/disable", {"password": "correct horse battery", "totp_code": mfa_en["backup_codes"][0]}, cookie=cookie)
         cookie = ck_after_dis or cookie
         check("MFA disable succeeds with valid backup code", s_dis_ok == 200)
+        s_l2, _, _, c2 = req("POST", "/api/login", {"username": "alice", "password": "correct horse battery"})
 
         # C2: Per-username rate limiting even if X-Forwarded-For rotates + persisted in DB
         for i in range(4):
@@ -513,19 +517,22 @@ print("TOTP_ISO_OK")
         s, perf, _, _ = req("GET", "/api/performance/test", cookie=cookie)
         check("/api/performance/test returns real host metrics & sample timing", s == 200 and "server_sample_ms" in perf and "memory_used_mb" in perf)
 
-        s, db_bytes, _, _ = req("GET", "/api/backup/database", cookie=cookie, raw_bytes=True)
+        s, db_bytes, _, _ = req("POST", "/api/backup/database", {"password": "correct horse battery"}, cookie=cookie, raw_bytes=True)
         check("/api/backup/database returns valid SQLite 3 database", s == 200 and db_bytes[:16] == b"SQLite format 3\x00")
 
         # Phase 2: Desktop settings, approval gate, and lock/unlock
         s, vnc_set, _, _ = req("POST", "/api/vnc/desktop/settings", {"view_only": True, "require_approval": True, "cursor_mode": "arrow", "idle_lock_min": 5}, cookie=cookie)
         check("desktop protection settings persisted (view_only, require_approval, cursor_mode)", s == 200 and vnc_set.get("desktop", {}).get("require_approval") is True and vnc_set.get("desktop", {}).get("cursor_mode") == "arrow")
 
-        s_app, app_j, _, _ = req("POST", "/api/vnc/desktop/start", {}, cookie=cookie)
-        check("desktop start gated by server-side approval (403 approval_required)", s_app == 403 and app_j.get("approval_required") is True and bool(app_j.get("request_id")))
-        rid = app_j.get("request_id", "")
+        # Fresh unapproved login c2 requests desktop start -> gated by approval; trusted session cookie approves with password
+        s_app, app_j, _, _ = req("POST", "/api/vnc/desktop/start", {}, cookie=c2)
+        check("desktop start gated by server-side approval (403 approval_required)", s_app == 403 and isinstance(app_j, dict) and app_j.get("approval_required") is True and bool(app_j.get("request_id")))
+        rid = app_j.get("request_id", "") if isinstance(app_j, dict) else ""
         if rid:
-            s_ok_app, _, _, _ = req("POST", f"/api/desktop/approvals/{rid}/approve", {}, cookie=cookie)
-            check("desktop connection approval succeeds", s_ok_app == 200)
+            s_self_app, _, _, _ = req("POST", f"/api/desktop/approvals/{rid}/approve", {"password": "correct horse battery"}, cookie=c2)
+            check("desktop connection self-approval rejected (403)", s_self_app == 403)
+            s_ok_app, _, _, _ = req("POST", f"/api/desktop/approvals/{rid}/approve", {"password": "correct horse battery"}, cookie=cookie)
+            check("desktop connection approval by trusted session succeeds", s_ok_app == 200)
 
         s_lk, lk_j, _, _ = req("POST", "/api/desktop/lock", {}, cookie=cookie)
         check("desktop lock endpoint sets locked=True", s_lk == 200 and lk_j.get("desktop", {}).get("locked") is True)
@@ -533,6 +540,25 @@ print("TOTP_ISO_OK")
         check("desktop unlock rejects wrong password (403)", s_ulk_bad == 403)
         s_ulk, ulk_j, _, _ = req("POST", "/api/desktop/unlock", {"password": "correct horse battery"}, cookie=cookie)
         check("desktop unlock succeeds with password and sets locked=False", s_ulk == 200 and ulk_j.get("desktop", {}).get("locked") is False)
+
+        # F9: idle browser session expires without activity; absolute expiry untouched
+        db_i = sqlite3.connect(Path(data_dir) / "remotelydex.db")
+        tok_h = hashlib.sha256(c2.encode("utf-8")).hexdigest()
+        db_i.execute("UPDATE sess SET seen=0 WHERE tok=?", (tok_h,))
+        db_i.commit()
+        db_i.close()
+        s_idle, idle_j, _, _ = req("GET", "/api/state", cookie=c2)
+        check("idle session expires and is treated as unauthenticated", s_idle == 200 and idle_j.get("authed") is not True)
+        s_live, live_j, _, _ = req("GET", "/api/state", cookie=cookie)
+        check("active session unaffected by another session's idle expiry", s_live == 200 and live_j.get("authed") is True)
+
+        # F12: avatar upload limit matches handler (1.5 MB), not the generic 1 MB
+        from server.main import _max_body_limit
+        check("avatar body limit covers 1.5 MB handler", _max_body_limit("/api/profile/avatar") == 1_600_000 and _max_body_limit("/api/other") == 1_048_576)
+
+        # F11: terminal dimensions are bounded integers
+        from server.relay_client import _bounded_int
+        check("terminal size parser bounds malformed/oversized values", _bounded_int("abc", 80, 20, 500) == 80 and _bounded_int("99999", 80, 20, 500) == 500 and _bounded_int("120", 80, 20, 500) == 120)
 
         # Phase 5: recover-owner.py --check on v2.0.2 DB
         rec_res = subprocess.run(
@@ -546,22 +572,25 @@ print("TOTP_ISO_OK")
         relay_src = (ROOT / "src" / "relay" / "relay_server.py").read_text()
         appjs_src = (ROOT / "src" / "web" / "assets" / "app.js").read_text()
         check(
-            "version consistency across server, relay, and frontend About (1.0.2)",
-            SRV_VER == "1.0.2"
-            and '"version": "1.0.2"' in relay_src
-            and "<span>Version</span><b>1.0.2</b>" in appjs_src,
+            "version consistency across server, relay, and frontend About (1.0.3)",
+            SRV_VER == "1.0.3"
+            and '"version": "1.0.3"' in relay_src
+            and "<span>Version</span><b>1.0.3</b>" in appjs_src,
         )
 
         # H4: Active Terminal WebSocket closes when session is revoked!
         s, term_j, _, _ = req("POST", "/api/terminals", {"name": "ws-rev-test", "cols": 80, "rows": 24}, cookie=cookie)
         tid = term_j["id"]
 
+        _, tk_j, _, _ = req("GET", "/api/ws-ticket?scope=term", cookie=cookie)
+        ws_tk = tk_j.get("ticket", "")
+
         async def test_ws_revoke():
             r, w = await asyncio.open_connection("127.0.0.1", APP_PORT)
             ws = WSConnection(ConnectionType.CLIENT)
             w.write(ws.send(Request(
                 host=f"127.0.0.1:{APP_PORT}",
-                target=f"/ws/term/{tid}",
+                target=f"/ws/term/{tid}?ticket={ws_tk}",
                 extra_headers=[(b"Cookie", f"rdx={cookie}".encode()), (b"Origin", BASE.encode())],
             )))
             await w.drain()

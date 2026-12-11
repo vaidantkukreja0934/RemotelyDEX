@@ -30,14 +30,17 @@ function b64ToBytes(str) {
 }
 
 export function normalizeFingerprint(fp) {
-  return String(fp || '').replace(/[^a-fA-F0-9]/g, '').toUpperCase().slice(0, 32);
+  const clean = String(fp || '').replace(/[^a-fA-F0-9]/g, '').toUpperCase();
+  if (!clean) return '';
+  if (!/^[0-9A-F]{64}$/.test(clean)) throw new Error('Fingerprint must be the full 64-character SHA-256 value');
+  return clean;
 }
 
 export async function computeFingerprint(rawBytes) {
   const digest = await crypto.subtle.digest('SHA-256', rawBytes);
   const bytes = new Uint8Array(digest);
   let hex = '';
-  for (let i = 0; i < 16; i++) hex += bytes[i].toString(16).padStart(2, '0').toUpperCase();
+  for (let i = 0; i < bytes.length; i++) hex += bytes[i].toString(16).padStart(2, '0').toUpperCase();
   return hex.match(/.{1,4}/g).join(':');
 }
 
