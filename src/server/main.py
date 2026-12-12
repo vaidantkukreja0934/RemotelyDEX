@@ -1015,13 +1015,18 @@ def _webauthn_rp_id(req: Request) -> Optional[str]:
 
 
 def _webauthn_expected_origin(req: Request, rp_id: str) -> str:
+    req_orig = (req.headers.get("origin") or "").strip().rstrip("/")
+    req_orig_l = req_orig.lower()
+    req_scheme, _, req_hostport = req_orig_l.partition("://")
+    req_host = req_hostport.split("/")[0].split(":")[0] if req_hostport else ""
     if RP_ORIGIN:
-        allowed = [o.strip().rstrip("/") for o in RP_ORIGIN.split(",") if o.strip()]
-        req_orig = (req.headers.get("origin") or "").strip().rstrip("/")
-        if req_orig and req_orig in allowed:
-            return req_orig
+        allowed = [o.strip().rstrip("/").lower() for o in RP_ORIGIN.split(",") if o.strip()]
+        if req_orig_l and (req_orig_l in allowed or (req_host == rp_id and f"{req_scheme}://{req_host}" in allowed)):
+            return req_orig_l
         return allowed[0]
     scheme = "https" if is_https(req) else "http"
+    if req_orig_l and req_scheme == scheme and req_host == rp_id and rp_id in _trusted_webauthn_hosts():
+        return req_orig_l
     host_hdr = req.headers.get("host", "").strip().lower()
     host_only = host_hdr.split(":")[0]
     if host_only == rp_id and host_only in _trusted_webauthn_hosts():

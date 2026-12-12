@@ -109,7 +109,7 @@ const S = {
   mfa: { enabled: false, backup_codes_remaining: 0, setup: null, backupCodes: null },
   checkup: null, viewOnly: false, monitors: [], activeMon: localStorage.getItem('rdx.mon') || '',
   passkeys: [], shortcuts: [], shortcutSuggestions: [], monitors: [],
-  dlg: null, off: false, mfaTicket: '', mods: { ctrl: 0, alt: 0, shift: 0, sup: 0 },
+  dlg: null, off: false, mfaTicket: '', loginUser: '', loginPass: '', mods: { ctrl: 0, alt: 0, shift: 0, sup: 0 },
   msg: '', sc: false, sbOpen: false, tbExp: false,
 };
 
@@ -173,6 +173,24 @@ function needWp(i, cb) {
 const brandSrc = () => `assets/brand/brand-${eff() === 'lt' ? 'light' : 'dark'}.svg`;
 const brandImg = (cls = 'brand') => `<img class="${cls}" src="${brandSrc()}" alt="RemotelyDEX" width="64" height="64" decoding="async">`;
 
+function syncSidebarState(fr = $('#app')) {
+  if (!fr) return;
+  const isMob = mob();
+  const isNarrow = !isMob && DV !== 'pl' && fr.clientWidth > 0 && fr.clientWidth <= 899;
+  const isRail = !isMob && (DV === 'pl' ? true : (isNarrow ? !S.tbExp : P.sb === 'i'));
+  fr.classList.toggle('rail', isRail);
+  fr.classList.toggle('sb-open', isMob && !!S.sbOpen);
+  const appEl = $('.app', fr);
+  if (appEl) appEl.classList.toggle('sb-exp', isNarrow && !!S.tbExp);
+  const tog = $('.sb-tog', fr);
+  if (tog) {
+    tog.setAttribute('aria-expanded', String(isMob ? !!S.sbOpen : !isRail));
+    tog.setAttribute('aria-label', isMob ? 'Close navigation menu' : (isRail ? 'Expand sidebar' : 'Collapse sidebar'));
+    tog.setAttribute('title', isMob ? 'Close menu' : (isRail ? 'Expand sidebar' : 'Collapse sidebar'));
+  }
+  $$('.mob-nav-btn', fr).forEach(b => b.setAttribute('aria-expanded', String(!!S.sbOpen)));
+}
+
 function applyTheme() {
   const light = eff() === 'lt';
   const fr = $('#app');
@@ -181,20 +199,7 @@ function applyTheme() {
   if (fr) {
     fr.classList.toggle('lt', light);
     fr.classList.toggle('dk', !light);
-    const isMob = mob();
-    const isNarrow = !isMob && DV !== 'pl' && fr.clientWidth > 0 && fr.clientWidth <= 899;
-    const isRail = !isMob && (DV === 'pl' ? true : (isNarrow ? !S.tbExp : P.sb === 'i'));
-    fr.classList.toggle('rail', isRail);
-    fr.classList.toggle('sb-open', isMob && !!S.sbOpen);
-    const appEl = $('.app', fr);
-    if (appEl) appEl.classList.toggle('sb-exp', isNarrow && !!S.tbExp);
-    const tog = $('.sb-tog', fr);
-    if (tog) {
-      tog.setAttribute('aria-expanded', String(isMob ? !!S.sbOpen : !isRail));
-      tog.setAttribute('aria-label', isMob ? 'Close navigation menu' : (isRail ? 'Expand sidebar' : 'Collapse sidebar'));
-      tog.setAttribute('title', isMob ? 'Close menu' : (isRail ? 'Expand sidebar' : 'Collapse sidebar'));
-    }
-    $$('.mob-nav-btn', fr).forEach(b => b.setAttribute('aria-expanded', String(!!S.sbOpen)));
+    syncSidebarState(fr);
     fr.classList.toggle('nm', !P.mot);
     const s = fr.style;
     s.setProperty('--ac', P.ac);
@@ -334,18 +339,21 @@ const pwInp = (id, ph = '', ac = 'current-password', extra = '') =>
 
 /* ---------------- Auth & Setup Views ---------------- */
 function authView(isSetup) {
+  const mfaOn = !isSetup && !!S.mfaTicket;
+  const unAttr = !isSetup && S.loginUser ? ` value="${esc(S.loginUser)}"` : '';
+  const pwExtra = !isSetup && S.loginPass ? `value="${esc(S.loginPass)}"` : '';
   return `<div class="auth"><div class="gl acard">
     <div class="lgo">${brandImg()}</div>
     <div><h2>${isSetup ? 'Set up RemotelyDEX' : (RELAY_HOST ? 'Connect via E2EE Relay' : 'Sign in to RemotelyDEX')}</h2>
-    <p>${isSetup ? 'Enter the one-time setup code shown by the installer (or run <code>--show-setup-secret</code> on the host).' : (RELAY_HOST ? `Authenticate to establish an end-to-end encrypted session with host <code>${esc(RELAY_HOST)}</code>.` : 'Access your computer’s desktop, terminal, and controls.')}</p></div>
+    <p>${isSetup ? 'Enter the one-time setup code shown by the installer (or run <code>--show-setup-secret</code> on the host).' : (mfaOn ? 'Password verified. Enter the 6-digit code from your authenticator app or a recovery code.' : (RELAY_HOST ? `Authenticate to establish an end-to-end encrypted session with host <code>${esc(RELAY_HOST)}</code>.` : 'Access your computer’s desktop, terminal, and controls.'))}</p></div>
     <form class="form" id="au-form" action="#" method="post">
       ${isSetup ? `<label class="fld2"><span>One-time setup code</span><input class="inp" id="au-sec" autocomplete="off" placeholder="Paste setup code"></label>` : ''}
       ${isSetup ? `<label class="fld2"><span>Display name</span><input class="inp" id="au-dn" name="name" maxlength="40" placeholder="Your name"></label>` : ''}
-      <label class="fld2"><span>Username</span><input class="inp" id="au-un" name="username" maxlength="32" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="username"></label>
-      <label class="fld2"><span>Password</span>${pwInp('au-pw', '', isSetup ? 'new-password' : 'current-password')}</label>
-      ${!isSetup && S.mfaTicket ? `<label class="fld2"><span>Authenticator or backup code</span><input class="inp" id="au-totp" name="totp" inputmode="numeric" maxlength="14" placeholder="6-digit or recovery code" autocomplete="one-time-code"></label>` : ''}
+      <label class="fld2"><span>Username</span><input class="inp" id="au-un" name="username" maxlength="32" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="username"${unAttr}></label>
+      <label class="fld2"><span>Password</span>${pwInp('au-pw', '', isSetup ? 'new-password' : 'current-password', pwExtra)}</label>
+      ${mfaOn ? `<label class="fld2"><span>Authenticator or backup code</span><input class="inp" id="au-totp" name="totp" inputmode="numeric" maxlength="14" placeholder="6-digit or recovery code" autocomplete="one-time-code" autofocus></label>` : ''}
       <div class="er" id="au-er"></div>
-      <button type="submit" class="btn big" ${A(isSetup ? 'dosetup' : 'dologin')}>${isSetup ? 'Create account & sign in' : (S.mfaTicket ? 'Verify & sign in' : 'Sign in')}</button>
+      <button type="submit" class="btn big" id="au-submit">${isSetup ? 'Create account & sign in' : (mfaOn ? 'Verify & sign in' : 'Sign in')}</button>
       ${!isSetup && !RELAY_HOST && window.PublicKeyCredential ? `<button type="button" class="btn big sec" ${A('walogin')}>${ico('key')}Sign in with Passkey</button>` : ''}
     </form>
     ${!isSetup ? `<div class="nt">${RELAY_HOST ? 'Protected by Ed25519 host identity verification + AES-256-GCM end-to-end encryption.' : 'Your session uses HttpOnly SameSite cookies and origin validation.'}</div>` : ''}
@@ -1693,9 +1701,14 @@ document.addEventListener('click', async e => {
   if (a === 'cp') { openDlg({ type: 'cp' }); return; }
   if (a === 'sb-tog') {
     const fr = $('#app');
-    if (mob()) { S.sbOpen = !S.sbOpen; applyTheme(); }
-    else if (fr && fr.clientWidth > 0 && fr.clientWidth <= 899) { S.tbExp = !S.tbExp; applyTheme(); hideSbTip(); setTimeout(syncHeaderLayer, 230); }
-    else { P.sb = P.sb === 'i' ? 'l' : 'i'; savePrefs(); applyTheme(); hideSbTip(); setTimeout(syncHeaderLayer, 230); }
+    if (mob()) { S.sbOpen = !S.sbOpen; syncSidebarState(fr); return; }
+    if (fr) {
+      fr.classList.add('sb-anim');
+      clearTimeout(fr._sbAnimT);
+      fr._sbAnimT = setTimeout(() => { fr.classList.remove('sb-anim'); syncHeaderLayer(); }, 280);
+    }
+    if (fr && fr.clientWidth > 0 && fr.clientWidth <= 899) { S.tbExp = !S.tbExp; syncSidebarState(fr); hideSbTip(); }
+    else { P.sb = P.sb === 'i' ? 'l' : 'i'; savePrefs(); syncSidebarState(fr); hideSbTip(); }
     return;
   }
   if (a === 'mob-sb') {
@@ -1791,28 +1804,8 @@ document.addEventListener('click', async e => {
     return;
   }
 
-  if (a === 'dosetup') {
-    try {
-      await api('setup', { method: 'POST', body: { setup_secret: $('#au-sec').value, display: $('#au-dn').value, username: $('#au-un').value, password: $('#au-pw').value } });
-      await boot();
-    } catch (ex) { $('#au-er').textContent = ex.message; }
-    return;
-  }
-  if (a === 'dologin') {
-    try {
-      if (RELAY_HOST) {
-        if (!RELAY_TX) { RELAY_TX = new E2EERelayTransport(); RELAY_SAS = await RELAY_TX.connect(RELAY_HOST); }
-        const r = await RELAY_TX.authenticate($('#au-un').value, $('#au-pw').value, $('#au-totp')?.value || '');
-        if (r.mfa_required) { S.mfaTicket = 'relay-mfa'; render(); return; }
-        if (!r.ok) throw new Error(r.error || 'Authentication failed');
-        S.auth = 'app'; S.user = r.user; S.view = 'rd'; S.mfaTicket = ''; render(); return;
-      }
-      const body = { username: $('#au-un').value, password: $('#au-pw').value };
-      if (S.mfaTicket && $('#au-totp')) { body.mfa_ticket = S.mfaTicket; body.totp_code = $('#au-totp').value; }
-      const r = await api('login', { method: 'POST', body });
-      if (r.mfa_required) { S.mfaTicket = r.mfa_ticket; render(); return; }
-      S.mfaTicket = ''; await boot();
-    } catch (ex) { $('#au-er').textContent = ex.message; }
+  if (a === 'dosetup' || a === 'dologin') {
+    await runAuthSubmit(a);
     return;
   }
   if (a === 'walogin') {
@@ -2216,11 +2209,66 @@ _armPoll();
 export { E2EEClient };
 
 
+let _authBusy = false;
+async function runAuthSubmit(a) {
+  if (_authBusy) return;
+  _authBusy = true;
+  const btn = $('#au-submit');
+  if (btn) btn.disabled = true;
+  try {
+    if (a === 'dosetup') {
+      await api('setup', { method: 'POST', body: { setup_secret: $('#au-sec').value, display: $('#au-dn').value, username: $('#au-un').value, password: $('#au-pw').value } });
+      S.mfaTicket = ''; S.loginUser = ''; S.loginPass = '';
+      await boot();
+      return;
+    }
+    const un = $('#au-un')?.value ?? S.loginUser ?? '';
+    const pw = $('#au-pw')?.value ?? S.loginPass ?? '';
+    S.loginUser = un;
+    S.loginPass = pw;
+    if (RELAY_HOST) {
+      if (!RELAY_TX) { RELAY_TX = new E2EERelayTransport(); RELAY_SAS = await RELAY_TX.connect(RELAY_HOST); }
+      const r = await RELAY_TX.authenticate(un, pw, $('#au-totp')?.value || '');
+      if (r.mfa_required) {
+        S.mfaTicket = 'relay-mfa';
+        render();
+        setTimeout(() => $('#au-totp')?.focus(), 30);
+        return;
+      }
+      if (!r.ok) throw new Error(r.error || 'Authentication failed');
+      S.auth = 'app'; S.user = r.user; S.view = 'rd';
+      S.mfaTicket = ''; S.loginUser = ''; S.loginPass = '';
+      render();
+      return;
+    }
+    const body = { username: un, password: pw };
+    if (S.mfaTicket && $('#au-totp')) {
+      body.mfa_ticket = S.mfaTicket;
+      body.totp_code = $('#au-totp').value;
+    }
+    const r = await api('login', { method: 'POST', body });
+    if (r.mfa_required) {
+      S.mfaTicket = r.mfa_ticket;
+      render();
+      setTimeout(() => $('#au-totp')?.focus(), 30);
+      return;
+    }
+    S.mfaTicket = ''; S.loginUser = ''; S.loginPass = '';
+    await boot();
+  } catch (ex) {
+    const er = $('#au-er');
+    if (er) er.textContent = ex.message;
+  } finally {
+    _authBusy = false;
+    const b = $('#au-submit');
+    if (b) b.disabled = false;
+  }
+}
+
 document.addEventListener('submit', e => {
   if (e.target && e.target.id === 'au-form') {
     e.preventDefault();
-    const btn = e.target.querySelector('button[type="submit"]');
-    btn?.click();
+    runAuthSubmit(S.auth === 'setup' ? 'dosetup' : 'dologin');
   }
 });
 

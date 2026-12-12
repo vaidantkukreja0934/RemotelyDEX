@@ -163,5 +163,47 @@ class TestV104Regressions(unittest.TestCase):
             self.assertEqual(rg.headers["content-type"], "image/png")
 
 
+    def test_webauthn_expected_origin_preserves_proxy_port(self):
+        class DummyReq:
+            def __init__(self, headers):
+                self.headers = headers
+                self.url = type("U", (), {"scheme": "http"})()
+                self.client = type("C", (), {"host": "127.0.0.1"})()
+
+        req = DummyReq({
+            "host": "vaidantkukrejapc.taila87b58.ts.net",
+            "origin": "https://vaidantkukrejapc.taila87b58.ts.net:8443",
+            "x-forwarded-proto": "https",
+        })
+        with patch.object(srv_main, "ALLOWED_HOSTS", ["vaidantkukrejapc.taila87b58.ts.net"]), patch.object(srv_main, "RP_ORIGIN", ""):
+            self.assertEqual(
+                srv_main._webauthn_expected_origin(req, "vaidantkukrejapc.taila87b58.ts.net"),
+                "https://vaidantkukrejapc.taila87b58.ts.net:8443",
+            )
+        with patch.object(srv_main, "RP_ORIGIN", "https://vaidantkukrejapc.taila87b58.ts.net"):
+            self.assertEqual(
+                srv_main._webauthn_expected_origin(req, "vaidantkukrejapc.taila87b58.ts.net"),
+                "https://vaidantkukrejapc.taila87b58.ts.net:8443",
+            )
+        evil = DummyReq({
+            "host": "vaidantkukrejapc.taila87b58.ts.net",
+            "origin": "https://evil.example:8443",
+            "x-forwarded-proto": "https",
+        })
+        with patch.object(srv_main, "RP_ORIGIN", "https://vaidantkukrejapc.taila87b58.ts.net"):
+            self.assertEqual(
+                srv_main._webauthn_expected_origin(evil, "vaidantkukrejapc.taila87b58.ts.net"),
+                "https://vaidantkukrejapc.taila87b58.ts.net",
+            )
+
+    def test_mfa_login_preserves_credentials_and_single_submit(self):
+        app_js = (ROOT / "src" / "web" / "assets" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("loginUser: '', loginPass: ''", app_js)
+        self.assertIn("value=\"${esc(S.loginUser)}\"", app_js)
+        self.assertIn("value=\"${esc(S.loginPass)}\"", app_js)
+        self.assertIn("async function runAuthSubmit(a)", app_js)
+        self.assertNotIn('type="submit" class="btn big" ${A(', app_js)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
