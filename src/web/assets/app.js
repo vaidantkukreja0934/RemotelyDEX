@@ -111,6 +111,7 @@ const S = {
   passkeys: [], shortcuts: [], shortcutSuggestions: [], monitors: [],
   dlg: null, off: false, mfaTicket: '', loginUser: '', loginPass: '', tmSelect: false, tmClosed: false, mods: { ctrl: 0, alt: 0, shift: 0, sup: 0 },
   msg: '', sc: false, sbOpen: false, tbExp: false,
+  updateInfo: null, updateStatus: null, updateChecking: false, updateBusy: false,
 };
 
 const NAV_GROUPS = [
@@ -558,12 +559,44 @@ function pfC(c) {
     <div style="display:flex;gap:6px;flex-wrap:wrap">${S.shortcutSuggestions.map(sg => `<span class="gp bt" style="height:28px;font-size:11.5px" ${A('addsc', sg.cmd, sg.name)}>+ ${esc(sg.name)}</span>`).join('')}</div>
     <div class="row2"><input class="inp" id="sc-name" placeholder="Label (e.g. Nemo)"><input class="inp" id="sc-cmd" placeholder="Command (e.g. nemo)"><button class="btn" ${A('createsc')}>Add</button></div>
     ${S.shortcuts.map(x => `<div class="sess">${ico('cmd')}<div><b>${esc(x.name)}</b><em>${esc(x.cmd)}</em></div><span class="gp bt" ${A('delsc', x.id)}>Remove</span></div>`).join('')}</div>`;
-  return `<div class="dl"><div><span>Version</span><b>1.0.4</b></div><div><span>License</span><b>MIT · open source</b></div><div><span>Computer</span><b>${esc(S.sys?.hostname || '—')}</b></div></div><div style="display:flex;gap:8px;margin-top:8px"><span class="gp bt" ${A('resetp')}>${ico('rst')}Reset appearance</span></div>`;
+  const ui = S.updateInfo, us = S.updateStatus;
+  const curVer = ui?.current_version || '1.0.4';
+  const running = us?.state === 'running' || us?.state === 'restarting' || S.updateBusy;
+  let updBadge = `<span class="tag">${S.updateChecking ? 'Checking…' : 'Not checked'}</span>`;
+  if (running) updBadge = `<span class="tag ac">${us?.state === 'restarting' ? 'Restarting service…' : 'Updating…'}</span>`;
+  else if (ui?.update_available) updBadge = `<span class="tag warn">Update available · v${esc(ui.latest_version)}</span>`;
+  else if (ui && ui.ok === false) updBadge = `<span class="tag bad">Check failed</span>`;
+  else if (ui?.ok) updBadge = `<span class="tag ok">Up to date</span>`;
+
+  let updBody = '';
+  if (running) {
+    updBody = `<em style="display:block;margin-top:4px">${us?.state === 'restarting' ? 'Waiting for RemotelyDEX to come back online…' : 'Downloading and installing update. The service will restart automatically.'}</em>`
+      + (us?.log_tail ? `<pre class="upd-log">${esc(us.log_tail)}</pre>` : '');
+  } else if (ui?.update_available) {
+    updBody = `<em style="display:block;margin-top:4px">New version <b>v${esc(ui.latest_version)}</b> is available on GitHub (current: v${esc(curVer)}).</em>`
+      + (ui.release_notes ? `<pre class="upd-log">${esc(ui.release_notes)}</pre>` : '')
+      + `<div class="row2" style="margin-top:10px;flex-wrap:wrap;gap:8px">`
+      + `<button class="btn" ${A('doupdate')}>Update now</button>`
+      + `<span class="gp bt" ${A('chkupdate')}>${S.updateChecking ? 'Checking…' : 'Check again'}</span>`
+      + (ui.release_url ? `<a class="gp bt" href="${esc(ui.release_url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Release notes</a>` : '')
+      + `</div>`;
+  } else {
+    updBody = (ui && ui.ok === false ? `<em style="display:block;margin-top:4px">${esc(ui.error || 'Could not reach GitHub')}</em>` : `<em style="display:block;margin-top:4px">Checks GitHub Releases for new RemotelyDEX versions.</em>`)
+      + `<div class="row2" style="margin-top:10px;flex-wrap:wrap;gap:8px"><span class="gp bt" ${A('chkupdate')}>${S.updateChecking ? 'Checking…' : 'Check for updates'}</span></div>`;
+  }
+  const failBox = (!running && us?.state === 'failed')
+    ? `<div style="margin-top:10px"><span class="tag bad">Last update failed</span><em style="display:block;margin-top:4px">${esc(us.error || 'Upgrade failed')}</em>${us.log_tail ? `<pre class="upd-log">${esc(us.log_tail)}</pre>` : ''}</div>`
+    : '';
+  const termHint = `<em style="display:block;margin-top:10px;font-size:11.5px;color:var(--t3)">Terminal upgrade also works anytime: <code>curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/main/install.sh | bash -s -- --upgrade</code></em>`;
+
+  return `<div class="dl"><div><span>Version</span><b>${esc(curVer)}</b></div><div><span>Updates</span><span>${updBadge}</span></div><div><span>License</span><b>MIT · open source</b></div><div><span>Computer</span><b>${esc(S.sys?.hostname || '—')}</b></div></div>`
+    + `<div class="pr" style="margin-top:10px"><div><b>Software update</b>${updBody}${failBox}${termHint}</div></div>`
+    + `<div style="display:flex;gap:8px;margin-top:8px"><span class="gp bt" ${A('resetp')}>${ico('rst')}Reset appearance</span></div>`;
 }
 function pfD() {
   const t = PC.find(x => x[0] === S.pfc) || PC[0];
   return hdr('Preferences', 'Changes apply instantly and sync to your account', `<span class="gp bt" ${A('resetp')}>${ico('rst')}Reset</span>`) +
-    `<div class="pgl"><div class="gc cats">${PC.map(x => `<div class="${x[0] === S.pfc ? 'on' : ''}" ${A('pfc', x[0])}>${ico(x[1])}${x[2]}</div>`).join('')}</div><div class="gc cd"><div class="ch"><b style="font-size:14px">${t[2]}</b></div><div>${pfC(S.pfc)}</div></div></div>`;
+    `<div class="pgl"><div class="gc cats">${PC.map(x => `<div class="${x[0] === S.pfc ? 'on' : ''}" ${A('pfc', x[0])}>${ico(x[1])}${x[2]}${x[0] === 'ab' && S.updateInfo?.update_available ? '<span class="upd-dot" title="Update available"></span>' : ''}</div>`).join('')}</div><div class="gc cd"><div class="ch"><b style="font-size:14px">${t[2]}</b></div><div>${pfC(S.pfc)}</div></div></div>`;
 }
 
 /* ---------------- Mobile Portrait Pages ---------------- */
@@ -609,7 +642,7 @@ function mPf() {
   }
   return `<div class="mhd">${mobNavBtn()}<b>Settings</b><span style="width:40px"></span></div><div class="mt"><h1>Settings</h1></div>
     <div class="gc lst" style="padding:4px 14px"><div class="lr" style="min-height:70px" ${A('go', 'pr')}><div class="av" style="width:46px;height:46px;font-size:16px">${avatarImg(S.user)}</div><div><b>${esc(S.user.display)}</b><em>@${esc(S.user.username)} · Profile</em></div>${ico('chev')}</div></div>
-    <div class="gc lst">${PC.map(x => lr(x[1], x[2], '', 'pfp', x[0])).join('')}${lr('act', 'Monitoring', 'Processes, services & diagnostics', 'go', 'mo')}${lr('globe', 'Public access', S.pa?.enabled ? 'Enabled' : 'Off by default', 'go', 'pa')}${lr('devices', 'Sessions & devices', 'Active logins & trusted browsers', 'go', 'sd')}${lr('shield', 'Security', 'Password, MFA & Passkeys', 'go', 'se')}</div>
+    <div class="gc lst">${PC.map(x => lr(x[1], x[2], x[0] === 'ab' && S.updateInfo?.update_available ? 'Update available · v' + esc(S.updateInfo.latest_version) : '', 'pfp', x[0])).join('')}${lr('act', 'Monitoring', 'Processes, services & diagnostics', 'go', 'mo')}${lr('globe', 'Public access', S.pa?.enabled ? 'Enabled' : 'Off by default', 'go', 'pa')}${lr('devices', 'Sessions & devices', 'Active logins & trusted browsers', 'go', 'sd')}${lr('shield', 'Security', 'Password, MFA & Passkeys', 'go', 'se')}</div>
     <div class="gc lst">${lr('log', 'Sign out', 'This device', 'logout', '', 1)}</div>`;
 }
 
@@ -1572,7 +1605,7 @@ function render() {
     root.insertAdjacentHTML('beforeend', `<div class="bd"><div class="sb-scrim" ${A('mob-sb-close')}></div><div class="app">
         <aside class="gl sb" aria-label="Primary navigation">
           <div class="logo"><span class="lgo">${brandImg()}</span><span class="lab">RemotelyDEX</span><button type="button" class="sb-tog" ${A('sb-tog')} aria-label="${mob() ? 'Close navigation menu' : (P.sb === 'i' ? 'Expand sidebar' : 'Collapse sidebar')}" aria-expanded="${mob() ? !!S.sbOpen : P.sb !== 'i'}" title="${mob() ? 'Close menu' : (P.sb === 'i' ? 'Expand sidebar' : 'Collapse sidebar')}">${ico(mob() ? 'x' : 'sbar')}</button></div>
-          ${NAV_GROUPS.map(([grp, items]) => `<div class="grl">${grp}</div>${items.map(([id, ic, lbl]) => `<div class="ni${S.view === id ? ' on' : ''}" ${A('go', id)} tabindex="0" role="button" aria-label="${esc(lbl)}" title="${esc(lbl)}" data-tip="${esc(lbl)}"${S.view === id ? ' aria-current="page"' : ''}>${ico(ic)}<span class="lab">${lbl}</span></div>`).join('')}`).join('')}
+          ${NAV_GROUPS.map(([grp, items]) => `<div class="grl">${grp}</div>${items.map(([id, ic, lbl]) => `<div class="ni${S.view === id ? ' on' : ''}" ${A('go', id)} tabindex="0" role="button" aria-label="${esc(lbl)}" title="${esc(lbl)}" data-tip="${esc(lbl)}"${S.view === id ? ' aria-current="page"' : ''}>${ico(ic)}<span class="lab">${lbl}</span>${id === 'pf' && S.updateInfo?.update_available ? '<span class="upd-dot" title="Update available"></span>' : ''}</div>`).join('')}`).join('')}
           <div class="gap"></div>
           <div class="usr" ${A('go', 'pr')} tabindex="0" role="button" aria-label="Profile" title="Profile" data-tip="Profile">
             <div class="av">${avatarImg(S.user)}</div>
@@ -1703,6 +1736,16 @@ function renderModal() {
       ${S.user?.totp_enabled ? '<input class="inp" id="pw-totp" inputmode="numeric" maxlength="16" placeholder="6-digit 2FA or recovery code" autocomplete="one-time-code">' : ''}
       <div class="er" id="pw-er"></div>
       <div class="rw"><button class="btn r" ${A('confpower', d.action)}>Confirm ${esc(d.action)}</button><span class="gp bt" ${A('closedlg')}>Cancel</span></div></div>
+    </div>`;
+    m.addEventListener('click', e => { if (e.target === m) closeDlg(); });
+  } else if (d.type === 'update') {
+    m.className = 'mod';
+    const ver = d.version ? 'v' + esc(d.version) : 'the latest version';
+    m.innerHTML = `<div class="gl dlg">
+      <div class="ico">${ico('info')}</div>
+      <h5>Update RemotelyDEX</h5>
+      <p>Install ${ver} from GitHub? Your settings, accounts, and database are preserved, and the service will restart briefly (~15 seconds).</p>
+      <div class="rw"><button class="btn" ${A('confupdate')}>Update now</button><span class="gp bt" ${A('closedlg')}>Cancel</span></div>
     </div>`;
     m.addEventListener('click', e => { if (e.target === m) closeDlg(); });
   }
@@ -1967,6 +2010,14 @@ async function loadViewData(v) {
     const sc = await api('shortcuts');
     S.shortcuts = sc.shortcuts || [];
     S.shortcutSuggestions = sc.suggestions || [];
+  }
+  if (v === 'pf') {
+    if (!S.updateInfo && !S.updateChecking) checkUpdates(false, true);
+    api('system/update-status').then(st => {
+      S.updateStatus = st;
+      if (st?.state === 'running' && !_updatePollTimer) { S.updateBusy = true; startUpdatePoll(); }
+      if (S.view === 'pf') render();
+    }).catch(() => {});
   }
 }
 
@@ -2274,6 +2325,9 @@ document.addEventListener('click', async e => {
   if (a === 'createsc') { await api('shortcuts', { method: 'POST', body: { name: $('#sc-name').value, cmd: $('#sc-cmd').value } }); await loadViewData('pf'); render(); toast('Shortcut created'); return; }
   if (a === 'delsc') { await api('shortcuts/' + v, { method: 'DELETE' }); await loadViewData('pf'); render(); return; }
   if (a === 'launchsc') { try { await api(`shortcuts/${v}/launch`, { method: 'POST' }); toast('Launched'); } catch (ex) { toast(ex.message, true); } return; }
+  if (a === 'chkupdate') { checkUpdates(true, false); return; }
+  if (a === 'doupdate') { openDlg({ type: 'update', version: S.updateInfo?.latest_version || '' }); return; }
+  if (a === 'confupdate') { await startSelfUpdate(); return; }
 
   /* Remote Desktop actions */
   if (a === 'rdconn' && RD_INST) { RD_INST.connect(); return; }
@@ -2577,6 +2631,92 @@ async function boot() {
   await loadViewData('ov').catch(() => {});
   await refreshData();
   render();
+  if (!RELAY_HOST) setTimeout(() => { checkUpdates(false, true); }, 1800);
+}
+
+let _updatePollTimer = null;
+function stopUpdatePoll() {
+  if (_updatePollTimer) { clearInterval(_updatePollTimer); _updatePollTimer = null; }
+}
+async function checkUpdates(force = false, silent = true) {
+  if (RELAY_HOST || S.updateChecking) return;
+  S.updateChecking = true;
+  if (!silent && S.view === 'pf') render();
+  try {
+    const res = await api('system/update-check' + (force ? '?force=1' : ''));
+    S.updateInfo = res;
+    if (!silent) {
+      if (res.update_available) toast('Update available: v' + res.latest_version);
+      else if (res.ok) toast('RemotelyDEX is up to date');
+      else toast(res.error || 'Could not check for updates', true);
+    }
+  } catch (ex) {
+    if (!silent) toast(ex.message || 'Could not check for updates', true);
+  } finally {
+    S.updateChecking = false;
+    if (!silent || S.updateInfo?.update_available || S.view === 'pf') render();
+  }
+}
+function startUpdatePoll() {
+  stopUpdatePoll();
+  let sawRestart = false;
+  _updatePollTimer = setInterval(async () => {
+    try {
+      const st = await api('system/update-status');
+      S.updateStatus = st;
+      if (st?.state === 'completed' || (sawRestart && st?.state !== 'running' && st?.state !== 'failed')) {
+        stopUpdatePoll();
+        S.updateBusy = false;
+        toast('RemotelyDEX updated! Reloading…');
+        setTimeout(() => location.reload(), 900);
+        return;
+      }
+      if (st?.state === 'failed') {
+        stopUpdatePoll();
+        S.updateBusy = false;
+        if (S.view === 'pf') render();
+        toast(st.error || 'Update failed', true);
+        return;
+      }
+      if (S.view === 'pf') render();
+    } catch {
+      sawRestart = true;
+      S.updateStatus = { ...(S.updateStatus || {}), state: 'restarting' };
+      if (S.view === 'pf') render();
+      try {
+        const h = await fetch(new URL('api/health', document.baseURI).href, { cache: 'no-store' });
+        if (h.ok) {
+          const j = await h.json().catch(() => null);
+          if (j?.ok) {
+            stopUpdatePoll();
+            S.updateBusy = false;
+            toast('RemotelyDEX updated! Reloading…');
+            setTimeout(() => location.reload(), 900);
+          }
+        }
+      } catch {}
+    }
+  }, 1500);
+}
+async function startSelfUpdate() {
+  closeDlg();
+  if (S.updateBusy) return;
+  S.updateBusy = true;
+  try {
+    const res = await api('system/update', { method: 'POST', body: { target_version: S.updateInfo?.latest_version || '' } });
+    S.updateStatus = res?.status || { state: 'running' };
+    if (S.view === 'pf') render();
+    if (S.updateStatus?.state === 'completed') {
+      S.updateBusy = false;
+      toast('RemotelyDEX updated!');
+      return;
+    }
+    startUpdatePoll();
+  } catch (ex) {
+    S.updateBusy = false;
+    toast(ex.message || 'Could not start update', true);
+    if (S.view === 'pf') render();
+  }
 }
 
 boot();

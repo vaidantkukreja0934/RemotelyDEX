@@ -15,7 +15,9 @@ import sqlite3
 import sys
 import csv
 import io
+import subprocess
 import time
+import urllib.error
 import urllib.request
 from contextlib import asynccontextmanager
 from typing import Optional
@@ -1313,6 +1315,292 @@ async def h_system(req: Request):
         "audio": aud,
         "vpn": hm["vpn"],
     })
+
+
+
+_UPDATE_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+_UPDATE_BRANCH_RE = re.compile(r"^[A-Za-z0-9_./-]+$")
+_UPDATE_CACHE = {"ts": 0.0, "data": None}
+_UPDATE_CACHE_TTL = 900.0
+_UPDATE_LOCK = asyncio.Lock()
+
+
+def _update_paths() -> tuple[Path, Path, Path]:
+    return (
+        DATA_DIR / "update-status.json",
+        DATA_DIR / "update.log",
+        DATA_DIR / "run-update.sh",
+    )
+
+
+def _update_repo_branch() -> tuple[str, str]:
+    repo = os.environ.get("RDX_REPO", "vaidantkukreja0934/RemotelyDEX").strip()
+    branch = os.environ.get("RDX_BRANCH", "main").strip()
+    if not _UPDATE_REPO_RE.fullmatch(repo):
+        repo = "vaidantkukreja0934/RemotelyDEX"
+    if not _UPDATE_BRANCH_RE.fullmatch(branch):
+        branch = "main"
+    return repo, branch
+
+
+def _parse_semver(v: str) -> tuple[int, ...]:
+    s = str(v or "").strip().lstrip("vV")
+    core = re.split(r"[-+]", s, maxsplit=1)[0]
+    parts = [int(x) for x in re.findall(r"\d+", core)[:4]]
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts)
+
+
+def _is_newer_version(latest: str, current: str) -> bool:
+    if not latest or not current:
+        return False
+    return _parse_semver(latest) > _parse_semver(current)
+
+
+def _fetch_github_latest(repo: str, branch: str) -> dict:
+    headers = {
+        "User-Agent": f"RemotelyDEX/{VERSION}",
+        "Accept": "application/vnd.github+json",
+    }
+    rel_url = f"https://api.github.com/repos/{repo}/releases/latest"
+    try:
+        req = urllib.request.Request(rel_url, headers=headers)
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = json.loads(resp.read().decode("utf-8", "replace"))
+        tag = str(data.get("tag_name") or "").strip()
+        latest = tag.lstrip("vV")
+        if latest:
+            return {
+                "latest_version": latest,
+                "release_url": str(data.get("html_url") or f"https://github.com/{repo}/releases"),
+                "release_notes": str(data.get("body") or "")[:1200],
+                "published_at": str(data.get("published_at") or ""),
+                "source": "github_release",
+            }
+    except Exception:
+        pass
+
+    raw_url = f"https://raw.githubusercontent.com/{repo}/{branch}/src/server/config.py"
+    req = urllib.request.Request(raw_url, headers={"User-Agent": f"RemotelyDEX/{VERSION}"})
+    with urllib.request.urlopen(req, timeout=6) as resp:
+        cfg_txt = resp.read().decode("utf-8", "replace")
+    m = re.search(r'VERSION\s*=\s*["\']([^"\']+)["\']', cfg_txt)
+    if not m:
+        raise ValueError("Could not parse remote VERSION")
+    return {
+        "latest_version": m.group(1).strip().lstrip("vV"),
+        "release_url": f"https://github.com/{repo}",
+        "release_notes": "",
+        "published_at": "",
+        "source": "github_main",
+    }
+
+
+def _read_update_status() -> dict:
+    status_file, log_file, _ = _update_paths()
+    out = {
+        "state": "idle",
+        "from_version": VERSION,
+        "target_version": "",
+        "started_at": 0,
+        "finished_at": 0,
+        "exit_code": None,
+        "error": None,
+        "log_tail": "",
+    }
+    if status_file.exists():
+        try:
+            loaded = json.loads(status_file.read_text(encoding="utf-8", errors="replace"))
+            if isinstance(loaded, dict):
+                out.update(loaded)
+        except Exception:
+            pass
+    if out.get("state") == "running" and out.get("started_at"):
+        if (time.time() - float(out["started_at"])) > 600:
+            out["state"] = "failed"
+            out["error"] = out.get("error") or "Update timed out"
+            try:
+                status_file.write_text(json.dumps(out), encoding="utf-8")
+            except OSError:
+                pass
+    if log_file.exists():
+        try:
+            lines = log_file.read_text(encoding="utf-8", errors="replace").splitlines()
+            out["log_tail"] = "\n".join(lines[-25:])
+        except Exception:
+            pass
+    return out
+
+
+def _write_update_status(data: dict) -> None:
+    status_file, _, _ = _update_paths()
+    tmp = status_file.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data), encoding="utf-8")
+    tmp.replace(status_file)
+
+
+def _launch_self_update(repo: str, branch: str, target_version: str = "") -> dict:
+    if PLATFORM_NAME == "windows" or os.name == "nt":
+        raise RuntimeError("In-app update on Windows is not supported yet; run dist\\remotelydex-upgrade.ps1 in PowerShell.")
+
+    status_file, log_file, runner_file = _update_paths()
+    started = int(time.time())
+    st = {
+        "state": "running",
+        "from_version": VERSION,
+        "target_version": target_version,
+        "started_at": started,
+        "finished_at": 0,
+        "exit_code": None,
+        "error": None,
+    }
+    _write_update_status(st)
+
+    if os.environ.get("RDX_DRY_UPDATE") == "1":
+        log_file.write_text(f"== Dry-run update to {target_version or 'latest'} from {repo}@{branch}\nUpgrade complete (dry-run).\n", encoding="utf-8")
+        st.update({"state": "completed", "finished_at": int(time.time()), "exit_code": 0})
+        _write_update_status(st)
+        return _read_update_status()
+
+    py_bin = sys.executable or "python3"
+    runner_script = f"""#!/usr/bin/env bash
+set -uo pipefail
+STATUS_FILE={json.dumps(str(status_file))}
+LOG_FILE={json.dumps(str(log_file))}
+export RDX_REPO={json.dumps(repo)}
+export RDX_BRANCH={json.dumps(branch)}
+RAW_URL="https://raw.githubusercontent.com/${{RDX_REPO}}/${{RDX_BRANCH}}/install.sh"
+if command -v curl >/dev/null 2>&1; then
+  curl -fsSL "$RAW_URL" | bash -s -- --upgrade >"$LOG_FILE" 2>&1
+  RC=$?
+elif command -v wget >/dev/null 2>&1; then
+  wget -qO- "$RAW_URL" | bash -s -- --upgrade >"$LOG_FILE" 2>&1
+  RC=$?
+else
+  echo "ERROR: curl or wget is required." >"$LOG_FILE"
+  RC=1
+fi
+{json.dumps(py_bin)} - "$STATUS_FILE" "$RC" << 'PYEOF'
+import json, sys, time
+from pathlib import Path
+sf = Path(sys.argv[1])
+rc = int(sys.argv[2])
+try:
+    d = json.loads(sf.read_text(encoding="utf-8"))
+except Exception:
+    d = {{}}
+d["state"] = "completed" if rc == 0 else "failed"
+d["finished_at"] = int(time.time())
+d["exit_code"] = rc
+d["error"] = None if rc == 0 else f"Upgrade script exited with code {{rc}}"
+tmp = sf.with_suffix(".tmp")
+tmp.write_text(json.dumps(d), encoding="utf-8")
+tmp.replace(sf)
+PYEOF
+exit "$RC"
+"""
+    runner_file.write_text(runner_script, encoding="utf-8")
+    os.chmod(runner_file, 0o700)
+
+    launched = False
+    if IS_LINUX and shutil.which("systemd-run"):
+        unit_name = f"rdx-updater-{started}"
+        res = subprocess.run(
+            ["systemd-run", "--user", f"--unit={unit_name}", "--collect", "--no-block", "bash", str(runner_file)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        launched = res.returncode == 0
+
+    if not launched:
+        subprocess.Popen(
+            ["bash", str(runner_file)],
+            start_new_session=True,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    return _read_update_status()
+
+
+@app.get("/api/system/update-check")
+async def h_update_check(req: Request):
+    s, e = require_auth(req)
+    if e:
+        return e
+    force = req.query_params.get("force", "").lower() in ("1", "true", "yes")
+    repo, branch = _update_repo_branch()
+    now_ts = time.time()
+    cached = _UPDATE_CACHE.get("data")
+    if not force and cached and (now_ts - float(_UPDATE_CACHE.get("ts", 0.0))) < _UPDATE_CACHE_TTL:
+        out = dict(cached)
+        out["current_version"] = VERSION
+        out["update_available"] = _is_newer_version(out.get("latest_version") or "", VERSION)
+        out["cached"] = True
+        return js(out)
+    try:
+        info = await asyncio.to_thread(_fetch_github_latest, repo, branch)
+        out = {
+            "ok": True,
+            "current_version": VERSION,
+            "latest_version": info["latest_version"],
+            "update_available": _is_newer_version(info["latest_version"], VERSION),
+            "release_url": info["release_url"],
+            "release_notes": info["release_notes"],
+            "published_at": info["published_at"],
+            "source": info["source"],
+            "checked_at": int(now_ts),
+            "cached": False,
+            "error": None,
+        }
+        _UPDATE_CACHE["ts"] = now_ts
+        _UPDATE_CACHE["data"] = dict(out)
+        return js(out)
+    except Exception as ex:
+        return js({
+            "ok": False,
+            "current_version": VERSION,
+            "latest_version": None,
+            "update_available": False,
+            "release_url": f"https://github.com/{repo}/releases",
+            "release_notes": "",
+            "published_at": "",
+            "source": "",
+            "checked_at": int(now_ts),
+            "cached": False,
+            "error": str(ex),
+        })
+
+
+@app.get("/api/system/update-status")
+async def h_update_status(req: Request):
+    s, e = require_auth(req)
+    if e:
+        return e
+    return js(_read_update_status())
+
+
+@app.post("/api/system/update")
+async def h_system_update(req: Request):
+    s, e = require_auth(req)
+    if e:
+        return e
+    d = await body(req)
+    target_version = str(d.get("target_version") or "").strip().lstrip("vV")[:32]
+    repo, branch = _update_repo_branch()
+    async with _UPDATE_LOCK:
+        cur = _read_update_status()
+        if cur.get("state") == "running":
+            return err("An update is already in progress", 409)
+        try:
+            st = await asyncio.to_thread(_launch_self_update, repo, branch, target_version)
+        except Exception as ex:
+            return err(str(ex), 400)
+        event("update", f"In-app update started by {s['username']} (target: {target_version or 'latest'})")
+        _UPDATE_CACHE["ts"] = 0.0
+        return js({"ok": True, "status": st})
 
 
 @app.get("/api/services")

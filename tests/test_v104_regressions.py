@@ -32,7 +32,8 @@ class TestV104Regressions(unittest.TestCase):
         sw_js = (ROOT / "src/web/sw.js").read_text()
         relay_py = (ROOT / "src/relay/relay_server.py").read_text()
         inst_sh = (ROOT / "install.sh").read_text()
-        self.assertIn("<span>Version</span><b>1.0.4</b>", app_js)
+        self.assertIn("<span>Version</span><b>${esc(curVer)}</b>", app_js)
+        self.assertIn("ui?.current_version || '1.0.4'", app_js)
         self.assertIn("rdx-shell-v104", sw_js)
         self.assertIn('"version": "1.0.4"', relay_py)
         self.assertIn("v1.0.4", inst_sh)
@@ -227,6 +228,83 @@ class TestV104Regressions(unittest.TestCase):
         app_css = (ROOT / "src" / "web" / "assets" / "app.css").read_text(encoding="utf-8")
         self.assertIn(".ct .gp,.ct .gl,.ct .gc{-webkit-backdrop-filter:none;backdrop-filter:none}", app_css)
 
+
+    def test_z_inapp_updater_semver_api_and_ui(self):
+        # Semver helper checks
+        self.assertTrue(srv_main._is_newer_version("1.0.5", "1.0.4"))
+        self.assertTrue(srv_main._is_newer_version("v1.1.0", "1.0.4"))
+        self.assertTrue(srv_main._is_newer_version("1.0.10", "1.0.4"))
+        self.assertFalse(srv_main._is_newer_version("1.0.4", "1.0.4"))
+        self.assertFalse(srv_main._is_newer_version("1.0.3", "1.0.4"))
+
+        # Frontend UI hooks
+        app_js = (ROOT / "src" / "web" / "assets" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("system/update-check", app_js)
+        self.assertIn("system/update-status", app_js)
+        self.assertIn("system/update", app_js)
+        self.assertIn("Update now", app_js)
+        self.assertIn("Check for updates", app_js)
+        self.assertIn("upd-dot", app_js)
+
+        srv_main._UPDATE_CACHE["ts"] = 0.0
+        srv_main._UPDATE_CACHE["data"] = None
+        srv_main.ensure_setup_secret()
+        hdr = {"X-RDX": "1", "Origin": "http://127.0.0.1:8770"}
+        with TestClient(srv_main.app, base_url="http://127.0.0.1:8770") as client:
+            # Unauthenticated requests must be rejected
+            self.assertEqual(client.get("/api/system/update-check").status_code, 401)
+            self.assertEqual(client.get("/api/system/update-status").status_code, 401)
+            self.assertEqual(client.post("/api/system/update", headers=hdr, json={}).status_code, 401)
+
+            if srv_main.q("SELECT COUNT(*) c FROM users").fetchone()["c"] == 0:
+                sec = srv_cfg.SECRET_FILE.read_text().strip()
+                r = client.post(
+                    "/api/setup",
+                    headers=hdr,
+                    json={"setup_secret": sec, "display": "Tester", "username": "tester", "password": "TestPassword!123"},
+                )
+                self.assertEqual(r.status_code, 200, r.text)
+            else:
+                r = client.post(
+                    "/api/login",
+                    headers=hdr,
+                    json={"username": "tester", "password": "TestPassword!123"},
+                )
+                self.assertEqual(r.status_code, 200, r.text)
+
+            with patch.object(srv_main, "_fetch_github_latest", return_value={
+                "latest_version": "1.0.5",
+                "release_url": "https://github.com/vaidantkukreja0934/RemotelyDEX/releases/tag/v1.0.5",
+                "release_notes": "Bug fixes",
+                "published_at": "2026-12-13T00:00:00Z",
+                "source": "github_release",
+            }):
+                rc = client.get("/api/system/update-check?force=1")
+                self.assertEqual(rc.status_code, 200)
+                j = rc.json()
+                self.assertTrue(j["ok"])
+                self.assertTrue(j["update_available"])
+                self.assertEqual(j["latest_version"], "1.0.5")
+
+            with patch.object(srv_main, "_fetch_github_latest", side_effect=OSError("offline")):
+                rf = client.get("/api/system/update-check?force=1")
+                self.assertEqual(rf.status_code, 200)
+                jf = rf.json()
+                self.assertFalse(jf["ok"])
+                self.assertFalse(jf["update_available"])
+
+            # Dry-run update execution & status
+            with patch.dict("os.environ", {"RDX_DRY_UPDATE": "1"}), patch.object(srv_main, "PLATFORM_NAME", "linux"), patch("os.name", "posix"):
+                ru = client.post("/api/system/update", headers=hdr, json={"target_version": "1.0.5"})
+                self.assertEqual(ru.status_code, 200, ru.text)
+                ju = ru.json()
+                self.assertTrue(ju["ok"])
+                self.assertEqual(ju["status"]["state"], "completed")
+
+                rs = client.get("/api/system/update-status")
+                self.assertEqual(rs.status_code, 200)
+                self.assertEqual(rs.json()["state"], "completed")
+                self.assertIn("Dry-run update", rs.json()["log_tail"])
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
