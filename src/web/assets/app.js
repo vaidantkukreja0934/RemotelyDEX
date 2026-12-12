@@ -1438,7 +1438,7 @@ async function renderTerminal(root) {
     stage.appendChild(st);
     const light = eff() === 'lt' && P.tbg === 's';
     const term = new Terminal({
-      fontFamily: "'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace",
+      fontFamily: "'SF Mono', 'SFMono-Regular', Menlo, Consolas, 'Geist Mono', ui-monospace, monospace",
       fontSize: Math.round(P.fs || 13),
       lineHeight: 1.0,
       letterSpacing: 0,

@@ -697,7 +697,6 @@ html[data-ios-pwa].fs .fr.live{padding-top:0!important}
 .tmw .xterm-rows>div{contain:layout style}
 
 /* Responsive polish across all orientations (Phone Portrait/Landscape, Tablet Portrait/Landscape, Desktop) */
-.tmw .xterm-rows>div{line-height:1!important}
 .tm-tools .gp.ib.on{background:var(--ac);color:var(--on);border-color:transparent}
 @container (max-width:759px){
   .tmtop{padding:8px 10px 6px;gap:6px}
