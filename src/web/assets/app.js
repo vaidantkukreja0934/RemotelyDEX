@@ -1219,26 +1219,48 @@ function bindTerminalStageUX(stage) {
   }, { passive: false });
   stage.addEventListener('touchend', e => { if (e.touches.length < 2) t2 = null; }, { passive: true });
 
-  // Prevent mouse-drag inside terminal from popping up iPadOS soft keyboard
-  let mDrag = null;
-  stage.addEventListener('mousedown', e => {
-    if (S.tmSelect || e.button !== 0) return;
-    mDrag = { x: e.clientX, y: e.clientY, moved: 0 };
-  });
-  window.addEventListener('mousemove', e => {
-    if (!mDrag) return;
-    mDrag.moved += Math.abs(e.clientX - mDrag.x) + Math.abs(e.clientY - mDrag.y);
-    mDrag.x = e.clientX; mDrag.y = e.clientY;
-    if (mDrag.moved > 6 && touch()) {
-      try { TERM_INST[S.tab]?.term?.textarea?.blur(); } catch {}
+  // Prevent mouse clicks/drags or touch scrolls from popping up iPadOS soft keyboard
+  stage.addEventListener('pointerdown', e => {
+    const inst = S.tab && TERM_INST[S.tab];
+    const ta = inst?.term?.textarea;
+    if (!ta) return;
+    if (e.pointerType !== 'touch') {
+      ta.inputMode = 'none';
+      $('#tm-kb-btn')?.classList.remove('on');
     }
-  });
-  window.addEventListener('mouseup', () => {
-    if (mDrag && mDrag.moved > 6 && touch()) {
-      setTimeout(() => { try { TERM_INST[S.tab]?.term?.textarea?.blur(); } catch {} }, 10);
+  }, true);
+  let tTap = null;
+  stage.addEventListener('touchstart', e => {
+    if (S.tmSelect) return;
+    const inst = S.tab && TERM_INST[S.tab];
+    if (inst?.term?.textarea && document.activeElement !== inst.term.textarea) {
+      inst.term.textarea.inputMode = 'none';
     }
-    mDrag = null;
-  });
+    if (e.touches.length === 1) {
+      tTap = { x: e.touches[0].clientX, y: e.touches[0].clientY, moved: 0, multi: false };
+    } else if (tTap) {
+      tTap.multi = true;
+    }
+  }, { capture: true, passive: true });
+  stage.addEventListener('touchmove', e => {
+    if (!tTap) return;
+    if (e.touches.length !== 1) { tTap.multi = true; return; }
+    tTap.moved += Math.abs(e.touches[0].clientX - tTap.x) + Math.abs(e.touches[0].clientY - tTap.y);
+    tTap.x = e.touches[0].clientX; tTap.y = e.touches[0].clientY;
+  }, { capture: true, passive: true });
+  stage.addEventListener('touchend', e => {
+    if (!tTap) return;
+    const okTap = !S.tmSelect && !tTap.multi && tTap.moved < 10 && e.touches.length === 0;
+    tTap = null;
+    if (okTap) {
+      const inst = S.tab && TERM_INST[S.tab];
+      if (inst?.term?.textarea) {
+        inst.term.textarea.inputMode = 'text';
+        inst.term.focus();
+        $('#tm-kb-btn')?.classList.add('on');
+      }
+    }
+  }, { passive: true });
 
   // Universal touch + mouse rectangular selection overlay when Select mode is ON
   if (ovl) {
@@ -1367,7 +1389,7 @@ async function renderTerminal(root) {
         <span class="gp bt${S.tmSelect ? ' on' : ''}" id="tm-sel-btn" title="Toggle touch/mouse text selection" ${A('tmselect')}>${ico('ptr')}Select</span>
         <span class="gp bt" id="tm-copy-btn" title="Copy selected text" ${A('tmcopy')}>${ico('clip')}Copy</span>
         <span class="gp ib" title="Paste clipboard" ${A('tmpaste')}>${ico('paste')}</span>
-        <span class="gp ib" title="Toggle keyboard" ${A('tmkeyb')}>${ico('kbd')}</span>
+        <span class="gp ib" id="tm-kb-btn" title="Toggle keyboard" ${A('tmkeyb')}>${ico('kbd')}</span>
         <span class="gp ib" title="Fullscreen" ${A('tmfs')}>${ico('full')}</span>
         <button class="btn r" id="tm-disc-btn" style="height:32px;padding:0 12px" title="Close all terminals" ${A('tmdisc')}>Disconnect</button>
       </div>
@@ -1418,7 +1440,7 @@ async function renderTerminal(root) {
     const term = new Terminal({
       fontFamily: "'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace",
       fontSize: Math.round(P.fs || 13),
-      lineHeight: 1.05,
+      lineHeight: 1.0,
       letterSpacing: 0,
       cursorStyle: P.cur === 'l' ? 'bar' : 'block',
       smoothScrollDuration: 0,
@@ -2516,8 +2538,18 @@ document.addEventListener('click', async e => {
     const inst = S.tab && TERM_INST[S.tab];
     if (!inst) return;
     const ta = inst.term.textarea;
-    if (ta && document.activeElement === ta) { ta.blur(); }
-    else { S.tmSelect = false; $('#tm-sel-btn')?.classList.remove('on'); $('.tm-stage')?.classList.remove('sel-on'); inst.term.focus(); }
+    if (ta && document.activeElement === ta && ta.inputMode !== 'none') {
+      ta.inputMode = 'none';
+      ta.blur();
+      $('#tm-kb-btn')?.classList.remove('on');
+    } else {
+      S.tmSelect = false;
+      $('#tm-sel-btn')?.classList.remove('on');
+      $('.tm-stage')?.classList.remove('sel-on');
+      if (ta) ta.inputMode = 'text';
+      inst.term.focus();
+      $('#tm-kb-btn')?.classList.add('on');
+    }
     return;
   }
   if (a === 'tmfs') {
