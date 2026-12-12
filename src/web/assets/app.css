@@ -277,9 +277,9 @@ code{font-family:var(--mono)}
   border-radius:16px;opacity:0;pointer-events:none;
   transition:transform .22s cubic-bezier(.22,1,.36,1),opacity .18s ease;
 }
-.dtb.pos-top{top:max(8px,env(safe-area-inset-top,0px));left:50%;width:min(760px,calc(100% - 20px));transform:translate(-50%,-130%)}
+.dtb.pos-top{top:max(8px,env(safe-area-inset-top,0px));left:50%;width:min(980px,calc(100% - 20px));max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none;transform:translate(-50%,-130%)}
 .dtb.pos-top.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
-.dtb.pos-bottom{bottom:max(10px,env(safe-area-inset-bottom,0px));left:50%;width:min(760px,calc(100% - 20px));transform:translate(-50%,130%)}
+.dtb.pos-bottom{bottom:max(10px,env(safe-area-inset-bottom,0px));left:50%;width:min(980px,calc(100% - 20px));max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none;transform:translate(-50%,130%)}
 .dtb.pos-bottom.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
 .dtb.pos-left{left:10px;top:50%;flex-direction:column;width:auto;max-height:calc(100% - 20px);overflow-y:auto;scrollbar-width:none;transform:translate(-130%,-50%)}
 .dtb.pos-left.on{transform:translate(0,-50%);opacity:1;pointer-events:auto}
@@ -291,8 +291,10 @@ code{font-family:var(--mono)}
 .dtb-grip{cursor:grab;color:var(--t2);display:grid;place-items:center;width:24px;height:28px;border-radius:8px;touch-action:none}
 .dtb-grip:hover{background:var(--fill);color:#fff}
 .dtb-grip:active{cursor:grabbing}
-.dtb-l,.dtb-c,.dtb-r{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.dtb-l,.dtb-c,.dtb-r{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;flex:none}
 .dtb-c{flex:1;min-width:0;justify-content:center}
+.dtb .gp.bt{white-space:nowrap;height:30px;padding:0 10px;font-size:11.5px}
+.dtb .gp.bt.on{background:var(--ac);color:var(--on);border-color:transparent}
 .dtb .ib{width:32px;height:32px;color:#fff}
 .dtb .ib:before,.dtb .ib:after{display:none}
 .dtb .btn{height:30px;padding:0 11px;font-size:11.5px}
@@ -671,3 +673,16 @@ html[data-ios-pwa].fs .fr.live{padding-top:0!important}
 .touch .chp i{min-width:48px;line-height:40px}
 .touch .dtb .gp.ib,.touch .dtb .gp.bt{height:34px;min-width:34px}
 .touch .dtb-nub{height:34px;padding:0 13px}
+
+/* Smooth view, workspace, and modal transitions (fast yet fluid) */
+@keyframes rdxViewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes rdxModalIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+.in>div{animation:rdxViewIn .2s cubic-bezier(.22,1,.36,1) both}
+.wk{opacity:0;transition:opacity .2s ease}
+.wk.on{opacity:1}
+.ovl{transition:opacity .2s ease}
+.dlg{animation:rdxModalIn .2s cubic-bezier(.22,1,.36,1) both}
+
+/* Terminal selection box & crisp row rendering */
+.tm-sel-box{position:absolute;pointer-events:none;background:rgba(77,141,255,.36);border:1px solid rgba(110,168,255,.65);border-radius:3px}
+.tmw .xterm-rows>div{contain:layout style}

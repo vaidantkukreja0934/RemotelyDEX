@@ -758,10 +758,10 @@ class RemoteDesk {
           <span class="gp st rs"></span>
         </div>
         <div class="dtb-c">
-          <span class="gp bt" style="height:30px;padding:0 10px;font-size:11.5px" ${A('rdqual')} title="Cycle quality">${esc(P.qual)}</span>
-          <span class="gp bt" style="height:30px;padding:0 10px;font-size:11.5px" ${A('rdpad')} title="Toggle touch mode">${P.pad === 'pad' ? 'Touchpad' : 'Direct'}</span>
-          <span class="gp bt" style="height:30px;padding:0 10px;font-size:11.5px" ${A('rdzoom')} title="Fit / Zoom">${this.z === 1 ? 'Fit' : this.z + '×'}</span>
-          <span class="gp bt" style="height:30px;padding:0 10px;font-size:11.5px" ${A('rdvo')} title="View-only mode">${S.viewOnly ? 'View-only' : 'Control'}</span>
+          <span class="gp bt" ${A('rdqual')} title="Cycle stream quality">Q: ${esc(P.qual[0].toUpperCase() + P.qual.slice(1))}</span>
+          <span class="gp bt${P.pad === 'pad' ? ' on' : ''}" ${A('rdpad')} title="Switch between Touchpad and Direct touch">${P.pad === 'pad' ? 'Mode: Pad' : 'Mode: Direct'}</span>
+          <span class="gp bt${this.z !== 1 ? ' on' : ''}" ${A('rdzoom')} title="Cycle zoom level">${this.z === 1 ? 'Zoom: Fit' : 'Zoom: ' + this.z + '×'}</span>
+          <span class="gp bt${S.viewOnly ? ' on' : ''}" ${A('rdvo')} title="Toggle input control vs View-only">${S.viewOnly ? 'View Only' : 'Input: On'}</span>
         </div>
         <div class="dtb-r">
           <div class="gp ib" title="Virtual keys" ${A('rdkeys')}>${ico('kbd')}</div>
@@ -973,10 +973,11 @@ class RemoteDesk {
   }
   syncToolbar() {
     if (!this.root) return;
-    const q = $('[data-a="rdqual"]', this.root); if (q) q.textContent = P.qual;
-    const p = $('[data-a="rdpad"]', this.root); if (p) p.textContent = P.pad === 'pad' ? 'Touchpad' : 'Direct';
-    const z = $('[data-a="rdzoom"]', this.root); if (z) z.textContent = this.z === 1 ? 'Fit' : this.z + '×';
-    const vo = $('[data-a="rdvo"]', this.root); if (vo) vo.textContent = S.viewOnly ? 'View-only' : 'Control';
+    const ql = P.qual ? P.qual[0].toUpperCase() + P.qual.slice(1) : 'Balanced';
+    const q = $('[data-a="rdqual"]', this.root); if (q) q.textContent = 'Q: ' + ql;
+    const p = $('[data-a="rdpad"]', this.root); if (p) { p.textContent = P.pad === 'pad' ? 'Mode: Pad' : 'Mode: Direct'; p.classList.toggle('on', P.pad === 'pad'); }
+    const z = $('[data-a="rdzoom"]', this.root); if (z) { z.textContent = this.z === 1 ? 'Zoom: Fit' : 'Zoom: ' + this.z + '×'; z.classList.toggle('on', this.z !== 1); }
+    const vo = $('[data-a="rdvo"]', this.root); if (vo) { vo.textContent = S.viewOnly ? 'View Only' : 'Input: On'; vo.classList.toggle('on', !!S.viewOnly); }
   }
   _armConnTimeout(g) {
     clearTimeout(this._connT);
@@ -1218,29 +1219,66 @@ function bindTerminalStageUX(stage) {
   }, { passive: false });
   stage.addEventListener('touchend', e => { if (e.touches.length < 2) t2 = null; }, { passive: true });
 
-  // Universal touch + mouse text selection overlay when Select mode is ON
+  // Prevent mouse-drag inside terminal from popping up iPadOS soft keyboard
+  let mDrag = null;
+  stage.addEventListener('mousedown', e => {
+    if (S.tmSelect || e.button !== 0) return;
+    mDrag = { x: e.clientX, y: e.clientY, moved: 0 };
+  });
+  window.addEventListener('mousemove', e => {
+    if (!mDrag) return;
+    mDrag.moved += Math.abs(e.clientX - mDrag.x) + Math.abs(e.clientY - mDrag.y);
+    mDrag.x = e.clientX; mDrag.y = e.clientY;
+    if (mDrag.moved > 6 && touch()) {
+      try { TERM_INST[S.tab]?.term?.textarea?.blur(); } catch {}
+    }
+  });
+  window.addEventListener('mouseup', () => {
+    if (mDrag && mDrag.moved > 6 && touch()) {
+      setTimeout(() => { try { TERM_INST[S.tab]?.term?.textarea?.blur(); } catch {} }, 10);
+    }
+    mDrag = null;
+  });
+
+  // Universal touch + mouse rectangular selection overlay when Select mode is ON
   if (ovl) {
     let sel = null;
+    const ensureBox = () => {
+      let bx = ovl.querySelector('.tm-sel-box');
+      if (!bx) { bx = document.createElement('div'); bx.className = 'tm-sel-box'; ovl.appendChild(bx); }
+      return bx;
+    };
     const cellAt = (inst, cx, cy) => {
       const scr = inst.el.querySelector('.xterm-screen');
       if (!scr) return null;
       const r = scr.getBoundingClientRect();
+      const sr = stage.getBoundingClientRect();
       const cw = r.width / Math.max(1, inst.term.cols);
       const ch = r.height / Math.max(1, inst.term.rows);
       const col = clamp(Math.floor((cx - r.left) / cw), 0, inst.term.cols - 1);
       const vrow = clamp(Math.floor((cy - r.top) / ch), 0, inst.term.rows - 1);
       const absRow = (inst.term.buffer?.active?.viewportY || 0) + vrow;
-      return { col, absRow, r };
+      return { col, vrow, absRow, r, sr, cw, ch };
     };
     const applySel = (inst, a, b) => {
-      const cols = inst.term.cols;
-      const o1 = a.absRow * cols + a.col;
-      const o2 = b.absRow * cols + b.col;
-      const lo = Math.min(o1, o2), hi = Math.max(o1, o2);
-      const startRow = Math.floor(lo / cols);
-      const startCol = lo % cols;
-      const length = Math.max(1, hi - lo + 1);
-      inst.term.select(startCol, startRow, length);
+      const c1 = Math.min(a.col, b.col), c2 = Math.max(a.col, b.col);
+      const r1 = Math.min(a.absRow, b.absRow), r2 = Math.max(a.absRow, b.absRow);
+      const vr1 = Math.min(a.vrow, b.vrow), vr2 = Math.max(a.vrow, b.vrow);
+      const bx = ensureBox();
+      bx.style.left = ((a.r.left - a.sr.left) + c1 * a.cw) + 'px';
+      bx.style.top = ((a.r.top - a.sr.top) + vr1 * a.ch) + 'px';
+      bx.style.width = Math.max(a.cw, (c2 - c1 + 1) * a.cw) + 'px';
+      bx.style.height = Math.max(a.ch, (vr2 - vr1 + 1) * a.ch) + 'px';
+      bx.style.display = 'block';
+      const buf = inst.term.buffer?.active;
+      const lines = [];
+      if (buf) {
+        for (let row = r1; row <= r2; row++) {
+          const line = buf.getLine(row);
+          if (line) lines.push(line.translateToString(true, c1, c2 + 1).replace(/\s+$/, ''));
+        }
+      }
+      S.tmSelText = lines.join('\n').trimEnd();
     };
     const startAt = (cx, cy) => {
       const inst = S.tab && TERM_INST[S.tab];
@@ -1378,7 +1416,10 @@ async function renderTerminal(root) {
     stage.appendChild(st);
     const light = eff() === 'lt' && P.tbg === 's';
     const term = new Terminal({
-      fontSize: P.fs,
+      fontFamily: "'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace",
+      fontSize: Math.round(P.fs || 13),
+      lineHeight: 1.05,
+      letterSpacing: 0,
       cursorStyle: P.cur === 'l' ? 'bar' : 'block',
       smoothScrollDuration: 0,
       scrollSensitivity: 1,
@@ -2434,14 +2475,19 @@ document.addEventListener('click', async e => {
     $('#tm-sel-btn')?.classList.toggle('on', S.tmSelect);
     $('.tm-stage')?.classList.toggle('sel-on', S.tmSelect);
     if (S.tmSelect) {
+      S.tmSelText = '';
+      const bx = $('#tm-sel-ovl .tm-sel-box'); if (bx) bx.style.display = 'none';
       try { TERM_INST[S.tab]?.term?.textarea?.blur(); } catch {}
-      toast('Select mode: drag to highlight, then tap Copy');
+      toast('Select mode: drag box over text, then tap Copy');
+    } else {
+      S.tmSelText = '';
+      const bx = $('#tm-sel-ovl .tm-sel-box'); if (bx) bx.style.display = 'none';
     }
     return;
   }
   if (a === 'tmcopy') {
     const inst = S.tab && TERM_INST[S.tab];
-    const txt = inst?.term?.getSelection?.() || '';
+    const txt = (S.tmSelect && S.tmSelText) ? S.tmSelText : (inst?.term?.getSelection?.() || S.tmSelText || '');
     if (!txt) { toast('Select text first (tap Select then drag)'); return; }
     try {
       await navigator.clipboard.writeText(txt);
