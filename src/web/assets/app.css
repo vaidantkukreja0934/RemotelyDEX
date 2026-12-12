@@ -321,7 +321,7 @@ html.fs .ct,html.fs .wk{border-radius:0!important}
 html.fs .ct:before,html.fs .ct:after{display:none}
 
 /* Terminal */
-.tmtop{display:flex;align-items:center;gap:8px;padding:12px 14px 8px;flex:none;position:relative;z-index:3}
+.tmtop{display:flex;align-items:center;gap:8px;padding:12px 14px 8px;flex:none;position:relative;z-index:3;flex-wrap:wrap}
 .tabsw{display:flex;gap:6px;align-items:center;overflow:auto;scrollbar-width:none;flex:1;min-width:0}
 .tabsw::-webkit-scrollbar{display:none}
 .tabsw .tb{flex:none;display:flex;align-items:center;gap:7px;height:32px;padding:0 8px 0 13px;border-radius:calc(11px*var(--r));background:var(--g2);border:1px solid var(--sep);color:var(--t2);font:500 12px var(--ui);cursor:pointer;white-space:nowrap}
@@ -329,15 +329,21 @@ html.fs .ct:before,html.fs .ct:after{display:none}
 .tabsw .tb u{width:20px;height:20px;border-radius:7px;display:grid;place-items:center;text-decoration:none;opacity:.6}
 .tabsw .tb u:hover{background:var(--fill);opacity:1}
 .tabsw .tb u svg{width:12px;height:12px;stroke-width:2.4}
-.tm-stage{position:relative;flex:1;min-height:0}
+.tm-tools{display:flex;align-items:center;gap:6px;flex:none;flex-wrap:wrap}
+.tm-tools .gp.bt.on{background:var(--ac);color:var(--on);border-color:transparent}
+.tm-stage{position:relative;flex:1;min-height:0;touch-action:pan-y}
+.tm-stage.sel-on{touch-action:none}
+.tm-sel-ovl{position:absolute;inset:0;z-index:5;display:none;cursor:text;touch-action:none;-webkit-user-select:none;user-select:none}
+.tm-stage.sel-on .tm-sel-ovl{display:block}
 .tmw{position:absolute;inset:0;padding:12px 14px;display:none;background:var(--trm);overflow:hidden}
 .tmw.on{display:block}
 .tmw.sol{background:#05080c}
 .fr.lt .tmw.sol{background:#fbfcfe}
 .tmw .xterm{height:100%}
-.tmw .xterm-viewport{background:transparent!important}
+.tmw .xterm-viewport{background:transparent!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .tkeys{display:none;padding:6px 12px 8px;flex:none;background:var(--glass);border-top:1px solid var(--sep)}
 .touch #w-tm .tkeys{display:flex}
+html.fs .tmtop{padding-top:max(10px,env(safe-area-inset-top,10px))}
 
 /* Auth Card */
 .auth{position:absolute;inset:0;display:grid;place-items:center;padding:20px;z-index:5;overflow:auto}
@@ -647,3 +653,15 @@ html[data-ios-pwa].fs .fr.live{padding-top:0!important}
 .rd-kbar-tog:hover{opacity:1}
 .wk.kbar-open .stage{height:calc(100% - 46px - env(safe-area-inset-bottom))}
 [data-ios-pwa="1"] .mtop,[data-ios-pwa="1"] .mhd,[data-ios-pwa="1"] #main-hd{backdrop-filter:none;-webkit-backdrop-filter:none}
+
+/* Touch-friendly tap targets & zero tap-highlight flash */
+.fr button,.fr .gp,.fr .ni,.fr .usr,.fr .tb,.fr .chp i,.fr .cats div,.fr .qb,.fr .lr,.fr .seg button{
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+}
+.touch .ni,.touch .cats div,.touch .btn{min-height:40px}
+.touch .tb{height:36px}
+.touch .gp.ib{width:36px;height:36px}
+.touch .gp.bt{height:36px;padding:0 12px}
+.touch .chp i{min-width:48px;line-height:40px}
+.touch .dtb .gp.ib,.touch .dtb .gp.bt{height:34px;min-width:34px}
+.touch .dtb-nub{height:34px;padding:0 13px}

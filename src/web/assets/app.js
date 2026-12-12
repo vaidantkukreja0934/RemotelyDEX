@@ -109,7 +109,7 @@ const S = {
   mfa: { enabled: false, backup_codes_remaining: 0, setup: null, backupCodes: null },
   checkup: null, viewOnly: false, monitors: [], activeMon: localStorage.getItem('rdx.mon') || '',
   passkeys: [], shortcuts: [], shortcutSuggestions: [], monitors: [],
-  dlg: null, off: false, mfaTicket: '', loginUser: '', loginPass: '', mods: { ctrl: 0, alt: 0, shift: 0, sup: 0 },
+  dlg: null, off: false, mfaTicket: '', loginUser: '', loginPass: '', tmSelect: false, mods: { ctrl: 0, alt: 0, shift: 0, sup: 0 },
   msg: '', sc: false, sbOpen: false, tbExp: false,
 };
 
@@ -719,22 +719,27 @@ class Pad {
         this.place(); this.fire('mousemove', this.drag ? 1 : 0);
       } else if (e.touches.length === 2) {
         const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-        const dx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - st.x;
-        const dy = (e.touches[0].clientY + e.touches[1].clientY) / 2 - st.y;
-        st.x += dx; st.y += dy; st.moved += Math.abs(dy) + Math.abs(dx); st.two = true;
-        if (st.dist && Math.abs(dist - st.dist) > 28) {
-          const nextZ = dist > st.dist ? clamp(this.r.z + 1, 1, 3) : clamp(this.r.z - 1, 1, 3);
+        const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        const dx = mx - st.x, dy = my - st.y;
+        st.x = mx; st.y = my; st.moved += Math.abs(dy) + Math.abs(dx); st.two = true;
+        if (st.dist && Math.abs(dist - st.dist) > 42) {
+          const step = dist > st.dist ? 0.5 : -0.5;
+          const nextZ = clamp(Math.round((this.r.z + step) * 2) / 2, 1, 3);
           st.dist = dist;
           if (nextZ !== this.r.z) this.r.setZoom(nextZ);
-        } else if (dx || dy) {
-          this.wheel(-dy * 3, dx * 3);
+        } else if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+          this.wheel(-dy * 2.4, -dx * 2.4);
         }
       }
     }, { passive: false });
     el.addEventListener('touchend', e => {
       e.preventDefault(); if (!st) return; const now = Date.now();
       if (this.drag) { this.fire('mouseup', 0, 0); this.drag = false; st = null; lpCancel(); return; }
-      if (st.moved < 8 && now - st.t0 < 260 && !st.lp) { if (st.two) { this.ripple(); this.click(2); } else { this.click(0); this.lastUp = now; } }
+      if (st.moved < 16 && now - st.t0 < 320 && !st.lp) {
+        if (st.two) { this.ripple(); this.click(2); }
+        else { this.ripple(); this.click(0); this.lastUp = now; }
+      }
       lpCancel(); if (e.touches.length === 0) st = null;
     }, { passive: false });
   }
@@ -772,7 +777,7 @@ class RemoteDesk {
       <div class="dtb-keys${P.kbarOpen ? ' on' : ''}" id="dtb-keys"><div class="chp">${['Esc', 'Tab', 'Ctrl', 'Alt', 'Super', 'Del'].map(k => `<i ${A('rk', k)}>${k}</i>`).join('')}<i ${A('rkb')}>Keyboard</i></div></div>`;
     this.mount = $('.mount', root); this.ovl = $('.ovl', root); this.stage = $('.stage', root);
     this.dtb = $('#dtb', root); this.nub = $('#dtb-nub', root); this.dtbKeys = $('#dtb-keys', root);
-    this.pad = new Pad(this);
+    this.pad = new Pad(this); this._bindDirectTouch();
     new ResizeObserver(() => { if (this.state === 'connected') this.pad.sync(); }).observe(this.stage);
     this.stage.addEventListener('mousemove', e => {
       if (this.state !== 'connected' && this.state !== 'connecting') return;
@@ -862,6 +867,109 @@ class RemoteDesk {
     } else {
       this.setState('error', msg || 'The connection was lost.');
     }
+  }
+  _bindDirectTouch() {
+    let st = null, lp = null;
+    const lpCancel = () => { if (lp) { clearTimeout(lp); lp = null; } };
+    const isDirect = () => touch() && P.pad !== 'pad' && this.state === 'connected' && S.view === 'rd';
+    const canvasAt = (cx, cy) => {
+      const c = this.mount.querySelector('canvas');
+      if (!c) return null;
+      const r = c.getBoundingClientRect();
+      return { c, x: clamp(cx, r.left, r.right - 1), y: clamp(cy, r.top, r.bottom - 1), r };
+    };
+    const fire = (type, cx, cy, buttons = 0, button = 0) => {
+      const hit = canvasAt(cx, cy);
+      if (hit) hit.c.dispatchEvent(new MouseEvent(type, { clientX: hit.x, clientY: hit.y, button, buttons, bubbles: true, cancelable: true, view: window }));
+    };
+    const rippleAt = (cx, cy) => {
+      if (!this.pad?.ring) return;
+      const s = this.stage.getBoundingClientRect();
+      this.pad.ring.style.left = (cx - s.left) + 'px';
+      this.pad.ring.style.top = (cy - s.top) + 'px';
+      this.pad.ring.classList.add('on');
+      clearTimeout(this.pad.ringT);
+      this.pad.ringT = setTimeout(() => this.pad.ring.classList.remove('on'), 280);
+    };
+    this.mount.addEventListener('touchstart', e => {
+      if (!isDirect()) return;
+      e.preventDefault();
+      const now = Date.now();
+      if (e.touches.length === 1) {
+        const t = e.touches[0];
+        st = { n: 1, x: t.clientX, y: t.clientY, x0: t.clientX, y0: t.clientY, t0: now, moved: 0, down: false, lp: false, two: false };
+        lp = setTimeout(() => {
+          if (st && st.n === 1 && !st.two && st.moved < 14) {
+            st.lp = true;
+            rippleAt(st.x, st.y);
+            fire('mousemove', st.x, st.y, 0, 0);
+            fire('mousedown', st.x, st.y, 2, 2);
+            fire('mouseup', st.x, st.y, 0, 2);
+          }
+        }, 440);
+      } else if (e.touches.length === 2) {
+        lpCancel();
+        if (st?.down) { fire('mouseup', st.x, st.y, 0, 0); st.down = false; }
+        const dist0 = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        st = { n: 2, x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2, dist: dist0, t0: now, moved: 0, two: true };
+      }
+    }, { passive: false });
+    this.mount.addEventListener('touchmove', e => {
+      if (!isDirect() || !st) return;
+      e.preventDefault();
+      if (e.touches.length === 1 && !st.two) {
+        const t = e.touches[0];
+        const dx = t.clientX - st.x, dy = t.clientY - st.y;
+        st.x = t.clientX; st.y = t.clientY;
+        st.moved += Math.abs(dx) + Math.abs(dy);
+        if (st.moved > 12) {
+          lpCancel();
+          if (!st.down && !st.lp) {
+            st.down = true;
+            fire('mousemove', st.x0, st.y0, 0, 0);
+            fire('mousedown', st.x0, st.y0, 1, 0);
+          }
+          if (st.down) fire('mousemove', st.x, st.y, 1, 0);
+        }
+      } else if (e.touches.length === 2) {
+        const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        const dx = mx - st.x, dy = my - st.y;
+        st.x = mx; st.y = my; st.moved += Math.abs(dx) + Math.abs(dy); st.two = true;
+        if (st.dist && Math.abs(dist - st.dist) > 42) {
+          const step = dist > st.dist ? 0.5 : -0.5;
+          const nextZ = clamp(Math.round((this.z + step) * 2) / 2, 1, 3);
+          st.dist = dist;
+          if (nextZ !== this.z) this.setZoom(nextZ);
+        } else if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+          const hit = canvasAt(mx, my);
+          if (hit) hit.c.dispatchEvent(new WheelEvent('wheel', { clientX: hit.x, clientY: hit.y, deltaX: -dx * 2.4, deltaY: -dy * 2.4, deltaMode: 0, bubbles: true, cancelable: true }));
+        }
+      }
+    }, { passive: false });
+    this.mount.addEventListener('touchend', e => {
+      if (!isDirect() || !st) return;
+      e.preventDefault();
+      lpCancel();
+      const now = Date.now();
+      if (st.down) {
+        fire('mouseup', st.x, st.y, 0, 0);
+      } else if (!st.lp && st.moved < 16 && now - st.t0 < 320) {
+        if (st.two) {
+          rippleAt(st.x, st.y);
+          fire('mousemove', st.x, st.y, 0, 0);
+          fire('mousedown', st.x, st.y, 2, 2);
+          fire('mouseup', st.x, st.y, 0, 2);
+        } else {
+          rippleAt(st.x, st.y);
+          fire('mousemove', st.x, st.y, 0, 0);
+          fire('mousedown', st.x, st.y, 1, 0);
+          fire('mouseup', st.x, st.y, 0, 0);
+        }
+      }
+      if (e.touches.length === 0) st = null;
+    }, { passive: false });
   }
   syncToolbar() {
     if (!this.root) return;
@@ -1059,6 +1167,125 @@ function disposeTermInst(tid) {
   try { inst.el?.remove?.(); } catch {}
   delete TERM_INST[tid];
 }
+function bindTerminalStageUX(stage) {
+  if (!stage || stage._uxBound) return;
+  stage._uxBound = true;
+  const ovl = $('#tm-sel-ovl', stage);
+  let tState = null;
+
+  // Touch swipe scroll (normal buffer AND alternate-screen TUIs like OpenCode)
+  stage.addEventListener('touchstart', e => {
+    if (S.tmSelect || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    tState = { y: t.clientY, acc: 0, moved: 0 };
+  }, { passive: true });
+  stage.addEventListener('touchmove', e => {
+    if (S.tmSelect || !tState || e.touches.length !== 1) return;
+    const inst = S.tab && TERM_INST[S.tab];
+    if (!inst) return;
+    const t = e.touches[0];
+    const dy = tState.y - t.clientY;
+    tState.y = t.clientY;
+    tState.moved += Math.abs(dy);
+    if (tState.moved > 8) {
+      e.preventDefault();
+      try { inst.term.textarea?.blur(); } catch {}
+      const scr = inst.el.querySelector('.xterm-screen');
+      const lineH = Math.max(12, ((scr?.getBoundingClientRect().height || 360) / Math.max(1, inst.term.rows)));
+      tState.acc += dy;
+      const lines = Math.trunc(tState.acc / lineH);
+      if (lines !== 0) {
+        tState.acc -= lines * lineH;
+        if (inst.term.buffer?.active?.type === 'alternate') {
+          const btn = lines > 0 ? 65 : 64;
+          const col = Math.max(1, Math.floor(inst.term.cols / 2));
+          const row = Math.max(1, Math.floor(inst.term.rows / 2));
+          const seq = `\x1b[<${btn};${col};${row}M`.repeat(Math.min(6, Math.abs(lines)));
+          if (inst.ws?.readyState === 1) inst.ws.send(new TextEncoder().encode(seq));
+        } else {
+          inst.term.scrollLines(lines);
+        }
+      }
+    }
+  }, { passive: false });
+  stage.addEventListener('touchend', () => { tState = null; }, { passive: true });
+
+  // Universal touch + mouse selection overlay when Select mode is ON
+  if (ovl) {
+    let sel = null;
+    const cellAt = (inst, cx, cy) => {
+      const scr = inst.el.querySelector('.xterm-screen');
+      if (!scr) return null;
+      const r = scr.getBoundingClientRect();
+      const cw = r.width / Math.max(1, inst.term.cols);
+      const ch = r.height / Math.max(1, inst.term.rows);
+      const col = clamp(Math.floor((cx - r.left) / cw), 0, inst.term.cols - 1);
+      const vrow = clamp(Math.floor((cy - r.top) / ch), 0, inst.term.rows - 1);
+      const absRow = (inst.term.buffer?.active?.viewportY || 0) + vrow;
+      return { col, absRow, r };
+    };
+    const applySel = (inst, a, b) => {
+      const cols = inst.term.cols;
+      const o1 = a.absRow * cols + a.col;
+      const o2 = b.absRow * cols + b.col;
+      const lo = Math.min(o1, o2), hi = Math.max(o1, o2);
+      const startRow = Math.floor(lo / cols);
+      const startCol = lo % cols;
+      const length = Math.max(1, hi - lo + 1);
+      inst.term.select(startCol, startRow, length);
+    };
+    ovl.addEventListener('pointerdown', e => {
+      const inst = S.tab && TERM_INST[S.tab];
+      if (!inst) return;
+      e.preventDefault();
+      try { inst.term.textarea?.blur(); } catch {}
+      try { ovl.setPointerCapture(e.pointerId); } catch {}
+      const pt = cellAt(inst, e.clientX, e.clientY);
+      if (!pt) return;
+      sel = { start: pt, pid: e.pointerId };
+      applySel(inst, pt, pt);
+    });
+    ovl.addEventListener('pointermove', e => {
+      if (!sel || e.pointerId !== sel.pid) return;
+      const inst = S.tab && TERM_INST[S.tab];
+      if (!inst) return;
+      e.preventDefault();
+      const pt = cellAt(inst, e.clientX, e.clientY);
+      if (!pt) return;
+      if (e.clientY < pt.r.top + 12) inst.term.scrollLines(-1);
+      else if (e.clientY > pt.r.bottom - 12) inst.term.scrollLines(1);
+      const cur = cellAt(inst, e.clientX, e.clientY) || pt;
+      applySel(inst, sel.start, cur);
+    });
+    const endSel = e => {
+      if (!sel || e.pointerId !== sel.pid) return;
+      try { ovl.releasePointerCapture(e.pointerId); } catch {}
+      sel = null;
+    };
+    ovl.addEventListener('pointerup', endSel);
+    ovl.addEventListener('pointercancel', endSel);
+  }
+}
+
+async function toggleAppFullscreen() {
+  const isFs = !!document.fullscreenElement || document.documentElement.classList.contains('fs');
+  if (isFs) {
+    document.documentElement.classList.remove('fs');
+    try { if (document.fullscreenElement) await document.exitFullscreen?.(); } catch {}
+  } else if (document.documentElement.requestFullscreen) {
+    try { await document.documentElement.requestFullscreen(); } catch {}
+    document.documentElement.classList.add('fs');
+  } else {
+    document.documentElement.classList.add('fs');
+  }
+  setTimeout(() => {
+    if (RD_INST) RD_INST.pad.sync();
+    if (S.tab && TERM_INST[S.tab]) { try { TERM_INST[S.tab].fit.fit(); } catch {} }
+    window.dispatchEvent(new Event('resize'));
+  }, 120);
+  setTimeout(() => window.dispatchEvent(new Event('resize')), 280);
+}
+
 async function renderTerminal(root) {
   const seq = ++_termRenderSeq;
   if (!S.terms.length) {
@@ -1076,13 +1303,23 @@ async function renderTerminal(root) {
     root.innerHTML = `<div class="tmtop">
       ${mob() ? `<div class="gp ib" title="Back to Overview" ${A('go', 'ov')}>${ico('back')}</div>` : ''}
       <div class="tabsw"></div>
+      <div class="tm-tools">
+        <span class="gp bt${S.tmSelect ? ' on' : ''}" id="tm-sel-btn" title="Toggle touch/mouse text selection" ${A('tmselect')}>${ico('ptr')}Select</span>
+        <span class="gp bt" id="tm-copy-btn" title="Copy selected text" ${A('tmcopy')}>${ico('clip')}Copy</span>
+        <span class="gp ib" title="Paste clipboard" ${A('tmpaste')}>${ico('paste')}</span>
+        <span class="gp ib" title="Toggle keyboard" ${A('tmkeyb')}>${ico('kbd')}</span>
+        <span class="gp ib" title="Fullscreen" ${A('tmfs')}>${ico('full')}</span>
+      </div>
     </div>
-    <div class="tm-stage"></div>
-    <div class="tkeys"><div class="chp">${['Esc', 'Tab', 'Ctrl', 'Alt', 'Up', 'Down', 'Left', 'Right'].map(k => `<i ${A('tkey', k)}>${k}</i>`).join('')}</div></div>`;
+    <div class="tm-stage${S.tmSelect ? ' sel-on' : ''}"><div class="tm-sel-ovl" id="tm-sel-ovl"></div></div>
+    <div class="tkeys"><div class="chp">${['Esc', 'Tab', 'Ctrl', 'Alt', 'Ctrl+C', 'PgUp', 'PgDn', 'Up', 'Down', 'Left', 'Right'].map(k => `<i ${A('tkey', k)}>${k}</i>`).join('')}</div></div>`;
+    bindTerminalStageUX($('.tm-stage', root));
   } else {
     const backBtn = $('.tmtop [data-a="go"]', root);
     if (mob() && !backBtn) $('.tmtop', root)?.insertAdjacentHTML('afterbegin', `<div class="gp ib" title="Back to Overview" ${A('go', 'ov')}>${ico('back')}</div>`);
     if (!mob() && backBtn) backBtn.remove();
+    $('#tm-sel-btn', root)?.classList.toggle('on', !!S.tmSelect);
+    $('.tm-stage', root)?.classList.toggle('sel-on', !!S.tmSelect);
   }
 
   const tabsw = $('.tabsw', root);
@@ -1143,7 +1380,7 @@ async function renderTerminal(root) {
   requestAnimationFrame(() => {
     const cur = TERM_INST[S.tab];
     if (cur && cur.el.classList.contains('on')) {
-      try { cur.fit.fit(); cur.term.focus(); } catch {}
+      try { cur.fit.fit(); if (!touch()) cur.term.focus(); } catch {}
     }
   });
 }
@@ -1718,7 +1955,7 @@ document.addEventListener('click', async e => {
     return;
   }
   if (a === 'mob-sb-close') { S.sbOpen = false; applyTheme(); return; }
-  if (a === 'go') { _renderedView = null; if (RD_INST) { if (v !== 'rd' && RD_INST.state === 'connected') { clearTimeout(RD_INST._idleGraceT); RD_INST._idleGraceT = setTimeout(() => { if (S.view !== 'rd' && RD_INST?.state === 'connected') RD_INST.disconnect(); }, 60000); } else if (v === 'rd') { clearTimeout(RD_INST._idleGraceT); } } if (v !== 'rd' && document.documentElement.classList.contains('fs')) { document.documentElement.classList.remove('fs'); try { if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {}); } catch {} } closeDlg(); S.sbOpen = false; hideSbTip(); S.view = v; S.pfp = ''; await loadViewData(v).catch(() => {}); render(); return; }
+  if (a === 'go') { _renderedView = null; if (RD_INST) { if (v !== 'rd' && RD_INST.state === 'connected') { clearTimeout(RD_INST._idleGraceT); RD_INST._idleGraceT = setTimeout(() => { if (S.view !== 'rd' && RD_INST?.state === 'connected') RD_INST.disconnect(); }, 60000); } else if (v === 'rd') { clearTimeout(RD_INST._idleGraceT); } } if (v !== 'rd' && v !== 'tm' && document.documentElement.classList.contains('fs')) { document.documentElement.classList.remove('fs'); try { if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {}); } catch {} } closeDlg(); S.sbOpen = false; hideSbTip(); S.view = v; S.pfp = ''; await loadViewData(v).catch(() => {}); render(); return; }
   if (a === 'hs') { S.hs = v; render(); return; }
   if (a === 'pfc') { S.pfc = v; render(); return; }
   if (a === 'pfp') { _renderedView = null; S.pfp = v; render(); return; }
@@ -2069,19 +2306,8 @@ document.addEventListener('click', async e => {
     toast(`Quality: ${P.qual}`); return;
   }
   if (a === 'rdfull') {
-    const isFs = !!document.fullscreenElement || document.documentElement.classList.contains('fs');
-    if (isFs) {
-      document.documentElement.classList.remove('fs');
-      try { if (document.fullscreenElement) await document.exitFullscreen?.(); } catch {}
-    } else if (document.documentElement.requestFullscreen) {
-      try {
-        await document.documentElement.requestFullscreen();
-      } catch {}
-      document.documentElement.classList.add('fs');
-    } else {
-      document.documentElement.classList.add('fs');
-    }
-    if (RD_INST) { RD_INST.hideToolbar(); setTimeout(() => { RD_INST.pad.sync(); window.dispatchEvent(new Event('resize')); }, 120); setTimeout(() => window.dispatchEvent(new Event('resize')), 280); }
+    await toggleAppFullscreen();
+    if (RD_INST) RD_INST.hideToolbar();
     return;
   }
   if (a === 'rdcancel' && RD_INST) { RD_INST.disconnect(); return; }
@@ -2153,9 +2379,58 @@ document.addEventListener('click', async e => {
     renderTerminal($('#w-tm'));
     return;
   }
+  if (a === 'tmselect') {
+    S.tmSelect = !S.tmSelect;
+    $('#tm-sel-btn')?.classList.toggle('on', S.tmSelect);
+    $('.tm-stage')?.classList.toggle('sel-on', S.tmSelect);
+    if (S.tmSelect) {
+      try { TERM_INST[S.tab]?.term?.textarea?.blur(); } catch {}
+      toast('Select mode: drag to highlight, then tap Copy');
+    }
+    return;
+  }
+  if (a === 'tmcopy') {
+    const inst = S.tab && TERM_INST[S.tab];
+    const txt = inst?.term?.getSelection?.() || '';
+    if (!txt) { toast('Select text first (tap Select then drag)'); return; }
+    try {
+      await navigator.clipboard.writeText(txt);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch {}
+      ta.remove();
+    }
+    toast('Copied to clipboard');
+    return;
+  }
+  if (a === 'tmpaste') {
+    const inst = S.tab && TERM_INST[S.tab];
+    if (!inst || inst.ws?.readyState !== 1) return;
+    try {
+      const txt = await navigator.clipboard.readText();
+      if (txt) inst.ws.send(new TextEncoder().encode(txt));
+    } catch {
+      toast('Clipboard read blocked by browser');
+    }
+    return;
+  }
+  if (a === 'tmkeyb') {
+    const inst = S.tab && TERM_INST[S.tab];
+    if (!inst) return;
+    const ta = inst.term.textarea;
+    if (ta && document.activeElement === ta) { ta.blur(); }
+    else { S.tmSelect = false; $('#tm-sel-btn')?.classList.remove('on'); $('.tm-stage')?.classList.remove('sel-on'); inst.term.focus(); }
+    return;
+  }
+  if (a === 'tmfs') {
+    await toggleAppFullscreen();
+    return;
+  }
   if (a === 'tkey' && S.tab && TERM_INST[S.tab]) {
-    const seq = { Esc: '\x1b', Tab: '\t', Up: '\x1b[A', Down: '\x1b[B', Right: '\x1b[C', Left: '\x1b[D' }[v];
-    if (seq && TERM_INST[S.tab].ws.readyState === 1) TERM_INST[S.tab].ws.send(new TextEncoder().encode(seq));
+    const seq = { Esc: '\x1b', Tab: '\t', 'Ctrl+C': '\x03', PgUp: '\x1b[5~', PgDn: '\x1b[6~', Up: '\x1b[A', Down: '\x1b[B', Right: '\x1b[C', Left: '\x1b[D' }[v];
+    if (seq && TERM_INST[S.tab].ws?.readyState === 1) TERM_INST[S.tab].ws.send(new TextEncoder().encode(seq));
     return;
   }
 });

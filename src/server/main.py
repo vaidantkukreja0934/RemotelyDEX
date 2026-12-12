@@ -1014,14 +1014,19 @@ def _webauthn_rp_id(req: Request) -> Optional[str]:
     return None
 
 
+def _origin_scheme_host(orig: str) -> tuple[str, str]:
+    s, _, hp = orig.strip().rstrip("/").lower().partition("://")
+    return s, (hp.split("/")[0].split(":")[0] if hp else "")
+
+
 def _webauthn_expected_origin(req: Request, rp_id: str) -> str:
     req_orig = (req.headers.get("origin") or "").strip().rstrip("/")
     req_orig_l = req_orig.lower()
-    req_scheme, _, req_hostport = req_orig_l.partition("://")
-    req_host = req_hostport.split("/")[0].split(":")[0] if req_hostport else ""
+    req_scheme, req_host = _origin_scheme_host(req_orig_l)
     if RP_ORIGIN:
         allowed = [o.strip().rstrip("/").lower() for o in RP_ORIGIN.split(",") if o.strip()]
-        if req_orig_l and (req_orig_l in allowed or (req_host == rp_id and f"{req_scheme}://{req_host}" in allowed)):
+        allowed_sh = {_origin_scheme_host(o) for o in allowed}
+        if req_orig_l and (req_orig_l in allowed or (req_host == rp_id and (req_scheme, req_host) in allowed_sh)):
             return req_orig_l
         return allowed[0]
     scheme = "https" if is_https(req) else "http"

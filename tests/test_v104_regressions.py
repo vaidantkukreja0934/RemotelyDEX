@@ -195,6 +195,16 @@ class TestV104Regressions(unittest.TestCase):
                 srv_main._webauthn_expected_origin(evil, "vaidantkukrejapc.taila87b58.ts.net"),
                 "https://vaidantkukrejapc.taila87b58.ts.net",
             )
+        funnel_req = DummyReq({
+            "host": "vaidantkukrejapc.taila87b58.ts.net",
+            "origin": "https://vaidantkukrejapc.taila87b58.ts.net",
+            "x-forwarded-proto": "https",
+        })
+        with patch.object(srv_main, "RP_ORIGIN", "https://vaidantkukrejapc.taila87b58.ts.net:8443"):
+            self.assertEqual(
+                srv_main._webauthn_expected_origin(funnel_req, "vaidantkukrejapc.taila87b58.ts.net"),
+                "https://vaidantkukrejapc.taila87b58.ts.net",
+            )
 
     def test_mfa_login_preserves_credentials_and_single_submit(self):
         app_js = (ROOT / "src" / "web" / "assets" / "app.js").read_text(encoding="utf-8")
@@ -203,6 +213,15 @@ class TestV104Regressions(unittest.TestCase):
         self.assertIn("value=\"${esc(S.loginPass)}\"", app_js)
         self.assertIn("async function runAuthSubmit(a)", app_js)
         self.assertNotIn('type="submit" class="btn big" ${A(', app_js)
+
+    def test_terminal_toolbar_and_touch_controls(self):
+        app_js = (ROOT / "src" / "web" / "assets" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("tm-tools", app_js)
+        self.assertIn("tmselect", app_js)
+        self.assertIn("tmcopy", app_js)
+        self.assertIn("tmfs", app_js)
+        self.assertIn("bindTerminalStageUX", app_js)
+        self.assertIn("_bindDirectTouch", app_js)
 
 
 if __name__ == "__main__":
