@@ -222,6 +222,10 @@ class TestV104Regressions(unittest.TestCase):
         self.assertIn("tmfs", app_js)
         self.assertIn("bindTerminalStageUX", app_js)
         self.assertIn("_bindDirectTouch", app_js)
+        self.assertIn("tmdisc", app_js)
+        self.assertIn("allowTransparency: false", app_js)
+        app_css = (ROOT / "src" / "web" / "assets" / "app.css").read_text(encoding="utf-8")
+        self.assertIn(".ct .gp,.ct .gl,.ct .gc{-webkit-backdrop-filter:none;backdrop-filter:none}", app_css)
 
 
 if __name__ == "__main__":

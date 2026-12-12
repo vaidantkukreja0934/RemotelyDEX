@@ -109,7 +109,7 @@ const S = {
   mfa: { enabled: false, backup_codes_remaining: 0, setup: null, backupCodes: null },
   checkup: null, viewOnly: false, monitors: [], activeMon: localStorage.getItem('rdx.mon') || '',
   passkeys: [], shortcuts: [], shortcutSuggestions: [], monitors: [],
-  dlg: null, off: false, mfaTicket: '', loginUser: '', loginPass: '', tmSelect: false, mods: { ctrl: 0, alt: 0, shift: 0, sup: 0 },
+  dlg: null, off: false, mfaTicket: '', loginUser: '', loginPass: '', tmSelect: false, tmClosed: false, mods: { ctrl: 0, alt: 0, shift: 0, sup: 0 },
   msg: '', sc: false, sbOpen: false, tbExp: false,
 };
 
@@ -1167,50 +1167,58 @@ function disposeTermInst(tid) {
   try { inst.el?.remove?.(); } catch {}
   delete TERM_INST[tid];
 }
+const _termEnc = new TextEncoder();
 function bindTerminalStageUX(stage) {
   if (!stage || stage._uxBound) return;
   stage._uxBound = true;
   const ovl = $('#tm-sel-ovl', stage);
-  let tState = null;
+  let t2 = null;
 
-  // Touch swipe scroll (normal buffer AND alternate-screen TUIs like OpenCode)
+  // 2-finger swipe scroll (normal scrollback AND alternate-screen TUIs like OpenCode)
   stage.addEventListener('touchstart', e => {
-    if (S.tmSelect || e.touches.length !== 1) return;
-    const t = e.touches[0];
-    tState = { y: t.clientY, acc: 0, moved: 0 };
-  }, { passive: true });
-  stage.addEventListener('touchmove', e => {
-    if (S.tmSelect || !tState || e.touches.length !== 1) return;
-    const inst = S.tab && TERM_INST[S.tab];
-    if (!inst) return;
-    const t = e.touches[0];
-    const dy = tState.y - t.clientY;
-    tState.y = t.clientY;
-    tState.moved += Math.abs(dy);
-    if (tState.moved > 8) {
+    if (S.tmSelect) return;
+    if (e.touches.length === 2) {
       e.preventDefault();
+      const my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      t2 = { y: my, acc: 0 };
+    } else {
+      t2 = null;
+    }
+  }, { passive: false });
+  stage.addEventListener('touchmove', e => {
+    if (S.tmSelect) return;
+    if (e.touches.length === 2 && t2) {
+      e.preventDefault();
+      const inst = S.tab && TERM_INST[S.tab];
+      if (!inst) return;
       try { inst.term.textarea?.blur(); } catch {}
+      const my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      const dy = t2.y - my;
+      t2.y = my;
       const scr = inst.el.querySelector('.xterm-screen');
       const lineH = Math.max(12, ((scr?.getBoundingClientRect().height || 360) / Math.max(1, inst.term.rows)));
-      tState.acc += dy;
-      const lines = Math.trunc(tState.acc / lineH);
+      t2.acc += dy;
+      const lines = Math.trunc(t2.acc / lineH);
       if (lines !== 0) {
-        tState.acc -= lines * lineH;
+        t2.acc -= lines * lineH;
         if (inst.term.buffer?.active?.type === 'alternate') {
           const btn = lines > 0 ? 65 : 64;
           const col = Math.max(1, Math.floor(inst.term.cols / 2));
           const row = Math.max(1, Math.floor(inst.term.rows / 2));
           const seq = `\x1b[<${btn};${col};${row}M`.repeat(Math.min(6, Math.abs(lines)));
-          if (inst.ws?.readyState === 1) inst.ws.send(new TextEncoder().encode(seq));
+          if (inst.ws?.readyState === 1) inst.ws.send(_termEnc.encode(seq));
         } else {
           inst.term.scrollLines(lines);
         }
       }
+    } else if (e.touches.length === 1) {
+      // Prevent 1-finger drag on terminal from scrolling the outer website
+      e.preventDefault();
     }
   }, { passive: false });
-  stage.addEventListener('touchend', () => { tState = null; }, { passive: true });
+  stage.addEventListener('touchend', e => { if (e.touches.length < 2) t2 = null; }, { passive: true });
 
-  // Universal touch + mouse selection overlay when Select mode is ON
+  // Universal touch + mouse text selection overlay when Select mode is ON
   if (ovl) {
     let sel = null;
     const cellAt = (inst, cx, cy) => {
@@ -1234,36 +1242,48 @@ function bindTerminalStageUX(stage) {
       const length = Math.max(1, hi - lo + 1);
       inst.term.select(startCol, startRow, length);
     };
-    ovl.addEventListener('pointerdown', e => {
+    const startAt = (cx, cy) => {
       const inst = S.tab && TERM_INST[S.tab];
       if (!inst) return;
-      e.preventDefault();
       try { inst.term.textarea?.blur(); } catch {}
-      try { ovl.setPointerCapture(e.pointerId); } catch {}
-      const pt = cellAt(inst, e.clientX, e.clientY);
+      const pt = cellAt(inst, cx, cy);
       if (!pt) return;
-      sel = { start: pt, pid: e.pointerId };
+      sel = { start: pt };
       applySel(inst, pt, pt);
-    });
-    ovl.addEventListener('pointermove', e => {
-      if (!sel || e.pointerId !== sel.pid) return;
+    };
+    const moveAt = (cx, cy) => {
+      if (!sel) return;
       const inst = S.tab && TERM_INST[S.tab];
       if (!inst) return;
-      e.preventDefault();
-      const pt = cellAt(inst, e.clientX, e.clientY);
+      const pt = cellAt(inst, cx, cy);
       if (!pt) return;
-      if (e.clientY < pt.r.top + 12) inst.term.scrollLines(-1);
-      else if (e.clientY > pt.r.bottom - 12) inst.term.scrollLines(1);
-      const cur = cellAt(inst, e.clientX, e.clientY) || pt;
+      if (cy < pt.r.top + 12) inst.term.scrollLines(-1);
+      else if (cy > pt.r.bottom - 12) inst.term.scrollLines(1);
+      const cur = cellAt(inst, cx, cy) || pt;
       applySel(inst, sel.start, cur);
-    });
-    const endSel = e => {
-      if (!sel || e.pointerId !== sel.pid) return;
-      try { ovl.releasePointerCapture(e.pointerId); } catch {}
-      sel = null;
     };
-    ovl.addEventListener('pointerup', endSel);
-    ovl.addEventListener('pointercancel', endSel);
+    const endAt = () => { sel = null; };
+
+    ovl.addEventListener('touchstart', e => {
+      if (e.touches.length !== 1) return;
+      e.preventDefault();
+      startAt(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: false });
+    ovl.addEventListener('touchmove', e => {
+      if (!sel || e.touches.length !== 1) return;
+      e.preventDefault();
+      moveAt(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: false });
+    ovl.addEventListener('touchend', e => { e.preventDefault(); endAt(); }, { passive: false });
+    ovl.addEventListener('touchcancel', endAt, { passive: true });
+
+    ovl.addEventListener('mousedown', e => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      startAt(e.clientX, e.clientY);
+    });
+    window.addEventListener('mousemove', e => { if (sel) moveAt(e.clientX, e.clientY); });
+    window.addEventListener('mouseup', () => { if (sel) endAt(); });
   }
 }
 
@@ -1291,10 +1311,12 @@ async function renderTerminal(root) {
   if (!S.terms.length) {
     try { S.terms = await api('terminals'); } catch { S.terms = []; }
     if (seq !== _termRenderSeq) return;
-    if (!S.terms.length) {
+    if (!S.terms.length && !S.tmClosed) {
       try { const t = await api('terminals', { method: 'POST', body: {} }); S.terms = [t]; S.tab = t.id; } catch {}
       if (seq !== _termRenderSeq) return;
-    } else if (!S.tab || !S.terms.some(t => t.id === S.tab)) S.tab = S.terms[0].id;
+    } else if (S.terms.length && (!S.tab || !S.terms.some(t => t.id === S.tab))) {
+      S.tab = S.terms[0].id;
+    }
   } else if (!S.tab || !S.terms.some(t => t.id === S.tab)) {
     S.tab = S.terms[0].id;
   }
@@ -1309,9 +1331,10 @@ async function renderTerminal(root) {
         <span class="gp ib" title="Paste clipboard" ${A('tmpaste')}>${ico('paste')}</span>
         <span class="gp ib" title="Toggle keyboard" ${A('tmkeyb')}>${ico('kbd')}</span>
         <span class="gp ib" title="Fullscreen" ${A('tmfs')}>${ico('full')}</span>
+        <button class="btn r" id="tm-disc-btn" style="height:32px;padding:0 12px" title="Close all terminals" ${A('tmdisc')}>Disconnect</button>
       </div>
     </div>
-    <div class="tm-stage${S.tmSelect ? ' sel-on' : ''}"><div class="tm-sel-ovl" id="tm-sel-ovl"></div></div>
+    <div class="tm-stage${S.tmSelect ? ' sel-on' : ''}"><div class="tm-sel-ovl" id="tm-sel-ovl"></div><div class="tm-empty hide" id="tm-empty"><div class="box">${ico('term')}<b>Terminal disconnected</b><p>No shell sessions are running on the host.</p><button class="btn" ${A('tmnew')}>Start terminal</button></div></div></div>
     <div class="tkeys"><div class="chp">${['Esc', 'Tab', 'Ctrl', 'Alt', 'Ctrl+C', 'PgUp', 'PgDn', 'Up', 'Down', 'Left', 'Right'].map(k => `<i ${A('tkey', k)}>${k}</i>`).join('')}</div></div>`;
     bindTerminalStageUX($('.tm-stage', root));
   } else {
@@ -1330,6 +1353,11 @@ async function renderTerminal(root) {
 
   const stage = $('.tm-stage', root);
   if (!stage) return;
+  const emptyEl = $('#tm-empty', stage);
+  const discBtn = $('#tm-disc-btn', root);
+  if (discBtn) discBtn.style.display = S.terms.length ? '' : 'none';
+  if (emptyEl) emptyEl.classList.toggle('hide', S.terms.length > 0);
+
   const openIds = new Set(S.terms.map(t => t.id));
   for (const tid of Object.keys(TERM_INST)) {
     if (!openIds.has(tid)) disposeTermInst(tid);
@@ -1350,9 +1378,18 @@ async function renderTerminal(root) {
     stage.appendChild(st);
     const light = eff() === 'lt' && P.tbg === 's';
     const term = new Terminal({
-      fontSize: P.fs, cursorStyle: P.cur === 'l' ? 'bar' : 'block',
-      theme: { background: 'rgba(0,0,0,0)', foreground: light ? '#1c2430' : '#e6ebf2', cursor: P.ac },
-      allowTransparency: true,
+      fontSize: P.fs,
+      cursorStyle: P.cur === 'l' ? 'bar' : 'block',
+      smoothScrollDuration: 0,
+      scrollSensitivity: 1,
+      fastScrollSensitivity: 3,
+      allowTransparency: false,
+      theme: {
+        background: light ? '#fbfcfe' : '#080b10',
+        foreground: light ? '#1c2430' : '#e6ebf2',
+        cursor: P.ac,
+        selectionBackground: 'rgba(77, 141, 255, 0.42)',
+      },
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
@@ -1368,7 +1405,7 @@ async function renderTerminal(root) {
       const ws = new WebSocket(wsurl(`ws/term/${targetTid}?cols=${term.cols}&rows=${term.rows}&ticket=${encodeURIComponent(tk.ticket)}`));
       ws.binaryType = 'arraybuffer';
       ws.onmessage = ev => { if (ev.data instanceof ArrayBuffer) term.write(new Uint8Array(ev.data)); };
-      term.onData(d => { if (ws.readyState === 1) ws.send(new TextEncoder().encode(d)); });
+      term.onData(d => { if (ws.readyState === 1) ws.send(_termEnc.encode(d)); });
       term.onResize(({ cols, rows }) => { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'resize', cols, rows })); });
       inst.ws = ws;
     } catch {}
@@ -2368,7 +2405,7 @@ document.addEventListener('click', async e => {
 
   /* Terminal tabs & keys */
   if (a === 'tmtab') { S.tab = v; renderTerminal($('#w-tm')); return; }
-  if (a === 'tmnew') { const t = await api('terminals', { method: 'POST', body: {} }); S.terms.push(t); S.tab = t.id; renderTerminal($('#w-tm')); return; }
+  if (a === 'tmnew') { S.tmClosed = false; const t = await api('terminals', { method: 'POST', body: {} }); S.terms.push(t); S.tab = t.id; renderTerminal($('#w-tm')); return; }
   if (a === 'tmdel') {
     e.stopPropagation();
     const idx = S.terms.findIndex(x => x.id === v);
@@ -2376,7 +2413,20 @@ document.addEventListener('click', async e => {
     disposeTermInst(v);
     S.terms = S.terms.filter(x => x.id !== v);
     if (S.tab === v) S.tab = S.terms[Math.min(idx, S.terms.length - 1)]?.id || null;
+    if (!S.terms.length) S.tmClosed = true;
     renderTerminal($('#w-tm'));
+    return;
+  }
+  if (a === 'tmdisc') {
+    const ids = S.terms.map(x => x.id);
+    await Promise.all(ids.map(id => api('terminals/' + id, { method: 'DELETE' }).catch(() => {})));
+    ids.forEach(id => disposeTermInst(id));
+    S.terms = [];
+    S.tab = null;
+    S.tmClosed = true;
+    S.tmSelect = false;
+    renderTerminal($('#w-tm'));
+    toast('Terminal disconnected');
     return;
   }
   if (a === 'tmselect') {
