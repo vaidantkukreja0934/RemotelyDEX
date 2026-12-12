@@ -1480,6 +1480,8 @@ async function renderTerminal(root) {
       scrollSensitivity: 1,
       fastScrollSensitivity: 3,
       allowTransparency: false,
+      customGlyphs: true,
+      rescaleOverlappingGlyphs: true,
       theme: {
         background: light ? '#fbfcfe' : '#080b10',
         foreground: light ? '#1c2430' : '#e6ebf2',

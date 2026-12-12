@@ -227,6 +227,7 @@ class TestV104Regressions(unittest.TestCase):
         self.assertIn("allowTransparency: false", app_js)
         app_css = (ROOT / "src" / "web" / "assets" / "app.css").read_text(encoding="utf-8")
         self.assertIn(".ct .gp,.ct .gl,.ct .gc{-webkit-backdrop-filter:none;backdrop-filter:none}", app_css)
+        self.assertIn("xterm-blk-full", app_css)
 
 
     def test_z_inapp_updater_semver_api_and_ui(self):

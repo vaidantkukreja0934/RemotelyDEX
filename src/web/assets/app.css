@@ -713,3 +713,10 @@ html[data-ios-pwa].fs .fr.live{padding-top:0!important}
 
 .upd-dot{display:inline-block;width:7px;height:7px;border-radius:99px;background:var(--warn);margin-left:auto;flex:0 0 auto;box-shadow:0 0 0 2px color-mix(in srgb,var(--warn) 24%,transparent)}
 .upd-log{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:rgba(0,0,0,.35);border:1px solid var(--sep);font:11.5px/1.45 var(--mono);color:var(--t2);max-height:160px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+
+.tmw .xterm-rows span.xterm-blk:not(.xterm-cursor-block){-webkit-text-fill-color:transparent}
+.tmw .xterm-rows span.xterm-blk-full:not(.xterm-cursor-block){background-image:linear-gradient(currentColor,currentColor)}
+.tmw .xterm-rows span.xterm-blk-top:not(.xterm-cursor-block){background-image:linear-gradient(to bottom,currentColor 50%,transparent 50%)}
+.tmw .xterm-rows span.xterm-blk-bot:not(.xterm-cursor-block){background-image:linear-gradient(to top,currentColor 50%,transparent 50%)}
+.tmw .xterm-rows span.xterm-blk-left:not(.xterm-cursor-block){background-image:linear-gradient(to right,currentColor 50%,transparent 50%)}
+.tmw .xterm-rows span.xterm-blk-right:not(.xterm-cursor-block){background-image:linear-gradient(to left,currentColor 50%,transparent 50%)}

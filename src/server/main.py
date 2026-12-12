@@ -1470,7 +1470,7 @@ STATUS_FILE={json.dumps(str(status_file))}
 LOG_FILE={json.dumps(str(log_file))}
 export RDX_REPO={json.dumps(repo)}
 export RDX_BRANCH={json.dumps(branch)}
-RAW_URL="https://raw.githubusercontent.com/${{RDX_REPO}}/${{RDX_BRANCH}}/install.sh"
+RAW_URL="https://raw.githubusercontent.com/${{RDX_REPO}}/${{RDX_BRANCH}}/install.sh?t=${{started}}"
 if command -v curl >/dev/null 2>&1; then
   curl -fsSL "$RAW_URL" | bash -s -- --upgrade >"$LOG_FILE" 2>&1
   RC=$?
