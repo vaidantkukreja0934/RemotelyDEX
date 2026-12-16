@@ -1,35 +1,54 @@
-# RemotelyDEX v1.0.4 — Architecture Report
+# RemotelyDEX Architecture
 
-## 1. High-Level Architecture
-RemotelyDEX v1.0.4 is a modular, lightweight, browser-first remote computer access platform:
+This document describes the current repository architecture. Features added to `main` after the v1.0.4 tag may not be present in the published v1.0.4 archive.
 
-- **Backend (`src/server/`)**: Modular **FastAPI + Uvicorn (wsproto)** Python application (`config.py`, `db.py`, `security.py`, `webauthn.py`, `e2ee.py`, `monitor.py`, `desktop.py`, `terminal.py`, `public_access.py`, `relay_client.py`, `main.py`).
-- **Database**: Embedded **SQLite** in WAL mode (`remotelydex.db`, `0700` data dir) with additive schema migrations preserving v1 tables (`users`, `sess`, `events`).
-- **Frontend (`src/web/`)**: Zero-build-step ES module SPA (`index.html`, `app.js`, `app.css`, `e2ee.js`, `wall.js`) with vendored **noVNC** and **xterm.js**, plus canonical dark/light SVG & PNG PWA branding.
-- **Authenticated Zero-Trust Relay (`src/relay/relay_server.py`)**: Standalone WebSocket relay + public access portal (`GET /r/{host_id}`, `POST /r/{host_id}/ticket`, `WS /relay/host/{host_id}`, `WS /relay/client/{host_id}`) pairing outbound host tunnels and browser clients by `host_id`, forwarding only opaque E2EE envelopes.
+## 1. High-level architecture
 
-## 2. Two Independent Connection Methods
-1. **Private VPN Access (Unchanged)**: Tailscale / WireGuard / LAN access works independently. `monitor.py` performs read-only interface detection (`tailscale0`, `wg*`, `tun*`) and never modifies VPN configuration.
-2. **Optional Public Access (OFF by Default)**:
-   - Disabled by default (`public_access.enabled = 0`).
-   - Network & CGNAT diagnostics (`public_access.py`) inspect local IPv4, public IPv4/IPv6, RFC 6598 (`100.64.0.0/10`) CGNAT, and incoming port reachability.
-   - **Direct-first, Relay-fallback**: Prefers Direct HTTPS (with optional DuckDNS/Dynu/FreeDNS DDNS + reverse proxy) when reachable; falls back to the **E2EE Relay** when behind CGNAT or closed router NAT.
-   - **Public Relay Portal & Ticket Flow**: Opening `/r/{host_id}` serves the RemotelyDEX relay portal (`e2ee.js` + `app.js`). Submitting valid credentials (`username`, `password`, optional `totp_code`) to `POST /r/{host_id}/ticket` issues a short-lived, single-use, `host_id`-scoped pairing ticket used to open `WS /relay/client/{host_id}`.
-   - A public URL alone never grants access: full authentication is enforced both at ticket issuance and inside the host-side E2EE session (`auth` envelope verified against the host's SQLite user DB).
+RemotelyDEX is a self-hosted, browser-first remote computer control platform.
 
-## 3. End-to-End Encrypted Relay Data Path
+- **Backend (`src/server/`)**: FastAPI and Uvicorn application for authentication, desktop access, terminal sessions, monitoring, diagnostics, settings, and guarded computer actions.
+- **Database**: Embedded SQLite database in WAL mode. The data directory contains account and security-sensitive state and must be backed up and protected.
+- **Frontend (`src/web/`)**: Browser application built from native web assets, with vendored noVNC and xterm.js components.
+- **Optional relay (`src/relay/relay_server.py`)**: Separate WebSocket relay and public access portal. It is optional and disabled by default; it forwards opaque encrypted session envelopes rather than acting as a general-purpose file service.
+
+## 2. Host and client roles
+
+The host runs the RemotelyDEX service on a supported Linux, Windows, or macOS computer. Other devices use a modern browser or install the web app where the browser supports PWA installation.
+
+The host implementation is platform-adapted:
+- Linux remote desktop capture uses an active X11 session and `x11vnc`.
+- Windows and macOS use their native desktop adapters and require an interactive desktop session and applicable OS permissions.
+- Terminal and monitoring behavior is implemented through platform-specific adapters where needed.
+
+Nemo integration belongs to the Desktop experience. RemotelyDEX does not provide a separate standalone Files/file-sharing product or Files API.
+
+## 3. Connection methods
+
+1. **Private LAN/VPN access:** Connect over a trusted local network or private VPN such as Tailscale/WireGuard. RemotelyDEX detects VPN interfaces for status display; it does not configure or manage the VPN.
+2. **Optional public access:** Public access is disabled by default. Depending on deployment configuration, the host may use direct HTTPS behind a reverse proxy or the separately deployed encrypted relay.
+
+A public URL is not an authentication credential. Account authentication and session checks remain required.
+
+## 4. Optional encrypted relay data path
+
+```text
+Browser application
+  <-> browser E2EE adapter (ECDH P-256, HKDF-SHA256, AES-256-GCM)
+  <-> optional relay (opaque encrypted envelope forwarding and ticket checks)
+  <-> host relay client (host identity authentication and E2EE session)
+  <-> host-side desktop/terminal services
 ```
-Browser (noVNC RFB)
-  <-> e2ee.js (WebSocket-compatible E2EE adapter: ECDH P-256 + HKDF-SHA256 + AES-256-GCM)
-  <-> Relay (src/relay/relay_server.py: opaque frame forwarding, host/ticket auth, cross-host isolation)
-  <-> Host RelayClient (src/server/relay_client.py: Ed25519 challenge-response auth + E2EE session)
-  <-> Host Desktop / x11vnc (127.0.0.1:5900, RFB bytes decrypted only on host)
-```
-- `relay_client.py` maintains an outbound tunnel to `/relay/host/{host_id}` whenever Public Access Relay mode is active (`public_access.enabled` + `relay_url`), surviving host/relay disconnects with automatic exponential backoff reconnect.
-- Each browser client establishes an independent `E2EESession` identified by `client_id` and bound to the Ed25519 host signature over `(host_id, client_id, host_eph_pub, client_eph_pub)`.
-- After key confirmation, the browser sends an encrypted `auth` message inside the E2EE channel; the host verifies username, password (`scrypt`), and TOTP before bridging the E2EE tunnel to local `x11vnc` (`127.0.0.1`).
 
-## 4. Remote Desktop Transport Evaluation
-- **Baseline**: `x11vnc` -> local TCP -> FastAPI WebSocket (`/ws/vnc/desktop`) or E2EE Relay Tunnel -> browser **noVNC** (`RFB`).
-- **Why retained over full WebRTC replacement**: On modest X11 hardware (Intel i3-3217U, no dedicated GPU), `x11vnc` + Tight/JPEG encoding provides crisp text, deterministic memory usage, and zero video-encoder CPU spikes, whereas software H.264/VP8 encoding via `aiortc` + `libx264`/`libvpx` consumes significantly more CPU for static desktop text.
-- **Enhancements added**: Quality profiles (`low`, `balanced`, `high`), `xrandr` multi-monitor geometry query, Direct vs. Touchpad touch mode, pinch-zoom & pan, bidirectional clipboard sync, virtual modifier bar, mobile soft keyboard bridge, and `webrtc_available()` capability detection for future optional media tracks.
+The relay is not required for LAN or private VPN connections. Relay setup requires a public URL, TLS termination, and correctly configured allowed origins. Review the [security threat model](SECURITY-THREAT-MODEL.md) before enabling it.
+
+## 5. Runtime and process model
+
+The server uses a single Uvicorn worker because live WebSocket tickets, desktop viewer state, and terminal session objects are maintained in process memory. Do not deploy multiple workers behind a load balancer unless the application is redesigned to share that state safely.
+
+SQLite WAL is used for application state. Protect the complete data directory, including database sidecar files and cryptographic material, when backing up or moving an installation.
+
+## 6. Desktop transport
+
+The browser uses noVNC/RFB for remote desktop interaction. The host adapter provides the platform-specific capture and input path. Quality profiles and touch/trackpad controls tune the browser experience; actual performance depends on host hardware, desktop resolution, encoding, network latency, and browser capabilities.
+
+The project does not currently use WebRTC as its primary desktop transport.
