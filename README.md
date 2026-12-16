@@ -25,7 +25,7 @@
 
 ---
 
-**Jump to:** [Features](#explore-remotelydex) · [Quick start](#quick-start) · [Updates](#updating-safely) · [Architecture](#how-the-pieces-fit-together) · [Documentation](#documentation) · [Testing](#testing) · [Contributing](#help-bugs-and-contributions)
+**Jump to:** [Features](#explore-remotelydex) · [Quick start](#quick-start) · [Updates](#updating-safely) · [Architecture](#how-the-pieces-fit-together) · [Documentation](#documentation) · [Changelog](CHANGELOG.md) · [Testing](#testing) · [Contributing](#help-bugs-and-contributions)
 
 RemotelyDEX gives you a private way to reach and manage your own computer. Open its web interface from another device to use remote desktop, work in terminal sessions, monitor system activity, and access protected computer controls.
 
@@ -211,6 +211,7 @@ The relay is optional. Direct/private access does not require it.
 | [Performance guide](docs/PERFORMANCE-REPORT.md) | Runtime characteristics and quality profiles |
 | [Known limitations](docs/KNOWN-LIMITATIONS.md) | Platform requirements and current constraints |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Common connection, desktop, terminal, and upgrade problems |
+| [Changelog](CHANGELOG.md) | Published release history and unreleased development changes |
 
 ## Testing
 
