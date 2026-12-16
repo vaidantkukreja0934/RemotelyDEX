@@ -1,40 +1,72 @@
 # Changelog
 
+All notable changes to RemotelyDEX are documented here. Release entries describe published versions; the Unreleased section describes changes on `main` that are not part of the v1.0.4 release archive.
+
+## [Unreleased]
+
+### Added
+- In-app GitHub update checking and a one-click upgrade flow in Settings.
+
+### Changed
+- Improved terminal rendering and font alignment for consistent block glyphs.
+- Improved terminal touch interaction, including two-finger scrolling and text selection.
+- Refined remote desktop toolbar layout, responsive controls, and view transitions.
+- Refreshed the GitHub Pages preview and README presentation.
+
+### Fixed
+- Improved WebAuthn challenge handling and compatibility with Tailscale Serve/Funnel origins.
+- Improved MFA login field preservation and proxy-port handling.
+- Enabled the PWA fullscreen fallback.
+- Fixed terminal disconnect handling and several touch/selection interaction regressions.
+- Refreshed branded icons and cache-busting for web assets and installer downloads.
+
+## [1.0.4] - 2026-12-11
+
+### Added
+- Cross-platform host installers and upgrade scripts for Linux, Windows, and macOS.
+- Native Windows and macOS desktop/terminal adapters alongside the Linux implementation.
+- Cross-platform CI coverage for Ubuntu, Windows, and macOS.
+- GitHub Pages interactive preview.
+
+### Changed
+- Improved custom wallpaper URL handling and iPadOS Photo Library image transcoding.
+- Terminal tabs reuse the lowest available number after a tab is closed.
+- Terminal sessions remain active when switching between tabs.
+- Mute/Unmute invalidates cached audio state immediately and updates the UI without a full render.
+- Updated release README, preview, and documentation.
+
+### Fixed
+- Custom wallpaper upload and preview behavior across desktop and mobile browsers.
+
 ## [1.0.3] - 2026-12-11
 
 ### Fixed
-- **Remote Desktop Reliability**: Prevented `render()` from destroying `#w-rd` / `#w-tm` and leaking orphaned `RFB` WebSockets on view switches, window resizes, or toolbar settings changes (`rdqual`, `rdpad`, `rdzoom`, `rdvo`). Added handshake timeout, stale-socket detection on `visibilitychange`, and clean `asyncio.gather` task teardown in `/ws/vnc/desktop`.
-- **Live UI State Synchronization**: Removed the `mainIn.children.length > 0` early-return blocker in `refreshData()`, added monotonic `_refreshSeq` to prevent stale responses from overwriting newer state, returned authoritative `audio` state from `POST /api/action/mute`, and added `syncQuickActions()` so Mute/Unmute and Overview/Monitoring states update immediately without a manual browser refresh.
-- **Custom Wallpaper Upload**: Fixed `r.v` vs `r.ts` mismatch in `PUT /api/wallpaper`, added support for JPEG, PNG, and WebP (both raw body and `multipart/form-data`) with magic-byte validation and atomic `0600` writes, sniffed exact `Content-Type` on `GET /api/wallpaper`, added upload loading state, and persisted `prefs` immediately on upload/remove.
-- **Wallpaper Loading & Visual Glitches**: Replaced `transition: background-image` with `.wpi.ready` opacity reveal, preloaded/decoded custom wallpapers before swapping `--wp` with `_wpTok` race protection, kept `.bgs.wpi` persistent across renders, and applied theme variables at the start of `boot()`.
-
-All notable changes to RemotelyDEX are documented in this file.
+- Remote desktop lifecycle handling when switching views, resizing, or changing toolbar settings.
+- Live UI state synchronization for monitoring and quick actions.
+- Custom wallpaper upload validation, content-type handling, atomic writes, and persistence.
+- Wallpaper loading and visual transition glitches.
 
 ## [1.0.2] - 2026-12-10 (Release Candidate)
 
 ### Added
-- **Cross-Platform OS Adapter Layer (`src/server/os_adapters/`)**: Shared core backend with dedicated native adapters for **Linux** (`linux.py`), **Windows** (`windows.py`), and **macOS** (`macos.py`).
-- **Native Windows & macOS Remote Desktop Bridge (`src/server/rfb_native.py`)**: Pure-Python RFB 3.8 server with DES VNC authentication, Raw/Zlib encoding, and native screen capture/input (Win32 GDI + `mouse_event`/`keybd_event` on Windows; CoreGraphics `CGDisplayCreateImage` + `CGEventPost` on macOS), preserving the existing noVNC, `RfbClientFilter` view-only/idle-lock, approval, and E2EE relay pipeline.
-- **Native Cross-Platform Terminal (`src/server/terminal.py`)**: Preserves POSIX PTY on Linux (`/bin/bash`) and macOS (`/bin/zsh` + `lsof` cwd), and adds Windows ConPTY (`pywinpty`) with PowerShell/cmd pipe fallback.
-- **Windows & macOS Installers & Upgraders**:
-  - `dist/install-remotelydex.ps1` & `dist/remotelydex-upgrade.ps1` (isolated venv, ACL hardening, Scheduled Task `RemotelyDEX`, transactional rollback).
-  - `dist/install-remotelydex-macos.sh` & `dist/remotelydex-macos-upgrade.sh` (isolated venv, `com.remotelydex.server` LaunchAgent, transactional rollback).
-  - Updated `install.sh` to auto-detect Linux vs. macOS (`Darwin`).
-- **Cross-Platform CI & Tests**: Added `.github/workflows/ci.yml` targeting `ubuntu-latest`, `windows-latest`, and `macos-latest`, plus `tests/test_cross_platform.py`.
+- Cross-platform OS adapter layer for Linux, Windows, and macOS.
+- Native Windows and macOS remote desktop bridge and terminal support.
+- Windows and macOS installers and upgraders.
+- Cross-platform CI and tests.
 
 ### Changed
-- Bumped release version to `1.0.2` across server, relay, frontend About screen, preview, and installers.
-- Preserved all v1.0.1 Linux functionality, Nemo-style desktop experience, authentication, MFA/Passkeys, E2EE relay, and database/account compatibility.
+- Bumped release version to 1.0.2 across application components and installers.
+- Preserved existing Linux functionality, authentication, MFA/Passkeys, relay support, and database compatibility.
 
 ## [1.0.1] - 2026-12-10
 
 ### Added
-- Python >= 3.10 preflight checks (`venv`, `ensurepip`) in `install-remotelydex.sh`, `remotelydex-upgrade.sh`, and `install.sh` before creating or modifying installation directories.
-- Structured `desktop_session` diagnostics (`/api/diagnostics`) with clear X11/Wayland guidance.
-- GitHub Pages preview workflow (`.github/workflows/pages.yml`).
+- Python version preflight checks in installer and upgrade scripts.
+- Structured desktop-session diagnostics.
+- GitHub Pages preview workflow.
 
 ## [1.0.0] - 2026-12-10
 
 ### Added
-- Initial public open-source release under the MIT License.
-- Self-hosted browser-accessible Linux remote desktop (`x11vnc` + `noVNC`), web terminal (`xterm.js`), system monitoring, MFA/Passkeys, and optional zero-trust E2EE relay.
+- Initial public release under the MIT License.
+- Self-hosted browser-accessible remote desktop, terminal, system monitoring, MFA/Passkeys, and optional E2EE relay.
