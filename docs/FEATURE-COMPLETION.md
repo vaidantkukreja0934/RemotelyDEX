@@ -1,21 +1,26 @@
-# RemotelyDEX v1.0.4 — Feature Matrix
+# RemotelyDEX Feature Matrix
 
-| Category | Feature | Implementation Details |
+This matrix summarizes implemented product areas. Exact availability depends on host OS, desktop session, browser, permissions, and release version. The `main` branch may include changes not present in the published v1.0.4 release.
+
+| Category | Feature | Implementation / scope |
 |---|---|---|
-| 🔐 **Authentication** | First-run `setup-secret` gating | Atomic `0600` secret deleted immediately after owner account creation |
-| 🔐 **Authentication** | Password hashing & rate limiting | `scrypt` (`N=32768`), constant-time verification, SQLite-persisted `rate_limits` |
-| 🔐 **Authentication** | TOTP MFA & recovery codes | RFC 6238 TOTP encrypted at rest (`totp_master.key`), replay protection, 8 backup codes |
-| 🔐 **Authentication** | Passkeys / WebAuthn | ECDSA P-256, Ed25519 & RS256 credential support with strict `Host`/`Origin` validation |
-| 🔐 **Authentication** | Sessions & trusted devices | SHA-256 token storage, `session_epoch` rotation, login history, `ntfy`/webhook alerts |
-| 🔒 **Zero-Trust Relay** | Authenticated E2EE tunnel | Ed25519 (`#fp=`) + ECDSA P-256 (`#ecfp=`) pinning, ECDH P-256, HKDF-SHA256, AES-256-GCM |
-| 🔒 **Zero-Trust Relay** | Standalone relay server | Zero-knowledge WebSocket relay (`src/relay/relay_server.py`) with pinned host keys & single-use tickets |
-| 🔒 **Zero-Trust Relay** | Private VPN compatibility | Non-intrusive Tailscale/WireGuard detection; Public Access is OFF by default |
-| 🖥️ **Remote Desktop** | Cross-platform desktop streaming | `x11vnc` on Linux; built-in `NativeRfbServer` (RFB 3.8) on Windows & macOS; `noVNC` in browser |
-| 🖥️ **Remote Desktop** | Host-enforced `RfbClientFilter` | Drops unauthorized input, clipboard, and resize frames when `View-Only` or `Desktop Lock` is active |
-| 🖥️ **Remote Desktop** | Approval gate & adaptive quality | Optional owner approval prompt; `Low` / `Balanced` / `High` profiles; multi-monitor & cursor modes |
-| 💻 **Web Terminal** | Persistent multi-tab PTY/ConPTY | `xterm.js` over authenticated WebSockets with lowest-available tab numbering (`bash 1`, `bash 2`, ...) |
-| 💻 **Web Terminal** | Session & lockdown enforcement | Active terminal WebSockets close immediately (`4401`) on session revocation or emergency lockdown |
-| 📊 **System & UI** | Live telemetry & diagnostics | Parallel `/api/ping` + `/api/system` polling with non-destructive in-place DOM updates |
-| 📊 **System & UI** | Quick actions & power controls | Instant `Mute/Unmute` cache invalidation, `Lock`, and password + token-confirmed `Sleep`/`Restart`/`Shut down` |
-| 🎨 **PWA & Theming** | Liquid Glass UI & custom wallpapers | Dark/Light/Auto themes, custom accent colors, SVG presets, and uploaded wallpapers (with automatic photo optimization) |
-| 📦 **Deployment** | Transactional installer & upgrader | Isolated `venv`, SHA-256 verified upgrades, WAL-safe SQLite backups, and automatic rollback on health failure |
+| Authentication | First-run setup | One-time setup secret and owner account creation |
+| Authentication | Password security | Scrypt password hashing and rate limiting |
+| Authentication | TOTP MFA | RFC 6238 TOTP with replay protection and one-time recovery codes |
+| Authentication | Passkeys / WebAuthn | Browser-based WebAuthn credentials with RP ID and Origin validation |
+| Authentication | Sessions | Session rotation/revocation, trusted devices, and login history |
+| Relay | Encrypted relay | Optional standalone relay with host identity checks, pairing tickets, and encrypted session envelopes |
+| Networking | Private VPN | Read-only Tailscale/WireGuard status detection; VPN configuration remains outside RemotelyDEX |
+| Remote Desktop | Host capture/input | Linux X11 via x11vnc; native Windows/macOS adapters subject to session and OS permissions |
+| Remote Desktop | Access controls | View-only/lock filtering and optional owner approval |
+| Terminal | Multi-tab terminal | Authenticated WebSocket terminal sessions using platform-specific shells/PTY support |
+| Monitoring | System telemetry | CPU, memory, storage, network, service visibility, and diagnostics |
+| Computer controls | Quick actions | Supported lock/mute and guarded sleep/restart/shutdown actions |
+| Desktop experience | Desktop workspace | Desktop-oriented interaction, including Nemo integration within the Desktop experience |
+| PWA and theming | Browser experience | Responsive UI, themes, accent customization, and supported PWA installation |
+| Deployment | Host installers | Linux, Windows, and macOS installer/upgrade scripts |
+| Deployment | Recovery | Platform-specific backup/rollback mechanisms and owner recovery utility |
+
+## Explicit product scope
+
+Nemo integration is part of the Desktop experience. There is **no separate standalone Files/file-sharing feature** in the current product scope. Do not treat standalone Files UI, APIs, or a separate file manager as implemented or as a missing feature.
