@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="src/web/assets/brand/brand-dark.svg" width="88" height="88" alt="RemotelyDEX logo" />
+  <img src="src/web/assets/brand/brand-light.svg" width="88" height="88" alt="RemotelyDEX logo" />
 </p>
 
 <h1 align="center">RemotelyDEX</h1>
