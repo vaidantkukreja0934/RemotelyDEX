@@ -330,9 +330,24 @@ async def run_tests():
 
         # Enable TOTP MFA on host (which revokes active relay clients), then reconnect & login with password + TOTP
         _, mfa_s, _ = http_req(APP_HTTP, "POST", "/api/mfa/setup", {}, cookie=cookie)
+        if not isinstance(mfa_s, dict) or not mfa_s.get("secret"):
+            raise AssertionError(f"MFA setup failed during relay integration: {mfa_s!r}")
         totp_sec = mfa_s["secret"]
-        step_now = int(time.time() // 30)
-        _, mfa_en, ck_mfa = http_req(APP_HTTP, "POST", "/api/mfa/enable", {"code": _totp_at(totp_sec, step_now)}, cookie=cookie)
+        # Hosted Windows runners can cross a 30-second TOTP boundary between
+        # generating the code and the API receiving it. Retry with a fresh code.
+        mfa_en, ck_mfa = None, ""
+        for _attempt in range(4):
+            step_now = int(time.time() // 30)
+            status, candidate, candidate_cookie = http_req(
+                APP_HTTP, "POST", "/api/mfa/enable",
+                {"code": _totp_at(totp_sec, step_now)}, cookie=cookie
+            )
+            if status == 200 and isinstance(candidate, dict) and candidate.get("backup_codes"):
+                mfa_en, ck_mfa = candidate, candidate_cookie
+                break
+            time.sleep(0.2)
+        if not isinstance(mfa_en, dict):
+            raise AssertionError(f"MFA enable failed during relay integration: HTTP {status}, {candidate!r}")
         backup_c = (mfa_en.get("backup_codes") or [""])[0]
         cookie = ck_mfa or cookie
         cli.close()
@@ -356,7 +371,7 @@ async def run_tests():
         c2h = HKDF(algorithm=hashes.SHA256(), length=32, salt=salt, info=b"rdx-e2ee-c2h-v1").derive(shared)
         tx_seq[0] = 0
 
-        code_relay = _totp_at(totp_sec, step_now + 1)
+        code_relay = _totp_at(totp_sec, max(step_now + 1, int(time.time() // 30)))
         await send_enc({"t": "auth_login", "username": "alice", "password": "correct horse battery", "totp_code": code_relay})
         ok_auth = await recv_enc()
         check("valid MFA login succeeds inside E2EE tunnel", ok_auth.get("t") == "auth_result" and ok_auth.get("ok") is True)
