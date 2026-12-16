@@ -238,7 +238,7 @@ code{font-family:var(--mono)}
 /* Workspace: Remote Desktop & Terminal */
 .wk{position:absolute;inset:0;display:none;flex-direction:column;border-radius:inherit;overflow:hidden;z-index:2}
 .wk.on{display:flex}
-.wk .stage{position:relative;flex:1;min-height:0;background:#050709;overflow:hidden}
+.wk .stage{position:relative;flex:1;min-height:0;background:#050709;overflow:hidden;z-index:1;isolation:isolate}
 .wk .stage>div{position:absolute;inset:0}
 .wk .stage .mount canvas{outline:none;touch-action:none}
 .wk .stage .ovl{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:24px;background:radial-gradient(60% 60% at 50% 40%,rgba(20,26,40,.5),rgba(5,7,10,.92));z-index:5}
@@ -251,7 +251,8 @@ code{font-family:var(--mono)}
 @keyframes sp{to{transform:rotate(360deg)}}
 
 .tpad{position:absolute;inset:0;z-index:4;display:none;touch-action:none;cursor:none}
-.tpad.on{display:block;z-index:10005}
+.tpad.on{display:block;z-index:4}
+#noVNC_mouse_capture_elem{pointer-events:none!important;z-index:3!important}
 .stage.view-only .mount,.stage.view-only .mount canvas{touch-action:pan-x pan-y}
 .stage.view-only::after{content:"VIEW ONLY";position:absolute;top:10px;left:12px;z-index:6;font:600 9px var(--ui);letter-spacing:.14em;color:rgba(255,255,255,.75);background:rgba(15,23,42,.72);border:1px solid rgba(255,255,255,.16);padding:3px 9px;border-radius:99px;pointer-events:none}
 .tpad.on::after{content:"TOUCHPAD";position:absolute;top:10px;left:12px;font:600 9px var(--ui);letter-spacing:.14em;color:rgba(255,255,255,.45);background:rgba(0,0,0,.32);padding:3px 9px;border-radius:99px;pointer-events:none}

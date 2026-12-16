@@ -745,7 +745,7 @@ class Pad {
       if (n === 1) {
         const t = e.touches[0];
         st = { n: 1, x: t.clientX, y: t.clientY, t0: now, moved: 0, two: false, lp: false };
-        lp = setTimeout(() => { if (st && st.n === 1 && !st.two && st.moved < 12) { st.lp = true; this.ripple(); this.click(2); } }, 440);
+        lp = setTimeout(() => { if (st && st.n === 1 && !st.two && st.moved < 14) { st.lp = true; this.ripple(); this.click(2); } }, 480);
       } else if (n === 2) {
         lpCancel();
         if (this.drag) { this.fire('mouseup', 0, 0); this.drag = false; }
@@ -791,7 +791,7 @@ class Pad {
       if (this.r.isViewOnly()) { reset(); return; }
       e.preventDefault(); if (!st) return; const now = Date.now();
       if (this.drag) { this.fire('mouseup', 0, 0); this.drag = false; st = null; lpCancel(); return; }
-      if (st.moved < 16 && now - st.t0 < 320 && !st.lp) {
+      if (st.moved < 20 && now - st.t0 < 420 && !st.lp) {
         if (st.two) { this.ripple(); this.click(2); }
         else { this.ripple(); this.click(0); this.lastUp = now; }
       }
