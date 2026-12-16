@@ -136,9 +136,15 @@ async def run_tests():
     # 3. Live Terminal session on current OS
     term = Term("t-xplat", "Shell", 80, 24, owner=1)
     await asyncio.sleep(0.2)
-    term.write(b"echo rdx_xplat_term_ok\n")
-    await asyncio.sleep(0.35)
-    out = bytes(term.buf).decode("utf-8", errors="ignore")
+    # A terminal Enter key is CR on Windows/ConPTY and LF on POSIX PTYs.
+    term.write(b"echo rdx_xplat_term_ok\r" if os.name == "nt" else b"echo rdx_xplat_term_ok\n")
+    deadline = asyncio.get_running_loop().time() + 2.0
+    out = ""
+    while asyncio.get_running_loop().time() < deadline:
+        await asyncio.sleep(0.1)
+        out = bytes(term.buf).decode("utf-8", errors="ignore")
+        if "rdx_xplat_term_ok" in out:
+            break
     check("Terminal session executes command on host OS", "rdx_xplat_term_ok" in out, out[-120:])
     term.resize(100, 30)
     info = term.info()
