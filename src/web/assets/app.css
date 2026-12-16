@@ -68,7 +68,7 @@ html[data-pwa="standalone"] .fr.live{padding-top:env(safe-area-inset-top,0px);--
 
 .gl,.gc,.gp{position:relative;isolation:isolate;-webkit-backface-visibility:hidden;backface-visibility:hidden}
 .gl,.gp{-webkit-backdrop-filter:blur(var(--bl)) saturate(var(--satf,1.6));backdrop-filter:blur(var(--bl)) saturate(var(--satf,1.6));box-shadow:var(--ins),var(--shd)}
-.ct .gp,.ct .gl,.ct .gc{-webkit-backdrop-filter:none;backdrop-filter:none}
+.gl.ct,.ct .gp,.ct .gl,.ct .gc{-webkit-backdrop-filter:none;backdrop-filter:none}
 .ct .gp{background:var(--fill)}
 .gl{background:var(--glass);border-radius:calc(28px*var(--r))}
 .gc{background:var(--g2);border-radius:calc(20px*var(--r));box-shadow:var(--ins);contain:layout style}
@@ -81,8 +81,9 @@ code{font-family:var(--mono)}
 
 /* App Shell */
 .bd{position:relative;flex:1;min-height:0;width:100%}
-.app{position:relative;height:100%;display:grid;grid-template-columns:var(--sbw,216px) minmax(0,1fr);gap:12px;padding:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));transition:grid-template-columns .26s cubic-bezier(.22,1,.36,1)}
-.sb-anim .ct .gl{-webkit-backdrop-filter:none;backdrop-filter:none}
+.app{position:relative;height:100%;display:grid;grid-template-columns:var(--sbw,216px) minmax(0,1fr);gap:12px;padding:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));transition:grid-template-columns .22s cubic-bezier(.22,1,.36,1)}
+.sb-anim .app{will-change:grid-template-columns}
+.sb-anim .gl,.sb-anim .gp{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 .sb-anim .sb,.sb-anim .ct{contain:layout style}
 .sb{padding:12px 10px 10px;display:flex;flex-direction:column;gap:2px;min-height:0;overflow-x:hidden;overflow-y:auto;scrollbar-width:none}
 @media (max-height:780px){.sb{padding:10px 10px 8px;gap:1px}.logo{padding:0 6px 8px;min-height:38px}.grl{padding:8px 12px 3px}.ni{height:34px}.usr{padding:8px 8px 4px;margin-top:4px}}
@@ -250,7 +251,9 @@ code{font-family:var(--mono)}
 @keyframes sp{to{transform:rotate(360deg)}}
 
 .tpad{position:absolute;inset:0;z-index:4;display:none;touch-action:none;cursor:none}
-.tpad.on{display:block}
+.tpad.on{display:block;z-index:10005}
+.stage.view-only .mount,.stage.view-only .mount canvas{touch-action:pan-x pan-y}
+.stage.view-only::after{content:"VIEW ONLY";position:absolute;top:10px;left:12px;z-index:6;font:600 9px var(--ui);letter-spacing:.14em;color:rgba(255,255,255,.75);background:rgba(15,23,42,.72);border:1px solid rgba(255,255,255,.16);padding:3px 9px;border-radius:99px;pointer-events:none}
 .tpad.on::after{content:"TOUCHPAD";position:absolute;top:10px;left:12px;font:600 9px var(--ui);letter-spacing:.14em;color:rgba(255,255,255,.45);background:rgba(0,0,0,.32);padding:3px 9px;border-radius:99px;pointer-events:none}
 .tap-ring{position:absolute;width:28px;height:28px;border-radius:50%;border:2px solid rgba(255,255,255,.78);transform:translate(-50%,-50%) scale(.5);opacity:0;pointer-events:none;z-index:5;transition:transform .26s ease,opacity .26s ease}
 .tap-ring.on{transform:translate(-50%,-50%) scale(1.15);opacity:1}
@@ -551,7 +554,7 @@ input[type=range]{width:100%;accent-color:var(--ac);margin:2px 0}
 .sb-scrim{display:none}
 .mob .sb-scrim{display:block;position:fixed;inset:0;z-index:44;background:rgba(0,0,0,.44);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .22s ease}
 .mob.sb-open .sb-scrim{opacity:1;pointer-events:auto}
-.mob .sb{display:flex;position:fixed;top:calc(10px + var(--sat));bottom:calc(10px + var(--sab));left:10px;width:min(280px,82vw);z-index:45;transform:translateX(calc(-100% - 28px));opacity:0;pointer-events:none;transition:transform .24s cubic-bezier(.22,1,.36,1),opacity .2s ease}
+.mob .sb{display:flex;position:fixed;top:calc(10px + var(--sat));bottom:calc(10px + var(--sab));left:10px;width:min(280px,82vw);z-index:45;transform:translateX(calc(-100% - 28px));opacity:0;pointer-events:none;will-change:transform,opacity;transition:transform .22s cubic-bezier(.22,1,.36,1),opacity .18s ease}
 .mob.sb-open .sb{transform:translateX(0);opacity:1;pointer-events:auto}
 .mob .sb .lgo{width:30px;opacity:1}
 .mob .sb .lab,.mob .sb .usr>div:last-child{opacity:1;pointer-events:auto}

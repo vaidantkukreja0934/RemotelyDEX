@@ -107,7 +107,7 @@ const S = {
   sys: null, rtt: [], events: [], terms: [], tab: null,
   sessions: [], trusted: [], history: [], services: [], diag: null, pa: null,
   mfa: { enabled: false, backup_codes_remaining: 0, setup: null, backupCodes: null },
-  checkup: null, viewOnly: false, monitors: [], activeMon: localStorage.getItem('rdx.mon') || '',
+  checkup: null, viewOnly: false, userViewOnly: false, monitors: [], activeMon: localStorage.getItem('rdx.mon') || '',
   passkeys: [], shortcuts: [], shortcutSuggestions: [], monitors: [],
   dlg: null, off: false, mfaTicket: '', loginUser: '', loginPass: '', tmSelect: false, tmClosed: false, mods: { ctrl: 0, alt: 0, shift: 0, sup: 0 },
   msg: '', sc: false, sbOpen: false, tbExp: false,
@@ -683,7 +683,7 @@ class Pad {
   }
   canvas() { return this.r.mount.querySelector('canvas'); }
   rect() { return this.canvas()?.getBoundingClientRect(); }
-  on() { return touch() && P.pad === 'pad' && this.r.state === 'connected' && S.view === 'rd'; }
+  on() { return !this.r.isViewOnly() && touch() && P.pad === 'pad' && this.r.state === 'connected' && S.view === 'rd'; }
   sync() {
     const on = this.on();
     this.el.classList.toggle('on', on);
@@ -691,8 +691,14 @@ class Pad {
     this.r.mount.style.cursor = (on || cm === 'none') ? 'none' : '';
     if (this.r.rfb) this.r.rfb.showDotCursor = (!on && cm === 'none');
     if (on) this.place();
+    else if (this.drag) { this.fire('mouseup', 0, 0); this.drag = false; }
   }
-  off() { this.el.classList.remove('on'); this.r.mount.style.cursor = ''; }
+  off() {
+    this.el.classList.remove('on');
+    this.r.mount.style.cursor = '';
+    if (this.drag) { this.fire('mouseup', 0, 0); this.drag = false; }
+    this._reset?.();
+  }
   ripple() {
     if (!this.ring) return;
     const s = this.r.stage.getBoundingClientRect(), c = this.rect(); if (!c) return;
@@ -726,21 +732,36 @@ class Pad {
   bind() {
     const el = this.el; let st = null, lp = null;
     const lpCancel = () => { if (lp) { clearTimeout(lp); lp = null; } };
+    const reset = () => {
+      lpCancel();
+      st = null;
+      if (this.drag) { this.fire('mouseup', 0, 0); this.drag = false; }
+    };
+    this._reset = reset;
+    window.addEventListener('blur', reset);
     el.addEventListener('touchstart', e => {
+      if (this.r.isViewOnly()) return;
       e.preventDefault(); const n = e.touches.length, now = Date.now();
       if (n === 1) {
         const t = e.touches[0];
         st = { n: 1, x: t.clientX, y: t.clientY, t0: now, moved: 0, two: false, lp: false };
-        if (now - this.lastUp < 280) { this.drag = true; this.fire('mousedown', 1, 0); }
         lp = setTimeout(() => { if (st && st.n === 1 && !st.two && st.moved < 12) { st.lp = true; this.ripple(); this.click(2); } }, 440);
       } else if (n === 2) {
         lpCancel();
+        if (this.drag) { this.fire('mouseup', 0, 0); this.drag = false; }
         const dist0 = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
         st = { n: 2, x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2, dist: dist0, t0: now, moved: 0, two: true };
       }
     }, { passive: false });
     el.addEventListener('touchmove', e => {
-      e.preventDefault(); if (!st) return;
+      if (this.r.isViewOnly()) return;
+      e.preventDefault();
+      if (!st && e.touches.length === 1) {
+        const t = e.touches[0];
+        st = { n: 1, x: t.clientX, y: t.clientY, t0: Date.now(), moved: 0, two: false, lp: false };
+        return;
+      }
+      if (!st) return;
       if (e.touches.length === 1 && !st.two) {
         const t = e.touches[0], rawDx = t.clientX - st.x, rawDy = t.clientY - st.y;
         const gain = Math.hypot(rawDx, rawDy) > 10 ? 2.1 : 1.35;
@@ -767,14 +788,21 @@ class Pad {
       }
     }, { passive: false });
     el.addEventListener('touchend', e => {
+      if (this.r.isViewOnly()) { reset(); return; }
       e.preventDefault(); if (!st) return; const now = Date.now();
       if (this.drag) { this.fire('mouseup', 0, 0); this.drag = false; st = null; lpCancel(); return; }
       if (st.moved < 16 && now - st.t0 < 320 && !st.lp) {
         if (st.two) { this.ripple(); this.click(2); }
         else { this.ripple(); this.click(0); this.lastUp = now; }
       }
-      lpCancel(); if (e.touches.length === 0) st = null;
+      lpCancel();
+      if (e.touches.length === 0) st = null;
+      else if (e.touches.length === 1) {
+        const t = e.touches[0];
+        st = { n: 1, x: t.clientX, y: t.clientY, t0: now, moved: 99, two: false, lp: true };
+      }
     }, { passive: false });
+    el.addEventListener('touchcancel', reset, { passive: true });
   }
 }
 
@@ -811,7 +839,7 @@ class RemoteDesk {
     this.mount = $('.mount', root); this.ovl = $('.ovl', root); this.stage = $('.stage', root);
     this.dtb = $('#dtb', root); this.nub = $('#dtb-nub', root); this.dtbKeys = $('#dtb-keys', root);
     this.pad = new Pad(this); this._bindDirectTouch();
-    new ResizeObserver(() => { if (this.state === 'connected') this.pad.sync(); }).observe(this.stage);
+    new ResizeObserver(() => { if (this.state === 'connected' && !$('#app')?.classList.contains('sb-anim')) this.pad.sync(); }).observe(this.stage);
     this.stage.addEventListener('mousemove', e => {
       if (this.state !== 'connected' && this.state !== 'connecting') return;
       const r = this.stage.getBoundingClientRect(), pos = P.dtbPos || 'top';
@@ -822,6 +850,7 @@ class RemoteDesk {
     this._bindDrag();
     this.setState('idle');
   }
+  isViewOnly() { return !!(S.userViewOnly || S.viewOnly || S.sys?.desktop?.view_only || S.sys?.desktop?.locked); }
   syncPos() {
     const pos = P.dtbPos || 'top';
     for (const el of [this.dtb, this.nub]) {
@@ -904,7 +933,7 @@ class RemoteDesk {
   _bindDirectTouch() {
     let st = null, lp = null;
     const lpCancel = () => { if (lp) { clearTimeout(lp); lp = null; } };
-    const isDirect = () => touch() && P.pad !== 'pad' && this.state === 'connected' && S.view === 'rd';
+    const isDirect = () => !this.isViewOnly() && touch() && P.pad !== 'pad' && this.state === 'connected' && S.view === 'rd';
     const canvasAt = (cx, cy) => {
       const c = this.mount.querySelector('canvas');
       if (!c) return null;
@@ -1010,7 +1039,7 @@ class RemoteDesk {
     const q = $('[data-a="rdqual"]', this.root); if (q) q.textContent = 'Q: ' + ql;
     const p = $('[data-a="rdpad"]', this.root); if (p) { p.textContent = P.pad === 'pad' ? 'Mode: Pad' : 'Mode: Direct'; p.classList.toggle('on', P.pad === 'pad'); }
     const z = $('[data-a="rdzoom"]', this.root); if (z) { z.textContent = this.z === 1 ? 'Zoom: Fit' : 'Zoom: ' + this.z + '×'; z.classList.toggle('on', this.z !== 1); }
-    const vo = $('[data-a="rdvo"]', this.root); if (vo) { vo.textContent = S.viewOnly ? 'View Only' : 'Input: On'; vo.classList.toggle('on', !!S.viewOnly); }
+    const isVo = this.isViewOnly(); this.stage?.classList.toggle('view-only', isVo && this.state === 'connected'); const vo = $('[data-a="rdvo"]', this.root); if (vo) { vo.textContent = isVo ? 'View Only' : 'Input: On'; vo.classList.toggle('on', isVo); }
   }
   _armConnTimeout(g) {
     clearTimeout(this._connT);
@@ -1092,9 +1121,9 @@ class RemoteDesk {
       const rfb = this.rfb;
       const q = QUAL_MAP[P.qual] || QUAL_MAP.balanced;
       rfb.scaleViewport = true; rfb.clipViewport = false; rfb.showDotCursor = false;
-      rfb.focusOnClick = true; rfb.background = '#050709';
+      rfb.focusOnClick = !touch(); rfb.background = '#050709';
       rfb.qualityLevel = q[0]; rfb.compressionLevel = q[1];
-      rfb.viewOnly = !!(S.viewOnly || S.sys?.desktop?.view_only);
+      rfb.viewOnly = this.isViewOnly();
       rfb.addEventListener('connect', () => {
         if (g !== this.gen || this.rfb !== rfb) return;
         clearTimeout(this._connT);
@@ -1148,17 +1177,18 @@ class RemoteDesk {
     try { this._wl?.release?.(); this._wl = null; } catch {}
     this.pad?.off();
   }
-  keyDown(name, down) { const ks = KS[name]; if (this.rfb && ks) this.rfb.sendKey(ks, null, down); }
+  keyDown(name, down) { const ks = KS[name]; if (this.rfb && ks && !this.isViewOnly()) this.rfb.sendKey(ks, null, down); }
   modWrap(fn) {
+    if (this.isViewOnly()) return;
     const active = Object.entries(MODS).filter(([, k]) => S.mods[k]);
     active.forEach(([n]) => this.keyDown(n, true));
     fn();
     active.reverse().forEach(([n]) => this.keyDown(n, false));
     if (active.length) { Object.keys(S.mods).forEach(k => { S.mods[k] = 0; }); syncMods(); }
   }
-  key(name) { if (this.rfb) this.modWrap(() => { this.keyDown(name, true); this.keyDown(name, false); }); }
+  key(name) { if (this.rfb && !this.isViewOnly()) this.modWrap(() => { this.keyDown(name, true); this.keyDown(name, false); }); }
   char(ch) {
-    if (!this.rfb) return;
+    if (!this.rfb || this.isViewOnly()) return;
     const cp = ch.codePointAt(0);
     const ks = (ch === '\n' || ch === '\r') ? KS.Enter : ch === '\t' ? KS.Tab : cp < 0x100 ? cp : 0x01000000 + cp;
     this.modWrap(() => { this.rfb.sendKey(ks, null, true); this.rfb.sendKey(ks, null, false); });
@@ -1493,7 +1523,7 @@ async function renderTerminal(root) {
     term.loadAddon(fit);
     term.open(st);
     try { fit.fit(); } catch {}
-    const ro = new ResizeObserver(() => { if (st.classList.contains('on')) { try { fit.fit(); } catch {} } });
+    const ro = new ResizeObserver(() => { if (st.classList.contains('on') && !$('#app')?.classList.contains('sb-anim')) { try { fit.fit(); } catch {} } });
     ro.observe(st);
     inst = { term, fit, ws: null, el: st, ro };
     TERM_INST[targetTid] = inst;
@@ -2095,7 +2125,7 @@ document.addEventListener('click', async e => {
     if (fr) {
       fr.classList.add('sb-anim');
       clearTimeout(fr._sbAnimT);
-      fr._sbAnimT = setTimeout(() => { fr.classList.remove('sb-anim'); syncHeaderLayer(); }, 280);
+      fr._sbAnimT = setTimeout(() => { fr.classList.remove('sb-anim'); syncHeaderLayer(); RD_INST?.pad?.sync(); if (S.tab && TERM_INST[S.tab]) { try { TERM_INST[S.tab].fit.fit(); } catch {} } }, 240);
     }
     if (fr && fr.clientWidth > 0 && fr.clientWidth <= 899) { S.tbExp = !S.tbExp; syncSidebarState(fr); hideSbTip(); }
     else { P.sb = P.sb === 'i' ? 'l' : 'i'; savePrefs(); syncSidebarState(fr); hideSbTip(); }
@@ -2438,8 +2468,9 @@ document.addEventListener('click', async e => {
         res = await api('vnc/desktop/settings', { method: 'POST', body });
       }
       if (S.sys) S.sys.desktop = res.desktop;
-      S.viewOnly = !!res.desktop?.view_only;
-      if (RD_INST?.rfb) RD_INST.rfb.viewOnly = S.viewOnly;
+      S.viewOnly = !!(S.userViewOnly || res.desktop?.view_only);
+      if (RD_INST?.rfb) RD_INST.rfb.viewOnly = RD_INST.isViewOnly();
+      RD_INST?.pad?.sync();
       RD_INST?.syncToolbar();
       render(); toast('Desktop protection updated');
     } catch (ex) {
@@ -2469,17 +2500,20 @@ document.addEventListener('click', async e => {
   if (a === 'rdcancel' && RD_INST) { RD_INST.disconnect(); return; }
   if (a === 'rdretry' && RD_INST) { clearTimeout(RD_INST._recT); RD_INST.tries = 0; RD_INST.connect(); return; }
   if (a === 'rdvo') {
-    if (S.sys?.desktop?.view_only && S.viewOnly) {
+    if (S.sys?.desktop?.view_only) {
       toast('Host view-only protection is enabled in Preferences', true);
       return;
     }
-    S.viewOnly = !S.viewOnly;
-    if (RD_INST?.rfb) RD_INST.rfb.viewOnly = S.viewOnly;
+    S.userViewOnly = !S.userViewOnly;
+    S.viewOnly = S.userViewOnly;
+    if (RD_INST?.rfb) RD_INST.rfb.viewOnly = RD_INST.isViewOnly();
+    RD_INST?.pad?.sync();
     RD_INST?.syncToolbar();
     toast(S.viewOnly ? 'Viewer view-only mode ON' : 'Interactive control ON');
     return;
   }
   if (a === 'rdtext' && RD_INST) {
+    if (RD_INST.isViewOnly()) { toast('View-only mode is active', true); return; }
     const txtIn = prompt('Type text to send to the remote desktop:');
     if (txtIn) { RD_INST.text(txtIn); toast('Text sent'); }
     return;
@@ -2514,13 +2548,14 @@ document.addEventListener('click', async e => {
     inp.click();
     return;
   }
-  if (a === 'rdcad' && RD_INST?.rfb) { RD_INST.rfb.sendCtrlAltDel(); toast('Sent Ctrl+Alt+Del'); return; }
-  if (a === 'rdpaste' && RD_INST?.rfb) { navigator.clipboard?.readText().then(t => { RD_INST.rfb.clipboardPasteFrom(t); toast('Pasted'); }).catch(() => toast('Clipboard unavailable', true)); return; }
+  if (a === 'rdcad' && RD_INST?.rfb) { if (RD_INST.isViewOnly()) { toast('View-only mode is active', true); return; } RD_INST.rfb.sendCtrlAltDel(); toast('Sent Ctrl+Alt+Del'); return; }
+  if (a === 'rdpaste' && RD_INST?.rfb) { if (RD_INST.isViewOnly()) { toast('View-only mode is active', true); return; } navigator.clipboard?.readText().then(t => { RD_INST.rfb.clipboardPasteFrom(t); toast('Pasted'); }).catch(() => toast('Clipboard unavailable', true)); return; }
   if (a === 'rk' && RD_INST) {
+    if (RD_INST.isViewOnly()) { toast('View-only mode is active', true); return; }
     if (MODS[v]) { S.mods[MODS[v]] = S.mods[MODS[v]] ? 0 : 1; syncMods(); } else RD_INST.key(v);
     return;
   }
-  if (a === 'rkb' && RD_INST) { kbTarget = RD_INST; kbin.focus({ preventScroll: true }); return; }
+  if (a === 'rkb' && RD_INST) { if (RD_INST.isViewOnly()) { toast('View-only mode is active', true); return; } kbTarget = RD_INST; kbin.focus({ preventScroll: true }); return; }
 
   /* Terminal tabs & keys */
   if (a === 'tmtab') { S.tab = v; renderTerminal($('#w-tm')); return; }
@@ -2733,9 +2768,10 @@ async function _pollTick() {
       if (pr?.desktop) {
         if (!S.sys) S.sys = {};
         S.sys.desktop = pr.desktop;
-        S.viewOnly = !!pr.desktop.view_only;
+        S.viewOnly = !!(S.userViewOnly || pr.desktop.view_only);
         if (RD_INST) {
-          if (RD_INST.rfb) RD_INST.rfb.viewOnly = !!(S.viewOnly || pr.desktop.locked);
+          if (RD_INST.rfb) RD_INST.rfb.viewOnly = RD_INST.isViewOnly();
+          RD_INST.pad?.sync();
           RD_INST.syncToolbar();
           RD_INST.syncLockOverlay();
         }

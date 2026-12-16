@@ -27,8 +27,8 @@ SRC = ROOT / "src" / "web" / "assets" / "brand"
 MASTER = 1024
 PLATES = {"light": (255, 255, 255), "dark": (0, 0, 0)}
 SIZES = (16, 32, 48, 180, 192, 512)
-ANY_SCALE = 0.82
-MASKABLE_SCALE = 0.60
+ANY_SCALE = 0.88
+MASKABLE_SCALE = 0.68
 TARGETS = [("light", "any"), ("light", "maskable"), ("dark", "any"), ("dark", "maskable")]
 
 
@@ -124,10 +124,12 @@ def composite(art: Image.Image, bg, scale: float) -> Image.Image:
     return canvas
 
 
-def save_sizes(canvas: Image.Image, stem: str):
-    for s in SIZES:
-        canvas.resize((s, s), Image.LANCZOS).save(SRC / f"{stem}-{s}.png")
-    canvas.resize((512, 512), Image.LANCZOS).save(SRC / f"{stem}-maskable-512.png")
+def save_sizes(canvas: Image.Image, stem: str, mode: str):
+    if mode == "maskable":
+        canvas.resize((512, 512), Image.LANCZOS).save(SRC / f"{stem}-maskable-512.png")
+    else:
+        for s in SIZES:
+            canvas.resize((s, s), Image.LANCZOS).save(SRC / f"{stem}-{s}.png")
 
 
 def main():
@@ -141,7 +143,7 @@ def main():
     for v, mode in TARGETS:
         stem = f"icon-{v}"
         scale = ANY_SCALE if mode == "any" else MASKABLE_SCALE
-        save_sizes(composite(arts[v], PLATES[v], scale), stem)
+        save_sizes(composite(arts[v], PLATES[v], scale), stem, mode)
         print(f"rendered {v}/{mode}")
 
 
