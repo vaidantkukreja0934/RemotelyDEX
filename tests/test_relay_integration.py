@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Full-stack integration tests for Authenticated Relay, /r/{host_id}, E2EE, and VNC-over-E2EE."""
+"""Linux x11vnc integration for Authenticated Relay, /r/{host_id}, E2EE, and VNC-over-E2EE.
+
+This end-to-end fixture intentionally exercises the Linux x11vnc bridge. The
+cross-platform NativeRfbServer and relay crypto paths are covered separately by
+test_cross_platform.py and test_e2ee_and_relay.py on Windows and macOS.
+"""
 import asyncio
 import base64
 import hashlib
