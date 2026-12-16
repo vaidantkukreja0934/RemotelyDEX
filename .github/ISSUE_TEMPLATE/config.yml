@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/vaidantkukreja0934/RemotelyDEX/security
+    about: Please use private vulnerability reporting; do not post exploitable security issues publicly.
+  - name: Documentation
+    url: https://github.com/vaidantkukreja0934/RemotelyDEX/tree/main/docs
+    about: Read the installation, troubleshooting, architecture, and security guides.

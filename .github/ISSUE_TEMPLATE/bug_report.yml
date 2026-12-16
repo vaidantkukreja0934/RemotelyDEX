@@ -1,0 +1,58 @@
+name: Bug report
+description: Report a reproducible problem in RemotelyDEX.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Do not include passwords, setup codes, session cookies, recovery codes, private keys, or unredacted diagnostic data."
+  - type: input
+    id: version
+    attributes:
+      label: RemotelyDEX version or commit
+      placeholder: "v1.0.4 or commit SHA"
+    validations:
+      required: true
+  - type: dropdown
+    id: host-os
+    attributes:
+      label: Host operating system
+      options:
+        - Linux
+        - Windows
+        - macOS
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: client
+    attributes:
+      label: Client device
+      options:
+        - Linux desktop browser
+        - Windows desktop browser
+        - macOS desktop browser
+        - Android browser/PWA
+        - iPhone/iPad browser/PWA
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the smallest reliable sequence that reproduces the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior and redacted logs
+    validations:
+      required: true

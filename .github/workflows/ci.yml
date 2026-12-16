@@ -50,9 +50,15 @@ jobs:
           python tests/test_cross_platform.py
           python tests/test_core_security_and_api.py
           python tests/test_e2ee_and_relay.py
-          python tests/test_relay_integration.py
           python tests/test_brand.py
           python tests/test_audit_regressions.py
+
+      - name: Linux x11vnc relay end-to-end integration
+        if: runner.os == 'Linux'
+        env:
+          RDX_OFFLINE_TEST: "1"
+          RDX_DRY_POWER: "1"
+        run: python tests/test_relay_integration.py
 
       - name: Linux installer, upgrade & rollback tests
         if: runner.os == 'Linux'

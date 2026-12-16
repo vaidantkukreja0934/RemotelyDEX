@@ -5,7 +5,16 @@ import pathlib
 import re
 import sys
 import xml.etree.ElementTree as ET
-from PIL import Image
+import struct
+
+def png_dimensions(path: pathlib.Path) -> tuple[int, int]:
+    """Read PNG dimensions from IHDR without adding an imaging dependency to CI."""
+    with path.open("rb") as stream:
+        header = stream.read(24)
+    if len(header) != 24 or header[:8] != b"\x89PNG\r\n\x1a\n" or header[12:16] != b"IHDR":
+        raise ValueError(f"Invalid PNG file: {path}")
+    return struct.unpack(">II", header[16:24])
+
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 WEB = ROOT / "src" / "web"
@@ -55,23 +64,23 @@ def run_brand_checks():
     check("brand markup present in app.js", "brandImg()" in APPJS and "img.brand" in APPJS)
 
     icons = MANIFEST["icons"]
-    check("manifest has light and dark icons", any("light" in i["src"] for i in icons) and any("dark" in i["src"] for i in icons))
+    check("manifest has dark icon variants", bool(icons) and all("icon-dark-" in i["src"] for i in icons))
     check("manifest has maskable 512 icons", any(i.get("purpose") == "maskable" and "maskable-512" in i["src"] for i in icons))
     for i in icons:
-        p = WEB / i["src"]
+        # Cache-busting query strings are part of the URL, not the local asset path.
+        p = WEB / i["src"].split("?", 1)[0]
         check(f"manifest asset exists: {i['src']}", p.exists())
         if p.exists():
-            im = Image.open(p)
+            actual = png_dimensions(p)
             expect = tuple(int(x) for x in i["sizes"].split("x"))
-            check(f"{i['src']} size == {i['sizes']}", im.size == expect)
+            check(f"{i['src']} size == {i['sizes']}", actual == expect)
 
-    for v in ("light", "dark"):
-        for sz in (16, 32, 48, 180, 192, 512):
-            check(f"icon-{v}-{sz}.png exists", (BRAND / f"icon-{v}-{sz}.png").exists())
+    for sz in (16, 32, 48, 180, 192, 512):
+        check(f"icon-dark-{sz}.png exists", (BRAND / f"icon-dark-{sz}.png").exists())
 
-    check("index links brand SVGs", "assets/brand/brand-light.svg" in INDEX and "assets/brand/brand-dark.svg" in INDEX)
-    check("index links apple-touch-icons", "assets/brand/icon-light-180.png" in INDEX and "assets/brand/icon-dark-180.png" in INDEX)
-    check("index has favicon 16/32", "icon-light-16.png" in INDEX and "icon-light-32.png" in INDEX)
+    check("index links dark brand SVG", "assets/brand/brand-dark.svg" in INDEX)
+    check("index links dark apple-touch icon", "assets/brand/icon-dark-180.png" in INDEX)
+    check("index has dark favicon 16/32", "icon-dark-16.png" in INDEX and "icon-dark-32.png" in INDEX)
     check("index has viewport-fit=cover", "viewport-fit=cover" in INDEX)
 
     print(f"\n{passed} passed, {failed} failed")

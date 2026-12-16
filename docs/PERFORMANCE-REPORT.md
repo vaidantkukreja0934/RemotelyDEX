@@ -1,20 +1,36 @@
-# RemotelyDEX v1.0.4 — Performance & Efficiency Guide
+# RemotelyDEX Performance & Efficiency Guide
 
-## ⚡ Runtime Characteristics
+Performance depends on host CPU, memory, display resolution, desktop compositor, encoding settings, network latency, browser, and concurrent sessions. The project targets a lightweight self-hosted deployment, but does not promise a fixed CPU, memory, frame-rate, or latency figure across machines.
 
-- **Lightweight Backend:** Built on FastAPI + Uvicorn + `wsproto` with SQLite WAL storage and demand-driven system sampling (`SAMP.mark_demand()`), keeping idle CPU and memory footprint minimal when no dashboard is open.
-- **Non-Destructive Live UI Updates:** Overview and Monitoring dashboards poll `/api/ping` and `/api/system` in parallel and patch changed metrics, SVG polylines, donut arcs, and process rows in place—eliminating full-DOM teardowns and glass re-compositing jank on mobile and tablet browsers.
-- **Instant Quick Actions:** `Mute/Unmute` invalidates the audio TTL cache immediately on toggle so UI controls and state stay synchronized without waiting for the next polling cycle.
-- **Native RFB Pixel Pipeline:** Vectorized 32-bpp BGRA-to-RGBA conversion processes 1920×1080 frames in under 5 ms median on standard x86_64 Python 3.11 environments.
+## Runtime design
 
-## 🎛️ Remote Desktop Quality Profiles
+- FastAPI and Uvicorn provide the application and WebSocket endpoints.
+- SQLite WAL stores application state.
+- System sampling is demand-aware so monitoring work can be reduced when no dashboard is active.
+- Overview and Monitoring views update live metrics in place rather than rebuilding the entire interface for every sample.
+- Terminal sessions use platform-specific PTY/ConPTY support.
+- Remote desktop uses RFB/noVNC with host-side capture adapters.
 
-| Profile | `qualityLevel` | `compressionLevel` | Best For |
-|---|---|---|---|
-| **Low** | `3` | `7` | Cellular connections and constrained links |
-| **Balanced** *(Default)* | `6` | `3` | Everyday Tailscale, Wi-Fi, and E2EE Relay use |
-| **High** | `9` | `0` | Crisp text and UI work on fast LAN / fiber links |
+## Remote desktop quality profiles
 
-## 🔐 E2EE Relay Overhead
+| Profile | RFB quality level | Compression level | Intended use |
+|---|---:|---:|---|
+| Low | 3 | 7 | Constrained or higher-latency links |
+| Balanced (default) | 6 | 3 | General LAN and private VPN use |
+| High | 9 | 0 | Clearer text/UI on faster networks |
 
-- End-to-end encryption uses hardware-accelerated **AES-256-GCM** (WebCrypto `crypto.subtle` in the browser and OpenSSL-backed `cryptography` on the host), adding only a 12-byte nonce/header and 16-byte authentication tag per frame.
+These are configuration presets, not guaranteed bandwidth or frame-rate targets. Higher image quality may increase network use and host processing.
+
+## Relay overhead
+
+The optional encrypted relay uses AES-GCM authenticated encryption. Each protected payload includes a 12-byte nonce and a 16-byte authentication tag in addition to the application payload. Actual throughput depends on browser/host cryptographic implementation, network path, frame size, and host load.
+
+## Practical tuning
+
+- Start with Balanced quality and lower it on constrained networks.
+- Reduce desktop resolution if the host CPU or network becomes saturated.
+- Prefer a private LAN/VPN path when available.
+- Close terminal sessions and browser tabs that are no longer needed.
+- Monitor the host while using remote desktop; a browser dashboard cannot remove the cost of screen capture and encoding.
+
+No benchmark figure in this guide should be interpreted as a universal performance guarantee.

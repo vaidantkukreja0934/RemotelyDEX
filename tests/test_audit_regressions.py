@@ -476,10 +476,24 @@ print("TOTP_ISO_OK")
         s_wa, _, _, _ = req("POST", "/api/webauthn/register/options", {}, cookie=cookie, headers={"Host": "evil.attacker.example:8806", "Origin": "http://evil.attacker.example:8806"})
         check("WebAuthn rejects untrusted Host header (400/403)", s_wa in (400, 403))
 
-        # MFA setup + reauth + disable requires TOTP
+        # MFA setup + reauth + disable requires TOTP. Retry with a fresh
+        # time-step if the request crosses a 30-second TOTP boundary.
         s, mfa_s, _, _ = req("POST", "/api/mfa/setup", {}, cookie=cookie)
-        step = int(time.time() // 30)
-        s, mfa_en, _, ck_after_mfa = req("POST", "/api/mfa/enable", {"code": _totp_at(mfa_s["secret"], step)}, cookie=cookie)
+        if not isinstance(mfa_s, dict) or not mfa_s.get("secret"):
+            raise AssertionError(f"MFA setup failed in audit regression: HTTP {s}, {mfa_s!r}")
+        mfa_en, ck_after_mfa = None, ""
+        for _attempt in range(4):
+            step = int(time.time() // 30)
+            status, candidate, _, candidate_cookie = req(
+                "POST", "/api/mfa/enable",
+                {"code": _totp_at(mfa_s["secret"], step)}, cookie=cookie
+            )
+            if status == 200 and isinstance(candidate, dict) and len(candidate.get("backup_codes", [])) == 8:
+                s, mfa_en, ck_after_mfa = status, candidate, candidate_cookie
+                break
+            time.sleep(0.2)
+        if not isinstance(mfa_en, dict):
+            raise AssertionError(f"MFA enable failed in audit regression: HTTP {status}, {candidate!r}")
         cookie = ck_after_mfa or cookie
         check("MFA enable succeeds and rotates session", s == 200 and len(mfa_en.get("backup_codes", [])) == 8)
 
@@ -553,8 +567,9 @@ print("TOTP_ISO_OK")
         check(
             "version consistency across server, relay, and frontend About (1.0.4)",
             SRV_VER == "1.0.4"
-            and '"version": "1.0.4"' in relay_src
-            and "<span>Version</span><b>1.0.4</b>" in appjs_src,
+            and f'"version": "{SRV_VER}"' in relay_src
+            and "const curVer = ui?.current_version || '1.0.4';" in appjs_src
+            and "<span>Version</span><b>${esc(curVer)}</b>" in appjs_src,
         )
 
         # H4: Active Terminal WebSocket closes when session is revoked!

@@ -117,7 +117,9 @@ def run_core_security_and_api():
         check("security header X-Content-Type-Options", h.get("x-content-type-options") == "nosniff")
         check("security header X-Frame-Options", h.get("x-frame-options") == "DENY")
         check("security header CSP present", "default-src 'self'" in h.get("content-security-policy", ""))
-        check("setup-secret 0600", (sec.stat().st_mode & 0o777) == 0o600)
+        # POSIX mode bits are meaningful on Linux/macOS; Windows enforces file
+        # access through ACLs and does not expose POSIX 0600 semantics here.
+        check("setup-secret 0600 on POSIX", os.name == "nt" or (sec.stat().st_mode & 0o777) == 0o600)
 
         # CSRF & Origin checks
         r_nocsrf = urllib.request.Request(
@@ -207,7 +209,7 @@ def run_core_security_and_api():
         s, diag_info, _ = req("GET", "/api/diagnostics", cookie=cookie3)
         check("diagnostics returned", s == 200 and "host_fingerprint" in diag_info)
         ds = diag_info.get("desktop_session") if isinstance(diag_info, dict) else None
-        check("diagnostics reports desktop_session guidance", isinstance(ds, dict) and ds.get("type") in ("wayland", "x11", "unknown") and "capture_supported" in ds and bool(ds.get("guidance")))
+        check("diagnostics reports desktop_session guidance", isinstance(ds, dict) and ds.get("type") in ("wayland", "x11", "unknown", "win32", "aqua") and "capture_supported" in ds and bool(ds.get("guidance")))
 
         s, sc_add, _ = req("POST", "/api/shortcuts", {"name": "Nemo", "cmd": "nemo"}, cookie=cookie3)
         check("shortcut created", s == 200 and sc_add.get("ok"))
