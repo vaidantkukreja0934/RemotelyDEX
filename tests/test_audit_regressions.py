@@ -553,8 +553,9 @@ print("TOTP_ISO_OK")
         check(
             "version consistency across server, relay, and frontend About (1.0.4)",
             SRV_VER == "1.0.4"
-            and '"version": "1.0.4"' in relay_src
-            and "<span>Version</span><b>1.0.4</b>" in appjs_src,
+            and f'"version": "{SRV_VER}"' in relay_src
+            and "const curVer = ui?.current_version || '1.0.4';" in appjs_src
+            and "<span>Version</span><b>${esc(curVer)}</b>" in appjs_src,
         )
 
         # H4: Active Terminal WebSocket closes when session is revoked!
