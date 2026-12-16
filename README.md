@@ -70,7 +70,7 @@ Want to try the interface before installing?
 
 RemotelyDEX runs on one **host computer**. Your phone, tablet, or another computer connects to it in a browser — no server installation is needed on those devices.
 
-**Before you start:** Install Python 3.10 or newer on the host. Use the latest published stable release, **v1.0.4**. Run the commands for your operating system below.
+**Before you start:** Install Python 3.10 or newer on the host. **Linux:** use the published stable release, **v1.0.4**. **Windows and macOS:** the v1.0.4 tag contains outdated v1.0.3 installer scripts, so use the corrected v1.0.4 installer scripts from `main` with the commands below. The `main` branch can contain other unreleased changes.
 
 ### 🐧 Linux (Ubuntu, Linux Mint, Debian)
 
@@ -85,7 +85,7 @@ bash dist/install-remotelydex.sh
 Install Python 3.10+ first (for example: `winget install Python.Python.3.12`). Then run:
 
 ```powershell
-git clone --branch v1.0.4 --depth 1 https://github.com/vaidantkukreja0934/RemotelyDEX.git
+git clone --branch main --depth 1 https://github.com/vaidantkukreja0934/RemotelyDEX.git
 cd RemotelyDEX
 powershell -ExecutionPolicy Bypass -File .\dist\install-remotelydex.ps1
 ```
@@ -97,7 +97,7 @@ The installer configures RemotelyDEX as a per-user Scheduled Task.
 Install Python 3.10+ first (for example: `brew install python@3.12`). Then run:
 
 ```bash
-git clone --branch v1.0.4 --depth 1 https://github.com/vaidantkukreja0934/RemotelyDEX.git
+git clone --branch main --depth 1 https://github.com/vaidantkukreja0934/RemotelyDEX.git
 cd RemotelyDEX
 bash dist/install-remotelydex-macos.sh
 ```
