@@ -68,9 +68,12 @@ Want to try the interface before installing?
 
 ## ⚡ Easy Install
 
-Pick your operating system and run **one command**:
+RemotelyDEX runs on one **host computer**. Your phone, tablet, or another computer connects to it in a browser — no server installation is needed on those devices.
 
-### 🐧 Linux (Ubuntu, Mint, Debian & more)
+**Before you start:** Install Python 3.10 or newer on the host. Use the latest published stable release, **v1.0.4**. Run the commands for your operating system below.
+
+### 🐧 Linux (Ubuntu, Linux Mint, Debian)
+
 ```bash
 git clone --branch v1.0.4 --depth 1 https://github.com/vaidantkukreja0934/RemotelyDEX.git
 cd RemotelyDEX
@@ -78,28 +81,60 @@ bash dist/install-remotelydex.sh
 ```
 
 ### 🪟 Windows (PowerShell)
+
+Install Python 3.10+ first (for example: `winget install Python.Python.3.12`). Then run:
+
 ```powershell
-powershell -ExecutionPolicy Bypass -File dist\install-remotelydex.ps1
+git clone --branch v1.0.4 --depth 1 https://github.com/vaidantkukreja0934/RemotelyDEX.git
+cd RemotelyDEX
+powershell -ExecutionPolicy Bypass -File .\dist\install-remotelydex.ps1
 ```
 
+The installer configures RemotelyDEX as a per-user Scheduled Task.
+
 ### 🍎 macOS (Terminal)
+
+Install Python 3.10+ first (for example: `brew install python@3.12`). Then run:
+
 ```bash
 git clone --branch v1.0.4 --depth 1 https://github.com/vaidantkukreja0934/RemotelyDEX.git
 cd RemotelyDEX
 bash dist/install-remotelydex-macos.sh
 ```
 
-### 🚀 What Happens Next?
-1. The installer automatically sets up RemotelyDEX and starts it in the background.
-2. When it finishes, it prints a **one-time setup code**.
-3. Open **`http://127.0.0.1:8770`** in your browser, paste the setup code, and create your username and password.
-4. You're in! 🎉
+The installer configures a per-user LaunchAgent. Allow Screen Recording and Accessibility permissions when macOS requests them for desktop capture and input.
 
-### 🔄 Updating Later (Keeps All Your Settings & Account)
-Run the upgrade script anytime to update safely with automatic backup and rollback:
-- **Linux:** `curl -fsSL https://raw.githubusercontent.com/vaidantkukreja0934/RemotelyDEX/main/install.sh | bash -s -- --upgrade`
-- **Windows:** `powershell -ExecutionPolicy Bypass -File dist\remotelydex-upgrade.ps1`
-- **macOS:** `bash dist/remotelydex-macos-upgrade.sh`
+### 🚀 What Happens Next?
+
+1. The installer sets up RemotelyDEX and starts the host service.
+2. It prints a **one-time setup code** when an owner account has not been created yet.
+3. Open **http://127.0.0.1:8770** on the host, enter that code, and create your account.
+4. From another device, open the host computer using its reachable LAN or private VPN address.
+
+That is it — you are ready to connect! 🎉 Keep the setup code private; it is only for initial owner creation.
+
+> **Linux desktop note:** Remote desktop capture currently requires an active X11 session and `x11vnc`. A Wayland-only session is not currently supported. See [Known Limitations](docs/KNOWN-LIMITATIONS.md).
+
+### 🔄 Updating Later (Keeps Your Account & Settings)
+
+Download or clone the version you want to install, then run the matching upgrader from inside that project folder. **Back up your data directory first.** The upgraders preserve your data and create an application backup.
+
+**Linux**
+```bash
+bash dist/remotelydex-upgrade.sh
+```
+
+**Windows (PowerShell)**
+```powershell
+powershell -ExecutionPolicy Bypass -File .\dist\remotelydex-upgrade.ps1
+```
+
+**macOS**
+```bash
+bash dist/remotelydex-macos-upgrade.sh
+```
+
+For rollback and recovery instructions, see the [Installation & Recovery Guide](docs/INSTALL.md). Never delete the data directory during an upgrade — it contains your account, settings, and keys.
 
 ---
 
