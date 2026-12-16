@@ -5,7 +5,16 @@ import pathlib
 import re
 import sys
 import xml.etree.ElementTree as ET
-from PIL import Image
+import struct
+
+def png_dimensions(path: pathlib.Path) -> tuple[int, int]:
+    """Read PNG dimensions from IHDR without adding an imaging dependency to CI."""
+    with path.open("rb") as stream:
+        header = stream.read(24)
+    if len(header) != 24 or header[:8] != b"\x89PNG\r\n\x1a\n" or header[12:16] != b"IHDR":
+        raise ValueError(f"Invalid PNG file: {path}")
+    return struct.unpack(">II", header[16:24])
+
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 WEB = ROOT / "src" / "web"
@@ -61,9 +70,9 @@ def run_brand_checks():
         p = WEB / i["src"]
         check(f"manifest asset exists: {i['src']}", p.exists())
         if p.exists():
-            im = Image.open(p)
+            actual = png_dimensions(p)
             expect = tuple(int(x) for x in i["sizes"].split("x"))
-            check(f"{i['src']} size == {i['sizes']}", im.size == expect)
+            check(f"{i['src']} size == {i['sizes']}", actual == expect)
 
     for v in ("light", "dark"):
         for sz in (16, 32, 48, 180, 192, 512):
